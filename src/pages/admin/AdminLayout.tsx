@@ -1,9 +1,9 @@
-import React, { ReactNode, useState, useEffect, useRef } from 'react';
+import React, { ReactNode, useState, useEffect } from 'react';
 import {
   Home, School, FileText, Users, LogOut, GraduationCap, Menu, X,
   Calendar, Phone, Mail, Globe, BookOpen, ChevronDown,
   LayoutDashboard, Download, CheckCircle, Clock, AlertTriangle,
-  Eye, ShieldCheck, Settings, UserCog, Shield, ShoppingBag, PieChart, SlidersHorizontal, Link2, BarChart2, ClipboardList, CalendarDays, HardDrive
+  Eye, ShieldCheck, Settings, UserCog, Shield, ShoppingBag, PieChart, SlidersHorizontal, Link2, BarChart2, ClipboardList, CalendarDays
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -23,7 +23,6 @@ import { cn } from '../../lib/utils';
 interface AdminLayoutProps { children: ReactNode; }
 
 export function AdminLayout({ children }: AdminLayoutProps) {
-  const activeNavRef = useRef<HTMLAnchorElement>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -35,9 +34,17 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       const saved = localStorage.getItem('admin-sidebar-collapsed');
       return saved
         ? new Set(JSON.parse(saved) as string[])
-        : new Set(['Forms', 'Offer Letters', 'Documents', 'Engagement', 'My Space', 'Workspace', 'Time Tracking', 'Administration']);
+        : new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
     } catch {
-      return new Set(['Forms', 'Offer Letters', 'Documents', 'Engagement', 'My Space', 'Workspace', 'Time Tracking', 'Administration']);
+      return new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
+    }
+  });
+  const [collapsedSubSections, setCollapsedSubSections] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem('admin-sidebar-sub-collapsed');
+      return saved ? new Set(JSON.parse(saved) as string[]) : new Set<string>();
+    } catch {
+      return new Set<string>();
     }
   });
   const location = useLocation();
@@ -77,25 +84,39 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     return () => { document.body.style.overflow = 'unset'; };
   }, [isSidebarOpen]);
 
+  // Auto-expand the group (and sub-section) that contains the active route
   useEffect(() => {
-    activeNavRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [location.pathname]);
-
-  // Auto-expand the group that contains the active route
-  useEffect(() => {
-    const activeGroup = navGroups.find(g =>
-      g.items.some(item => {
-        const norm = item.path.replace(/^\/[^/]+(?=\/admin)/, '');
-        return isNavItemActive(norm);
-      })
-    );
-    if (activeGroup) {
-      setCollapsedGroups(prev => {
-        if (!prev.has(activeGroup.label)) return prev;
-        const next = new Set(prev);
-        next.delete(activeGroup.label);
-        return next;
+    for (const group of navGroups) {
+      const groupHasActive = group.items.some(item => {
+        if (item.path) {
+          const norm = item.path.replace(/^\/[^/]+(?=\/admin)/, '');
+          return isNavItemActive(norm);
+        }
+        return item.children?.some(child => {
+          const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+          return isNavItemActive(norm);
+        }) ?? false;
       });
+      if (groupHasActive) {
+        setCollapsedGroups(prev => {
+          if (!prev.has(group.label)) return prev;
+          const next = new Set(prev); next.delete(group.label); return next;
+        });
+      }
+      for (const item of group.items) {
+        if (!item.children) continue;
+        const hasActiveChild = item.children.some(child => {
+          const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+          return isNavItemActive(norm);
+        });
+        if (hasActiveChild) {
+          const subKey = `${group.label}::${item.label}`;
+          setCollapsedSubSections(prev => {
+            if (!prev.has(subKey)) return prev;
+            const next = new Set(prev); next.delete(subKey); return next;
+          });
+        }
+      }
     }
   }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -129,6 +150,24 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       return currentPath === '/admin/offer-letters';
     }
 
+    if (normalizedItemPath === '/admin/documents') {
+      return currentPath === '/admin/documents' || (
+        currentPath.startsWith('/admin/documents/') &&
+        currentPath !== '/admin/documents/due' &&
+        currentPath !== '/admin/documents/review' &&
+        !currentPath.startsWith('/admin/documents/review/')
+      );
+    }
+
+    if (normalizedItemPath === '/admin/employee-documents') {
+      return currentPath === '/admin/employee-documents' || (
+        currentPath.startsWith('/admin/employee-documents/') &&
+        currentPath !== '/admin/employee-documents/due' &&
+        currentPath !== '/admin/employee-documents/review' &&
+        !currentPath.startsWith('/admin/employee-documents/review/')
+      );
+    }
+
     return currentPath === normalizedItemPath || currentPath.startsWith(normalizedItemPath + '/');
   };
 
@@ -141,7 +180,20 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     });
   };
 
+  const toggleSubSection = (key: string) => {
+    setCollapsedSubSections(prev => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
+      try { localStorage.setItem('admin-sidebar-sub-collapsed', JSON.stringify([...next])); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
   const schoolPrefix = `/${schoolSubdomain || 'goddard'}`;
+
+  type NavChild = { icon: React.ReactNode; label: string; path: string; badge?: number };
+  type NavItem = { icon: React.ReactNode; label: string; path: string; badge?: number; children?: undefined } | { icon: React.ReactNode; label: string; children: NavChild[]; path?: undefined; badge?: undefined };
+  type NavGroup = { label: string; items: NavItem[] };
 
   // Offer letter gate: redirect admin to offer letter page when their offer is pending
   useEffect(() => {
@@ -155,7 +207,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/admin/offer-letter` },
   ];
 
-  const navGroups = [
+  const navGroups: NavGroup[] = [
     // ── Dashboard (no label = no header, never collapsible) ──────────────────
     {
       label: '',
@@ -164,70 +216,96 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     },
 
-    // ── People ───────────────────────────────────────────────────────────────
-    ...((schoolFeatures.parentManagementEnabled && hasPermission('manage_parents')) || (schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees')) ? [{
-      label: 'People',
+    // ── Student Management ──────────────────────────────────────────
+    ...(schoolFeatures.parentManagementEnabled && hasPermission('manage_parents') ? [{
+      label: 'Student Management',
       items: [
-        ...(schoolFeatures.parentManagementEnabled && hasPermission('manage_parents') ? [
-          { icon: <School className="w-[18px] h-[18px]" />, label: 'Classrooms', path: `${schoolPrefix}/admin/classrooms` },
-          { icon: <GraduationCap className="w-[18px] h-[18px]" />, label: 'Students', path: `${schoolPrefix}/admin/students` },
-          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Parents', path: `${schoolPrefix}/admin/parents` },
-        ] : []),
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
-          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Employees', path: `${schoolPrefix}/admin/employees` },
-        ] : []),
-      ],
-    }] : []),
-
-    // ── Forms ────────────────────────────────────────────────────────────────
-    ...((schoolFeatures.parentManagementEnabled && hasPermission('manage_parents')) || (schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees')) ? [{
-      label: 'Forms',
-      items: [
-        ...(schoolFeatures.parentManagementEnabled && hasPermission('manage_parents') ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Student Forms', path: `${schoolPrefix}/admin/forms` },
-          { icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Student Forms Due', path: `${schoolPrefix}/admin/forms/due`, badge: studentFormsDue },
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Review Student Forms', path: `${schoolPrefix}/admin/forms/review`, badge: studentFormsReview },
-        ] : []),
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Employee Forms', path: `${schoolPrefix}/admin/employee-forms` },
-          { icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Employee Forms Due', path: `${schoolPrefix}/admin/employee-forms/due`, badge: employeeFormsDue },
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Review Employee Forms', path: `${schoolPrefix}/admin/employee-forms/review`, badge: employeeFormsReview },
-        ] : []),
-      ],
-    }] : []),
-
-    // ── Offer Letters ────────────────────────────────────────────────────────
-    ...(schoolFeatures.offerLetterEnabled && hasPermission('manage_employees') ? [{
-      label: 'Offer Letters',
-      items: [
-        { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letters', path: `${schoolPrefix}/admin/offer-letters` },
-        { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Offer Letter Review', path: `${schoolPrefix}/admin/offer-letters/review`, badge: offerLettersReview || undefined },
-      ],
-    }] : []),
-
-    // ── Documents ────────────────────────────────────────────────────────────
-    ...((schoolFeatures.parentManagementEnabled && hasPermission('manage_parents')) || (schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees')) ? [{
-      label: 'Documents',
-      items: [
-        ...(schoolFeatures.parentManagementEnabled && hasPermission('manage_parents') ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Student Documents', path: `${schoolPrefix}/admin/documents`, badge: studentDocsDue + studentDocsReview },
-        ] : []),
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Employee Documents', path: `${schoolPrefix}/admin/employee-documents`, badge: employeeDocsDue + employeeDocsReview },
-        ] : []),
-      ],
-    }] : []),
-
-    // ── Engagement ───────────────────────────────────────────────────────────
-    ...((schoolFeatures.surveyEnabled && hasPermission('manage_surveys')) || (schoolFeatures.conferenceEnabled && hasPermission('manage_conferences')) ? [{
-      label: 'Engagement',
-      items: [
-        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
-          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/admin/surveys` },
-        ] : []),
+        { icon: <GraduationCap className="w-[18px] h-[18px]" />, label: 'Students', path: `${schoolPrefix}/admin/students` },
+        { icon: <Users className="w-[18px] h-[18px]" />, label: 'Parents', path: `${schoolPrefix}/admin/parents` },
+        { icon: <School className="w-[18px] h-[18px]" />, label: 'Classrooms', path: `${schoolPrefix}/admin/classrooms` },
+        {
+          icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
+          children: [
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/forms` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/forms/due`, badge: studentFormsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/forms/review`, badge: studentFormsReview },
+          ],
+        },
+        {
+          icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
+          children: [
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/documents` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/documents/due`, badge: studentDocsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/documents/review`, badge: studentDocsReview },
+          ],
+        },
         ...(schoolFeatures.conferenceEnabled && hasPermission('manage_conferences') ? [
           { icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/admin/conferences` },
         ] : []),
+      ],
+    }] : []),
+
+    // ── Employee Management ──────────────────────────────────────────────────
+    ...((schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees')) ||
+      hasElevatedAccess ||
+      (schoolFeatures.offerLetterEnabled && hasPermission('manage_employees')) ||
+      (schoolFeatures.surveyEnabled && hasPermission('manage_surveys')) ||
+      (schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses')) ? [{
+      label: 'Employee Management',
+      items: [
+        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
+          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Employees', path: `${schoolPrefix}/admin/employees` },
+        ] : []),
+        ...(hasElevatedAccess ? [
+          { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admin Employees', path: `${schoolPrefix}/admin/admin-management` },
+        ] : []),
+        ...(schoolFeatures.offerLetterEnabled && hasPermission('manage_employees') ? [{
+          icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter',
+          children: [
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Offer Letter Template', path: `${schoolPrefix}/admin/offer-letters` },
+            { icon: <ClipboardList className="w-[16px] h-[16px]" />, label: 'Offer Letter Flow', path: `${schoolPrefix}/admin/offer-letters/review`, badge: offerLettersReview || undefined },
+          ],
+        }] : []),
+        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
+          {
+            icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
+            children: [
+              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/employee-forms` },
+              { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/employee-forms/due`, badge: employeeFormsDue },
+              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/employee-forms/review`, badge: employeeFormsReview },
+            ],
+          },
+          {
+            icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
+            children: [
+              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/employee-documents` },
+              { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/employee-documents/due`, badge: employeeDocsDue },
+              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/employee-documents/review`, badge: employeeDocsReview },
+            ],
+          },
+        ] : []),
+        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
+          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys` },
+        ] : []),
+        ...(schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses') ? [{
+          icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expenses',
+          children: [
+            { icon: <PieChart className="w-[16px] h-[16px]" />, label: 'Expense Dashboard', path: `${schoolPrefix}/admin/expenses` },
+            { icon: <ShoppingBag className="w-[16px] h-[16px]" />, label: 'Requests', path: `${schoolPrefix}/admin/requests` },
+          ],
+        }] : []),
+      ],
+    }] : []),
+
+    // ── Time Tracking ────────────────────────────────────────────────────────
+    ...(schoolFeatures.taptimeEnabled && hasPermission('manage_taptime') ? [{
+      label: 'Time Tracking',
+      items: [
+        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Log', path: `${schoolPrefix}/admin/time-tracking` },
+        { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Salary Report', path: `${schoolPrefix}/admin/salary-report` },
+        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/admin/weekly-report` },
+        ...(hasElevatedAccess ? [{ icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` }] : []),
+        ...(hasElevatedAccess ? [{ icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` }] : []),
       ],
     }] : []),
 
@@ -252,39 +330,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Workspace ────────────────────────────────────────────────────────────
-    ...(schoolFeatures.driveEnabled || (schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses')) ? [{
-      label: 'Workspace',
-      items: [
-        ...(schoolFeatures.driveEnabled ? [
-          { icon: <HardDrive className="w-[18px] h-[18px]" />, label: 'Drive', path: `${schoolPrefix}/admin/drive` },
-        ] : []),
-        ...(schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses') ? [
-          { icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/admin/requests` },
-          { icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expense Tracking', path: `${schoolPrefix}/admin/expenses` },
-        ] : []),
-      ],
-    }] : []),
-
-    // ── Time Tracking ────────────────────────────────────────────────────────
-    ...(schoolFeatures.taptimeEnabled && hasPermission('manage_taptime') ? [{
-      label: 'Time Tracking',
-      items: [
-        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Log', path: `${schoolPrefix}/admin/time-tracking` },
-        { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Salary Report', path: `${schoolPrefix}/admin/salary-report` },
-        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/admin/weekly-report` },
-        ...(hasElevatedAccess ? [{ icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` }] : []),
-        ...(hasElevatedAccess ? [{ icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` }] : []),
-      ],
-    }] : []),
-
-    // ── Administration ───────────────────────────────────────────────────────
+    // ── Settings ─────────────────────────────────────────────────────────────
     {
-      label: 'Administration',
+      label: 'Settings',
       items: [
+        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Core Settings', path: `${schoolPrefix}/admin/settings` },
         ...(hasElevatedAccess ? [{ icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` }] : []),
-        ...(hasElevatedAccess ? [{ icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admins', path: `${schoolPrefix}/admin/admin-management` }] : []),
-        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Settings', path: `${schoolPrefix}/admin/settings` },
       ],
     },
   ];
@@ -365,15 +416,70 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                   )}
                   <div className={cn(
                     'space-y-0.5 overflow-hidden transition-all duration-200 ease-in-out',
-                    isCollapsed ? 'max-h-0 opacity-0' : 'max-h-[600px] opacity-100'
+                    isCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1200px] opacity-100'
                   )}>
                     {group.items.map((item, i) => {
-                      const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                      if (item.children) {
+                        const subKey = `${group.label}::${item.label}`;
+                        const isSubCollapsed = collapsedSubSections.has(subKey);
+                        const hasActiveChild = item.children.some(child => {
+                          const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                          return isNavItemActive(norm);
+                        });
+                        const totalBadge = item.children.reduce((sum, child) => sum + (child.badge || 0), 0);
+                        return (
+                          <div key={i}>
+                            <button
+                              onClick={() => toggleSubSection(subKey)}
+                              className="relative w-full flex items-center gap-2.5 px-3 py-2 rounded-lg group/sub"
+                            >
+                              {isSubCollapsed && hasActiveChild && (
+                                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />
+                              )}
+                              <span className={cn('flex-shrink-0', hasActiveChild ? 'text-[#1a6fc4]' : 'text-slate-400 group-hover/sub:text-slate-600')}>{item.icon}</span>
+                              <span className={cn('flex-1 text-xs font-semibold text-left', hasActiveChild ? 'text-slate-900' : 'text-slate-500 group-hover/sub:text-slate-700')}>{item.label}</span>
+                              {totalBadge > 0 && (
+                                <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none mr-1">
+                                  {totalBadge > 99 ? '99+' : totalBadge}
+                                </span>
+                              )}
+                              <ChevronDown className={cn('h-3 w-3 text-slate-400 transition-transform duration-200', isSubCollapsed && '-rotate-90')} />
+                            </button>
+                            <div className={cn(
+                              'ml-3 pl-3 border-l border-slate-200 space-y-0.5 overflow-hidden transition-all duration-200',
+                              isSubCollapsed ? 'max-h-0 opacity-0' : 'max-h-96 opacity-100'
+                            )}>
+                              {item.children.map((child, j) => {
+                                const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                                const isActive = isNavItemActive(norm);
+                                return (
+                                  <Link key={j} to={child.path} onClick={() => setIsSidebarOpen(false)}
+
+className={cn(
+                                      'relative flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all duration-200 group',
+                                      isActive ? 'bg-[#EFF5FB] text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                                    )}
+                                  >
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />}
+                                    <span className={cn('flex-shrink-0', isActive ? 'text-[#1a6fc4]' : 'text-slate-400 group-hover:text-slate-600')}>{child.icon}</span>
+                                    <span className={cn('text-xs leading-5', isActive ? 'font-semibold text-slate-900' : 'font-medium group-hover:text-slate-900')}>{child.label}</span>
+                                    {!!child.badge && child.badge > 0 && (
+                                      <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
+                                        {child.badge > 99 ? '99+' : child.badge}
+                                      </span>
+                                    )}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      }
+                      const normalizedItemPath = item.path!.replace(/^\/[^/]+(?=\/admin)/, '');
                       const isActive = isNavItemActive(normalizedItemPath);
                       return (
-                        <Link key={i} to={item.path} onClick={() => setIsSidebarOpen(false)}
-                          ref={isActive ? activeNavRef : undefined}
-                          className={cn(
+                        <Link key={i} to={item.path!} onClick={() => setIsSidebarOpen(false)}
+className={cn(
                             'relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group',
                             isActive ? 'bg-[#EFF5FB] text-[#0F2D52] shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           )}
@@ -464,15 +570,70 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                   )}
                   <div className={cn(
                     'space-y-0.5 overflow-hidden transition-all duration-200 ease-in-out',
-                    isCollapsed ? 'max-h-0 opacity-0' : 'max-h-[600px] opacity-100'
+                    isCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1200px] opacity-100'
                   )}>
                     {group.items.map((item, i) => {
-                      const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                      if (item.children) {
+                        const subKey = `${group.label}::${item.label}`;
+                        const isSubCollapsed = collapsedSubSections.has(subKey);
+                        const hasActiveChild = item.children.some(child => {
+                          const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                          return isNavItemActive(norm);
+                        });
+                        const totalBadge = item.children.reduce((sum, child) => sum + (child.badge || 0), 0);
+                        return (
+                          <div key={i}>
+                            <button
+                              onClick={() => toggleSubSection(subKey)}
+                              className="relative w-full flex items-center gap-2.5 px-3 py-2 rounded-lg group/sub"
+                            >
+                              {isSubCollapsed && hasActiveChild && (
+                                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />
+                              )}
+                              <span className={cn('flex-shrink-0', hasActiveChild ? 'text-blue-400' : 'text-slate-500 group-hover/sub:text-slate-300')}>{item.icon}</span>
+                              <span className={cn('flex-1 text-xs font-semibold text-left', hasActiveChild ? 'text-slate-200' : 'text-slate-400 group-hover/sub:text-slate-300')}>{item.label}</span>
+                              {totalBadge > 0 && (
+                                <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none mr-1">
+                                  {totalBadge > 99 ? '99+' : totalBadge}
+                                </span>
+                              )}
+                              <ChevronDown className={cn('h-3 w-3 text-slate-500 transition-transform duration-200', isSubCollapsed && '-rotate-90')} />
+                            </button>
+                            <div className={cn(
+                              'ml-3 pl-3 border-l border-white/10 space-y-0.5 overflow-hidden transition-all duration-200',
+                              isSubCollapsed ? 'max-h-0 opacity-0' : 'max-h-96 opacity-100'
+                            )}>
+                              {item.children.map((child, j) => {
+                                const norm = child.path.replace(/^\/[^/]+(?=\/admin)/, '');
+                                const isActive = isNavItemActive(norm);
+                                return (
+                                  <Link key={j} to={child.path}
+                                    
+className={cn(
+                                      'relative flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all duration-200 group',
+                                      isActive ? 'bg-white/10 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-white/8'
+                                    )}
+                                  >
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />}
+                                    <span className={cn('flex-shrink-0', isActive ? 'text-blue-400' : 'text-slate-500 group-hover:text-slate-200')}>{child.icon}</span>
+                                    <span className={cn('text-xs leading-5', isActive ? 'font-semibold text-white' : 'font-medium group-hover:text-white')}>{child.label}</span>
+                                    {!!child.badge && child.badge > 0 && (
+                                      <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
+                                        {child.badge > 99 ? '99+' : child.badge}
+                                      </span>
+                                    )}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      }
+                      const normalizedItemPath = item.path!.replace(/^\/[^/]+(?=\/admin)/, '');
                       const isActive = isNavItemActive(normalizedItemPath);
                       return (
-                        <Link key={i} to={item.path}
-                          ref={isActive ? activeNavRef : undefined}
-                          className={cn(
+                        <Link key={i} to={item.path!}
+className={cn(
                             'relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-250 ease-in-out group',
                             isActive ? 'bg-white/10 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-white/8'
                           )}
