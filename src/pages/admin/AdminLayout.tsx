@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { HelpCenterContent } from '../../components/HelpCenterContent';
 import { SuperAdminGuideContent } from '../../components/SuperAdminGuideContent';
 import { cn } from '../../lib/utils';
+import { LEGACY_PERMISSION_MAP } from '../../constants/permissions';
 
 interface AdminLayoutProps { children: ReactNode; }
 
@@ -55,7 +56,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
   const isOwner = userData?.role?.toLowerCase() === 'owner';
   const hasElevatedAccess = isSuperAdmin || isOwner;
-  const hasPermission = (perm: string) => hasElevatedAccess || adminPermissions.includes(perm);
+  const hasPermission = (perm: string) => {
+    if (hasElevatedAccess) return true;
+    if (adminPermissions.includes(perm)) return true;
+    const legacyGrants = LEGACY_PERMISSION_MAP[perm] ?? [];
+    return legacyGrants.some(legacy => adminPermissions.includes(legacy));
+  };
 
   const OFFER_PENDING_STATUSES = [
     'pending_offer', 'draft', 'offer_sent', 'viewed',
@@ -220,80 +226,92 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     },
 
     // ── Student Management ──────────────────────────────────────────
-    ...(schoolFeatures.parentManagementEnabled && hasPermission('manage_parents') ? [{
+    ...(schoolFeatures.parentManagementEnabled && (
+      hasPermission('student_students') || hasPermission('student_parents') ||
+      hasPermission('student_classrooms') || hasPermission('student_forms') ||
+      hasPermission('student_documents') ||
+      (schoolFeatures.surveyEnabled && hasPermission('student_surveys')) ||
+      (schoolFeatures.conferenceEnabled && hasPermission('student_conferences'))
+    ) ? [{
       label: 'Student Management',
       items: [
-        { icon: <GraduationCap className="w-[18px] h-[18px]" />, label: 'Students', path: `${schoolPrefix}/admin/students` },
-        { icon: <Users className="w-[18px] h-[18px]" />, label: 'Parents', path: `${schoolPrefix}/admin/parents` },
-        { icon: <School className="w-[18px] h-[18px]" />, label: 'Classrooms', path: `${schoolPrefix}/admin/classrooms` },
-        {
+        ...(hasPermission('student_students') ? [
+          { icon: <GraduationCap className="w-[18px] h-[18px]" />, label: 'Students', path: `${schoolPrefix}/admin/students` },
+        ] : []),
+        ...(hasPermission('student_parents') ? [
+          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Parents', path: `${schoolPrefix}/admin/parents` },
+        ] : []),
+        ...(hasPermission('student_classrooms') ? [
+          { icon: <School className="w-[18px] h-[18px]" />, label: 'Classrooms', path: `${schoolPrefix}/admin/classrooms` },
+        ] : []),
+        ...(hasPermission('student_forms') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
           children: [
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/forms` },
             { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/forms/due`, badge: studentFormsDue },
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/forms/review`, badge: studentFormsReview },
           ],
-        },
-        {
+        }] : []),
+        ...(hasPermission('student_documents') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
           children: [
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/documents` },
             { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/documents/due`, badge: studentDocsDue },
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/documents/review`, badge: studentDocsReview },
           ],
-        },
-        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
+        }] : []),
+        ...(schoolFeatures.surveyEnabled && hasPermission('student_surveys') ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/parents`, badge: parentSurveysActive },
         ] : []),
-        ...(schoolFeatures.conferenceEnabled && hasPermission('manage_conferences') ? [
+        ...(schoolFeatures.conferenceEnabled && hasPermission('student_conferences') ? [
           { icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/admin/conferences` },
         ] : []),
       ],
     }] : []),
 
     // ── Employee Management ──────────────────────────────────────────────────
-    ...((schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees')) ||
+    ...((
+      (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
       hasElevatedAccess ||
-      (schoolFeatures.offerLetterEnabled && hasPermission('manage_employees')) ||
-      (schoolFeatures.surveyEnabled && hasPermission('manage_surveys')) ||
-      (schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses')) ? [{
+      (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
+      (schoolFeatures.surveyEnabled && hasPermission('employee_surveys')) ||
+      (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses'))
+    ) ? [{
       label: 'Employee Management',
       items: [
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
+        ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_employees') ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Employees', path: `${schoolPrefix}/admin/employees` },
         ] : []),
         ...(hasElevatedAccess ? [
           { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admin Employees', path: `${schoolPrefix}/admin/admin-management` },
         ] : []),
-        ...(schoolFeatures.offerLetterEnabled && hasPermission('manage_employees') ? [{
+        ...(schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter',
           children: [
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Offer Letter Template', path: `${schoolPrefix}/admin/offer-letters` },
             { icon: <ClipboardList className="w-[16px] h-[16px]" />, label: 'Offer Letter Flow', path: `${schoolPrefix}/admin/offer-letters/review`, badge: offerLettersReview || undefined },
           ],
         }] : []),
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('manage_employees') ? [
-          {
-            icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
-            children: [
-              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/employee-forms` },
-              { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/employee-forms/due`, badge: employeeFormsDue },
-              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/employee-forms/review`, badge: employeeFormsReview },
-            ],
-          },
-          {
-            icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
-            children: [
-              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/employee-documents` },
-              { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/employee-documents/due`, badge: employeeDocsDue },
-              { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/employee-documents/review`, badge: employeeDocsReview },
-            ],
-          },
-        ] : []),
-        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
+        ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_forms') ? [{
+          icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
+          children: [
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/employee-forms` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/employee-forms/due`, badge: employeeFormsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/employee-forms/review`, badge: employeeFormsReview },
+          ],
+        }] : []),
+        ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_documents') ? [{
+          icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
+          children: [
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/employee-documents` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/employee-documents/due`, badge: employeeDocsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/employee-documents/review`, badge: employeeDocsReview },
+          ],
+        }] : []),
+        ...(schoolFeatures.surveyEnabled && hasPermission('employee_surveys') ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/employees`, badge: employeeSurveysActive },
         ] : []),
-        ...(schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses') ? [{
+        ...(schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses') ? [{
           icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expenses',
           children: [
             { icon: <PieChart className="w-[16px] h-[16px]" />, label: 'Expense Dashboard', path: `${schoolPrefix}/admin/expenses` },
@@ -318,7 +336,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     // ── My Space (personal items for non-elevated admins) ──────────────────
     ...(!hasElevatedAccess && (
       schoolFeatures.employeeManagementEnabled ||
-      (schoolFeatures.surveyEnabled && hasPermission('manage_surveys')) ||
+      (schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys'))) ||
       (schoolFeatures.offerLetterEnabled && !!userData?.employeeId)
     ) ? [{
       label: 'My Space',
@@ -327,7 +345,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Forms', path: `${schoolPrefix}/admin/my-forms` },
           { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Documents', path: `${schoolPrefix}/admin/my-documents` },
         ] : []),
-        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
+        ...(schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys')) ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'My Surveys', path: `${schoolPrefix}/admin/my-surveys`, badge: surveysPending },
         ] : []),
         ...(schoolFeatures.offerLetterEnabled && !!userData?.employeeId ? [

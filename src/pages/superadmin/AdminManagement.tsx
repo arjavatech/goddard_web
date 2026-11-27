@@ -14,6 +14,7 @@ import { fetchAdminUsers, inviteAdmin, updateAdmin, deleteAdmin, resendAdminInvi
 import { type OfferLetterField, OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { useUserContext } from '../../contexts/UserContext';
+import { PERMISSION_GROUPS, expandLegacyPermissions, getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
@@ -73,14 +74,6 @@ export function AdminManagement() {
   const offerLetterFields: OfferLetterField[] = (userData?.schoolData?.settings as any)?.offer_letter_fields ?? [];
   const totalInviteSteps = isOfferLetterEnabled && offerLetterFields.length > 0 ? 3 : 2;
 
-  const PERMISSION_OPTIONS = [
-    { key: 'manage_parents',     label: 'Parent Management',    featureKey: 'parentManagementEnabled',   description: 'Classrooms, students, forms & documents' },
-    { key: 'manage_employees',   label: 'Employee Management',  featureKey: 'employeeManagementEnabled', description: 'Employees, forms & documents' },
-    { key: 'manage_expenses',    label: 'Expense Management',   featureKey: 'expenseManagementEnabled',  description: 'Requests & expense tracking' },
-    { key: 'manage_taptime',     label: 'Time Tracking',        featureKey: 'taptimeEnabled',            description: 'Attendance, salary & weekly reports' },
-    { key: 'manage_conferences', label: 'Conference Management',featureKey: 'conferenceEnabled',         description: 'Conference scheduling' },
-    { key: 'manage_surveys',     label: 'Survey Management',    featureKey: 'surveyEnabled',             description: 'Create & manage surveys' },
-  ] as const;
 
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -319,10 +312,8 @@ export function AdminManagement() {
     setAdminEmail(admin.email);
     setAdminPhone(admin.phone_number || '');
     setEditPermissions(
-      (admin.permissions ?? []).filter(perm => {
-        const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-        return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-      })
+      expandLegacyPermissions(admin.permissions ?? [])
+        .filter(perm => isPermissionEnabled(perm, schoolFeatures))
     );
     setEditOfferCustomFields(
       admin.offer_letter_custom_fields
@@ -717,22 +708,15 @@ export function AdminManagement() {
                         <span className="font-mono font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>
                       </div>}
                       {(() => {
-                        const visiblePerms = (admin.permissions ?? []).filter(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-                        });
+                        const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
                           <div className="mt-3 pt-3 border-t border-slate-100">
                             <div className="flex flex-wrap gap-1">
-                              {visiblePerms.map(perm => {
-                                const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                                const label = opt ? opt.label.replace(' Management', '') : perm;
-                                return (
-                                  <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                                    {label}
-                                  </span>
-                                );
-                              })}
+                              {visiblePerms.map(perm => (
+                                <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                                  {getPermissionLabel(perm)}
+                                </span>
+                              ))}
                             </div>
                           </div>
                         ) : null;
@@ -796,21 +780,14 @@ export function AdminManagement() {
                     </td>}
                     <td className="py-4 px-4">
                       {(() => {
-                        const visiblePerms = (admin.permissions ?? []).filter(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-                        });
+                        const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
-                            {visiblePerms.slice(0, 3).map(perm => {
-                              const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                              const label = opt ? opt.label.replace(' Management', '') : perm;
-                              return (
-                                <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                                  {label}
-                                </span>
-                              );
-                            })}
+                            {visiblePerms.slice(0, 3).map(perm => (
+                              <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                                {getPermissionLabel(perm)}
+                              </span>
+                            ))}
                             {visiblePerms.length > 3 && (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">
                                 +{visiblePerms.length - 3}
@@ -986,26 +963,58 @@ export function AdminManagement() {
             )}
 
             {inviteStep === 2 && (
-              <div className="py-2">
-                <p className="text-xs text-slate-500 mb-3">Select the modules this admin can access. Only features enabled for your school are shown.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERMISSION_OPTIONS
-                    .filter(opt => schoolFeatures[opt.featureKey as keyof typeof schoolFeatures])
-                    .map(opt => (
-                      <label key={opt.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={invitePermissions.includes(opt.key)}
-                          onChange={(e) => setInvitePermissions(prev => e.target.checked ? [...prev, opt.key] : prev.filter(p => p !== opt.key))}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2D52] accent-[#0F2D52]"
-                        />
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                          <p className="text-xs text-slate-500">{opt.description}</p>
-                        </div>
-                      </label>
-                    ))}
-                </div>
+              <div className="py-2 space-y-3">
+                <p className="text-xs text-slate-500">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => invitePermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => invitePermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setInvitePermissions(prev =>
+                                e.target.checked
+                                  ? [...new Set([...prev, ...keys])]
+                                  : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
+                        </label>
+                      </div>
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={invitePermissions.includes(perm.key)}
+                              onChange={(e) => setInvitePermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1176,26 +1185,58 @@ export function AdminManagement() {
             )}
 
             {editStep === 2 && (
-              <div className="py-2">
-                <p className="text-xs text-slate-500 mb-3">Select the modules this admin can access. Only features enabled for your school are shown.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERMISSION_OPTIONS
-                    .filter(opt => schoolFeatures[opt.featureKey as keyof typeof schoolFeatures])
-                    .map(opt => (
-                      <label key={opt.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={editPermissions.includes(opt.key)}
-                          onChange={(e) => setEditPermissions(prev => e.target.checked ? [...prev, opt.key] : prev.filter(p => p !== opt.key))}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2D52] accent-[#0F2D52]"
-                        />
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                          <p className="text-xs text-slate-500">{opt.description}</p>
-                        </div>
-                      </label>
-                    ))}
-                </div>
+              <div className="py-2 space-y-3">
+                <p className="text-xs text-slate-500">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => editPermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => editPermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setEditPermissions(prev =>
+                                e.target.checked
+                                  ? [...new Set([...prev, ...keys])]
+                                  : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
+                        </label>
+                      </div>
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={editPermissions.includes(perm.key)}
+                              onChange={(e) => setEditPermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 

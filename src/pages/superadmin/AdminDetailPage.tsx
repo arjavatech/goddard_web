@@ -23,20 +23,13 @@ import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUplo
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
-const PERMISSION_OPTIONS = [
-  { key: 'manage_parents',     label: 'Parent Management' },
-  { key: 'manage_employees',   label: 'Employee Management' },
-  { key: 'manage_expenses',    label: 'Expense Management' },
-  { key: 'manage_taptime',     label: 'Time Tracking' },
-  { key: 'manage_conferences', label: 'Conference Management' },
-  { key: 'manage_surveys',     label: 'Survey Management' },
-] as const;
+import { getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 
 export function AdminDetailPage() {
   const { schoolSlug, adminId } = useParams<{ schoolSlug: string; adminId: string }>();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { userData } = useUserContext();
+  const { userData, schoolFeatures } = useUserContext();
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -463,21 +456,17 @@ export function AdminDetailPage() {
                   </div>
                 )}
 
-                {admin.permissions && admin.permissions.length > 0 && (
+                {admin.permissions && admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).length > 0 && (
                   <div className="flex items-start gap-3 bg-slate-50/40 p-3 rounded-xl border border-slate-50">
                     <FileText className="h-4 w-4 text-[#0F2D52] mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-800 text-xs mb-2">Permissions</div>
                       <div className="flex flex-wrap gap-1">
-                        {admin.permissions.map(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          const label = opt ? opt.label.replace(' Management', '') : perm;
-                          return (
-                            <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                              {label}
-                            </span>
-                          );
-                        })}
+                        {admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).map(perm => (
+                          <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                            {getPermissionLabel(perm)}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
