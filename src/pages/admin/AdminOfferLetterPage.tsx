@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -303,7 +302,7 @@ export function AdminOfferLetterPage() {
   };
 
   return (
-    <AdminLayout>
+    
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-9 h-9 rounded-xl bg-[#0F2D52] flex items-center justify-center flex-shrink-0">
@@ -468,6 +467,6 @@ export function AdminOfferLetterPage() {
           </Card>
         )}
       </div>
-    </AdminLayout>
+    
   );
 }

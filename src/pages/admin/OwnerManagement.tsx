@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -169,14 +168,14 @@ export function OwnerManagement() {
 
   if (isLoading && owners.length === 0) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
             <p className="text-slate-500 text-sm font-semibold">Loading owner accounts…</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
@@ -210,7 +209,7 @@ export function OwnerManagement() {
   );
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Page header */}
@@ -558,6 +557,6 @@ export function OwnerManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AdminLayout } from '../admin/AdminLayout';
 import { motion } from 'framer-motion';
 import { CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -388,14 +387,14 @@ export function EmployeeFormsManagement() {
 
   if (loading && forms.length === 0) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading employee forms...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
@@ -403,7 +402,7 @@ export function EmployeeFormsManagement() {
   const inactiveForms = forms.filter(f => f.status === 'inactive');
 
   return (
-    <AdminLayout>
+    <>
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -797,6 +796,6 @@ export function EmployeeFormsManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

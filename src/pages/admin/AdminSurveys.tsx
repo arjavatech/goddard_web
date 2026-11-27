@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -17,6 +16,7 @@ import { cn } from '../../lib/utils';
 const AUDIENCE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
   employees: 'bg-purple-50 text-purple-700',
+  admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
@@ -64,7 +64,7 @@ export function AdminSurveys() {
 
   const completedSurveys = surveys.filter(s => s.has_responded);
   const pendingSurveys = surveys.filter(s =>
-    ['all_staff', 'everyone'].includes(s.audience) &&
+    ['all_staff', 'admins', 'everyone'].includes(s.audience) &&
     s.status === 'published' &&
     !s.has_responded
   );
@@ -91,7 +91,7 @@ export function AdminSurveys() {
   const hasFilter = audienceFilter !== 'all';
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-4">
 
         {/* Header */}
@@ -189,8 +189,8 @@ export function AdminSurveys() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="admins">{AUDIENCE_LABELS['admins']}</SelectItem>
                     <SelectItem value="all_staff">{AUDIENCE_LABELS['all_staff']}</SelectItem>
-                    <SelectItem value="everyone">{AUDIENCE_LABELS['everyone']}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -343,6 +343,6 @@ export function AdminSurveys() {
           </div>
         )}
       </div>
-    </AdminLayout>
+    
   );
 }

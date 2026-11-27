@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AdminLayout } from './AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { ChevronLeft, FileText, Search, Users, UserPlus, AlertCircle, CheckCircle, Clock} from 'lucide-react';
@@ -359,19 +358,19 @@ export function ClassroomDetails() {
 
   if (loading) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading classroom details...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (error) {
-    return <AdminLayout>
+    return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-2" />
@@ -385,7 +384,7 @@ export function ClassroomDetails() {
           </Button>
         </div>
       </div>
-    </AdminLayout>;
+    );
   }
   const getStatusBadgeVariant = (status: Student['enrollmentStatus']): 'success' | 'secondary' | 'outline' | 'default' => {
     switch (status) {
@@ -411,7 +410,7 @@ export function ClassroomDetails() {
         return null;
     }
   };
-  return <AdminLayout>
+  return (
       <div className="space-y-6 mt-16">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center">
@@ -988,5 +987,5 @@ export function ClassroomDetails() {
         />
 
       </div>
-    </AdminLayout>;
+    );
 }

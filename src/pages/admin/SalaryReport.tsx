@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { CalendarDays, Clock3, Download, FileText, Grid2X2, List, Loader2, Users } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { TapTimeService } from '../../services/api/tapTime';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
@@ -178,7 +177,7 @@ export function SalaryReport() {
   useEffect(() => { setHistoryDetailPage(1); }, [selected?.period?.start_date, setHistoryDetailPage]);
 
   return (
-    <AdminLayout>
+    <>
       {downloadingPeriod !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
           <div className="rounded-lg bg-white p-6 shadow-xl">
@@ -502,7 +501,7 @@ export function SalaryReport() {
           )}
         </div>
       </main>
-    </AdminLayout>
+    </>
   );
 }
 

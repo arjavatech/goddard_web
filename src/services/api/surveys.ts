@@ -3,7 +3,7 @@ import { httpFetch } from './http';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type SurveyAudience = 'parents' | 'employees' | 'all_staff' | 'classroom' | 'everyone';
+export type SurveyAudience = 'parents' | 'employees' | 'admins' | 'all_staff' | 'classroom' | 'everyone';
 export type SurveyStatus = 'draft' | 'published' | 'closed' | 'expired';
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'text' | 'rating';
 
@@ -254,10 +254,11 @@ const SurveyReportSchema = z.object({
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 export const AUDIENCE_LABELS: Record<SurveyAudience, string> = {
-  parents: 'Parents',
-  employees: 'Employees',
-  all_staff: 'All Staff',
-  classroom: 'Classroom',
+  parents: 'Parents Only',
+  employees: 'Employees Only',
+  admins: 'Admins Only',
+  all_staff: 'All Staff (Employees + Admins)',
+  classroom: 'Specific Classroom',
   everyone: 'Everyone',
 };
 

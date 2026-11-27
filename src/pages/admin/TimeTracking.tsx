@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { BarChart3, CalendarDays, ChevronDown, Clock, Clock3, Download, FileText, Filter, Grid2X2, History, List, Loader2, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { TapTimeService, type AttendanceReport } from '../../services/api/tapTime';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
@@ -421,7 +420,7 @@ export function TimeTracking() {
   const title = tab === 'daywise' ? `Day-wise Report - ${displayReportDate(appliedDaywiseDate)}` : tab === 'today' ? `Today's Report - ${displayReportDate(today())}` : tabs.find(value => value.key === tab)?.label || 'Reports';
 
   return (
-    <AdminLayout>
+    <>
       <main className="min-h-full bg-[#f6f9fd] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
@@ -466,7 +465,7 @@ export function TimeTracking() {
         <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Delete attendance report?</DialogTitle><DialogDescription>This removes the {reportDate(deleteRecord)} report for {deleteRecord?.name || 'this employee'} from active reports. This action can be recovered only by TapTime operations.</DialogDescription></DialogHeader>{formError && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{formError}</p>}<DialogFooter><Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>Cancel</Button><Button variant="destructive" onClick={() => void removeReport()} disabled={deleting}>{deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Delete report</Button></DialogFooter></DialogContent>
       </Dialog>
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} record={historyRecord} items={historyItems} loading={historyLoading} error={historyError} />
-    </AdminLayout>
+    </>
   );
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { FileText, Eye, CheckCircle, Clock, RefreshCw, Download, Printer } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
@@ -90,7 +89,7 @@ export function AdminMyForms() {
   };
 
   return (
-    <AdminLayout>
+    
       <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
@@ -193,7 +192,7 @@ export function AdminMyForms() {
           </div>
         )}
       </div>
-    </AdminLayout>
+    
   );
 }
 

@@ -66,6 +66,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const isFirstFetchRef = useRef(true);
   const isFetchingRef = useRef(false);
   const refetchRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const lastFetchedAtRef = useRef<number>(0);
+  const VISIBILITY_STALE_MS = 5 * 60 * 1000; // 5 minutes
 
   const refetch = useCallback(async () => {
     if (isFetchingRef.current) return;
@@ -79,6 +81,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       setUnreadCount(res.unread_count);
 
       isFirstFetchRef.current = false;
+      lastFetchedAtRef.current = Date.now();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load notifications');
     } finally {
@@ -115,7 +118,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     if (!enabled || typeof document === 'undefined') return;
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' &&
+          Date.now() - lastFetchedAtRef.current > VISIBILITY_STALE_MS) {
         void refetchRef.current();
       }
     };

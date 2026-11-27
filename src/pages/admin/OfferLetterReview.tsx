@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { DataTable } from '../../components/ui/data-table';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
@@ -53,16 +52,16 @@ export function OfferLetterReview() {
 
   if (!offerLetterEnabled) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] mt-16 sm:mt-10">
           <p className="text-slate-500 text-sm">Offer Letter feature is not enabled for this school.</p>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Header */}
@@ -170,6 +169,6 @@ export function OfferLetterReview() {
         </div>
       </div>
 
-    </AdminLayout>
+    
   );
 }

@@ -21,6 +21,8 @@ type NavCountsContextValue = {
   surveysPending: number;
   conferencesAvailable: number;
   offerLettersReview: number;
+  parentSurveysActive: number;
+  employeeSurveysActive: number;
   formsNeedingRevision: number;
   refreshCounts: () => void;
   setFormsNeedingRevision: (count: number) => void;
@@ -39,6 +41,8 @@ const ZERO_ADMIN: AdminNavCounts = {
   employee_docs_review: 0,
   surveys_pending: 0,
   offer_letters_review: null,
+  parent_surveys_active: 0,
+  employee_surveys_active: 0,
 };
 
 const ZERO_MY: MyNavCounts = { forms_pending: 0, docs_pending: 0, surveys_pending: 0, conferences_available: 0 };
@@ -99,6 +103,8 @@ export function NavCountsProvider({ children }: { children: React.ReactNode }) {
     surveysPending: isAdmin ? adminCounts.surveys_pending : myCounts.surveys_pending,
     conferencesAvailable: !isAdmin && schoolFeatures.conferenceEnabled ? myCounts.conferences_available : 0,
     offerLettersReview: adminCounts.offer_letters_review ?? 0,
+    parentSurveysActive: adminCounts.parent_surveys_active,
+    employeeSurveysActive: adminCounts.employee_surveys_active,
     formsNeedingRevision: overrideFormsNeedingRevision,
     refreshCounts: refresh,
     setFormsNeedingRevision: setOverrideFormsNeedingRevision,

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CircleAlert, KeyRound, Link2, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 
-import { AdminLayout } from './AdminLayout';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -97,7 +96,7 @@ export function TapTimeIntegration() {
     } finally { setBusy(null); }
   };
 
-  return <AdminLayout><main className="min-h-full bg-[#f6f9fd] p-4 sm:p-6 lg:p-8"><div className="mx-auto max-w-7xl space-y-6">
+  return (<main className="min-h-full bg-[#f6f9fd] p-4 sm:p-6 lg:p-8"><div className="mx-auto max-w-7xl space-y-6">
     <header className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs sm:p-6"><div className="rounded-xl bg-[#EFF5FB] p-2.5 text-[#0F2D52]"><Link2 className="h-5 w-5" /></div><div><h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">TapTime Integration</h1><p className="mt-1 text-xs font-semibold text-slate-400 sm:text-sm">Connect this school once, then manage TapTime from Goddard.</p></div></header>
     <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
       {loading ? <Loading size="md" message="Checking TapTime setup…" /> : !schoolId ? <p className="p-5 text-red-700">A school context is required.</p> : <div className="space-y-5">
@@ -114,7 +113,7 @@ export function TapTimeIntegration() {
       </div>}
     </section>
     {selectedUser && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><h2 className="text-lg font-bold text-slate-900">Create TapTime user</h2><p className="mt-1 text-sm text-slate-600">{selectedUser.first_name} {selectedUser.last_name} · {selectedUser.role}</p><label className="mt-5 block text-sm font-semibold text-slate-700">Employee PIN</label><Input className="mt-2" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="4-digit PIN" inputMode="numeric" /><p className="mt-2 text-xs text-slate-500">The phone-based value is only a suggestion and can be changed.</p><div className="mt-6 flex justify-end gap-3"><Button variant="outline" onClick={() => setSelectedUser(null)}>Cancel</Button><Button onClick={() => void createUser()} disabled={!/^\d{4,10}$/.test(pin) || busy !== null}>{busy === 'link' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create user</Button></div></div></div>}
-  </div></main></AdminLayout>;
+  </div></main>);
 }
 
 function StatusMetric({ label, value, tone }: { label: string; value: number; tone: 'slate' | 'emerald' | 'amber' }) {

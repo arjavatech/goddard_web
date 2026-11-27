@@ -5,7 +5,6 @@ import {
   Search, Calendar, Users, LayoutGrid, List, Clock, AlertCircle, Image as ImageIcon, X,
   Copy, Check,
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useUserContext } from '../../contexts/UserContext';
@@ -693,7 +692,7 @@ export function AdminConferences() {
   }
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6 pt-4">
         {/* Page header */}
         <div className="flex items-center justify-between">
@@ -1048,6 +1047,6 @@ export function AdminConferences() {
           </div>
         </div>
       )}
-    </AdminLayout>
+    </>
   );
 }

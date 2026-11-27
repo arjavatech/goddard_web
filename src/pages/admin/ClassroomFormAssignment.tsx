@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { AdminLayout } from './AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
@@ -256,8 +255,8 @@ export function ClassroomFormAssignment() {
   const [activeTab, setActiveTab] = useState('all');
   const filteredForms = selectedClassroom ? selectedClassroom.assignedForms.filter(form => activeTab === 'all' || form.status.toLowerCase() === activeTab) : [];
   return (
-    <AdminLayout>
-      <motion.div 
+    <>
+      <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -685,6 +684,6 @@ export function ClassroomFormAssignment() {
           </div>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

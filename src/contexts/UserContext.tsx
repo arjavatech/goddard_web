@@ -160,11 +160,17 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return activeRequestRef.current.promise;
     }
 
+    // If the user already has data loaded, this is a background refresh (e.g. token
+    // refresh, BFCache restore). Keep existing state visible — don't flash a spinner.
+    const isBackgroundRefresh = !!userData;
+
     const request = (async () => {
-      setIsReady(false);
-      setLoading(true);
+      if (!isBackgroundRefresh) {
+        setIsReady(false);
+        setLoading(true);
+        setProfileGeneration(null);
+      }
       setError(null);
-      setProfileGeneration(null);
 
       try {
         for (let attempt = 1; attempt <= retries; attempt++) {
@@ -236,7 +242,15 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         return;
       }
     }
-    
+
+    // Background refresh (tab-switch / token-refresh): data already loaded for this user,
+    // so immediately align profileGeneration so visibleUserData stays non-null during the
+    // round-trip. loadUserData() below will refresh silently (no isReady=false).
+    if (userData && user?.id && profileGeneration !== null && profileGeneration !== authGeneration) {
+      setProfileGeneration(authGeneration);
+      // Fall through — loadUserData() starts the background fetch
+    }
+
     loadUserData();
   }, [isAuthenticated, user?.id, authGeneration, profileGeneration, userData]);
 

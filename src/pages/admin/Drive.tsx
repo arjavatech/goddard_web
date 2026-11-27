@@ -20,7 +20,6 @@ import {
   renameDriveItem,
   uploadToS3,
 } from '../../services/api/drive';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
@@ -978,7 +977,7 @@ export function AdminDrive() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <AdminLayout>
+    <>
       <div className="-mx-3 -mb-3 sm:-mx-4 sm:-mb-4 md:-mx-6 md:-mb-6 flex flex-col min-h-[calc(100vh-64px)] bg-[#F7F9FC]">
 
         {/* ── Top Toolbar ── */}
@@ -1763,7 +1762,7 @@ export function AdminDrive() {
           )}
         </div>
       )}
-    </AdminLayout>
+    </>
   );
 }
 

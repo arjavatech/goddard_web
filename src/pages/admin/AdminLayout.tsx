@@ -51,7 +51,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolPhone, schoolEmail, schoolAddress, schoolWebsiteUrl, isReady, schoolFeatures, adminPermissions } = useUserContext();
-  const { studentFormsDue, studentFormsReview, employeeFormsDue, employeeFormsReview, studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview, surveysPending, offerLettersReview } = useNavCounts();
+  const { studentFormsDue, studentFormsReview, employeeFormsDue, employeeFormsReview, studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview, surveysPending, offerLettersReview, parentSurveysActive, employeeSurveysActive } = useNavCounts();
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
   const isOwner = userData?.role?.toLowerCase() === 'owner';
   const hasElevatedAccess = isSuperAdmin || isOwner;
@@ -150,6 +150,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       return currentPath === '/admin/offer-letters';
     }
 
+    if (normalizedItemPath === '/admin/surveys/parents') return currentPath === '/admin/surveys/parents';
+    if (normalizedItemPath === '/admin/surveys/employees') return currentPath === '/admin/surveys/employees';
+
     if (normalizedItemPath === '/admin/documents') {
       return currentPath === '/admin/documents' || (
         currentPath.startsWith('/admin/documents/') &&
@@ -239,6 +242,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/documents/review`, badge: studentDocsReview },
           ],
         },
+        ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
+          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/parents`, badge: parentSurveysActive },
+        ] : []),
         ...(schoolFeatures.conferenceEnabled && hasPermission('manage_conferences') ? [
           { icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/admin/conferences` },
         ] : []),
@@ -285,7 +291,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           },
         ] : []),
         ...(schoolFeatures.surveyEnabled && hasPermission('manage_surveys') ? [
-          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys` },
+          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/employees`, badge: employeeSurveysActive },
         ] : []),
         ...(schoolFeatures.expenseManagementEnabled && hasPermission('manage_expenses') ? [{
           icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expenses',

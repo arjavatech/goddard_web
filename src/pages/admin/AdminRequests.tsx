@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Papa from 'papaparse';
-import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
@@ -605,7 +604,7 @@ export function AdminRequests() {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-5 sm:space-y-6 mx-auto px-4 sm:px-6 py-6 overflow-x-hidden">
 
         {/* Header */}
@@ -1732,7 +1731,6 @@ export function AdminRequests() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-    </AdminLayout>
+    </>
   );
 }

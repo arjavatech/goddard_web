@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link2, Loader2, RefreshCw, Search } from 'lucide-react';
 
-import { AdminLayout } from './AdminLayout';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -169,7 +168,7 @@ export function TapTimeUserMapping() {
   const mappingInProgress = mappingEmpId !== null;
 
   return (
-    <AdminLayout>
+    <>
       <main className="min-h-full bg-[#f6f9fd] p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
           <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-xs sm:p-6">
@@ -237,6 +236,6 @@ export function TapTimeUserMapping() {
           <DialogFooter><Button variant="outline" disabled={mappingInProgress} onClick={() => setSelected(null)}>Cancel</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

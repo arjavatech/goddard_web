@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { MultiFileUpload } from '../../components/admin/MultiFileUpload';
 import { SuperAdminLayout } from './SuperAdminLayout';
-import { AdminLayout } from '../admin/AdminLayout';
 
 const COLORS = ['#0F2D52', '#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
 
@@ -389,7 +388,7 @@ export function SuperAdminExpenses() {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="mx-auto px-4 sm:px-6 py-8 space-y-8">
 
         {/* ── Header ── */}
@@ -1156,7 +1155,7 @@ export function SuperAdminExpenses() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }
 

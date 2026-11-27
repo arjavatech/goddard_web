@@ -4,7 +4,6 @@ import {
   ArrowLeft, Download, Users, CheckCircle, Clock, TrendingUp,
   Star, MessageSquare, BarChart2, ClipboardList, EyeOff, ChevronDown
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { StatCard } from '../../components/ui/stat-card';
@@ -137,7 +136,7 @@ export function SurveyReport() {
 
   if (!report && !notFound) {
     return (
-      <AdminLayout>
+      
         <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-6">
           {/* Header skeleton */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-16 sm:mt-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs animate-pulse">
@@ -206,13 +205,13 @@ export function SurveyReport() {
             ))}
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (notFound) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center h-96 text-slate-400">
           <div className="text-center">
             <ClipboardList className="h-12 w-12 mx-auto mb-4 opacity-30" />
@@ -222,7 +221,7 @@ export function SurveyReport() {
             </button>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
@@ -348,7 +347,7 @@ export function SurveyReport() {
   };
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-6">
 
         {/* Header */}
@@ -617,6 +616,6 @@ export function SurveyReport() {
           </DialogContent>
         </Dialog>
       </div>
-    </AdminLayout>
+    
   );
 }

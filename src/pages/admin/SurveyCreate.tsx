@@ -5,7 +5,6 @@ import {
   Radio, CheckSquare, AlignLeft, Star, ChevronDown, ChevronUp,
   Eye, Send, AlertCircle, UserCheck, EyeOff, Copy, BookmarkCheck, Search
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
@@ -34,13 +33,15 @@ const QUESTION_TYPES: { type: QuestionType; icon: React.ReactNode; label: string
   { type: 'rating', icon: <Star className="h-5 w-5" />, label: 'Rating', description: '1–5 star scale' },
 ];
 
-const AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
+const ALL_AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
   { value: 'parents', label: 'Parents Only' },
-  { value: 'employees', label: 'Employees Only' },
-  { value: 'all_staff', label: 'All Staff (Admins + Employees)' },
-  { value: 'everyone', label: 'Everyone (Parents + Employees + Admins)' },
   { value: 'classroom', label: 'Specific Classroom' },
+  { value: 'employees', label: 'Employees Only' },
+  { value: 'admins', label: 'Admins Only' },
+  { value: 'all_staff', label: 'All Staff (Employees + Admins)' },
 ];
+const PARENT_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['parents', 'classroom'].includes(a.value));
+const EMPLOYEE_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['employees', 'admins', 'all_staff'].includes(a.value));
 
 function newQuestion(type: QuestionType, index: number): DraftQuestion {
   return {
@@ -278,13 +279,15 @@ export function SurveyCreate() {
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const [searchParams] = useSearchParams();
   const editId = searchParams.get('edit');
+  const fromGroup = searchParams.get('from');
+  const audienceOptions = fromGroup === 'employee' ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
 
   const [step, setStep] = useState(1);
 
   // Step 1 state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [audience, setAudience] = useState<SurveyAudience>('parents');
+  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
   const [classroomId, setClassroomId] = useState('');
   const [expiresAt, setExpiresAt] = useState(defaultExpiryDate);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -351,8 +354,13 @@ export function SurveyCreate() {
       .catch(() => setLiveTargetCount(null));
   }, [audience, classroomId, userData?.schoolId]);
 
+  const groupAudiences = fromGroup === 'employee'
+    ? ['employees', 'admins', 'all_staff']
+    : ['parents', 'classroom'];
+
   const filteredTemplates = templates.filter(t =>
-    !templateSearch || t.title.toLowerCase().includes(templateSearch.toLowerCase())
+    groupAudiences.includes(t.audience) &&
+    (!templateSearch || t.title.toLowerCase().includes(templateSearch.toLowerCase()))
   );
 
   const applyTemplate = (templateId: string) => {
@@ -487,10 +495,10 @@ export function SurveyCreate() {
   const selectedClassroom = classrooms.find(c => c.id === classroomId);
   const audienceLabel = audience === 'classroom' && selectedClassroom
     ? selectedClassroom.name
-    : AUDIENCE_OPTIONS.find(a => a.value === audience)?.label ?? '';
+    : audienceOptions.find(a => a.value === audience)?.label ?? '';
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
         {/* Header */}
         <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
@@ -649,7 +657,7 @@ export function SurveyCreate() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {AUDIENCE_OPTIONS.map(a => (
+                    {audienceOptions.map(a => (
                       <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -948,6 +956,6 @@ export function SurveyCreate() {
           </div>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }
