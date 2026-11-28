@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
@@ -9,13 +9,27 @@ import { StatCard } from '../../components/ui/stat-card';
 import { useToast } from '../../contexts/ToastContext';
 import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
+import { EmployeeService, type Employee } from '../../services/api/employee';
+import { fetchAdminUsers, type AdminUser } from '../../services/api/admin';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { InviteOfferLetterDialog } from '../../components/admin/InviteOfferLetterDialog';
 import { usePageSize } from '../../hooks/usePageSize';
 import {
   FileText, Mail, CheckCircle, MoreHorizontal, Send, Edit,
-  RefreshCw, X, Search, Filter, Eye, History, ClipboardList,
+  RefreshCw, X, Search, Filter, Eye, History, ClipboardList, Upload,
 } from 'lucide-react';
+
+type UntrackedRow = {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: 'employee' | 'admin';
+};
+
+type TableItem =
+  | { type: 'offer'; data: OfferLetter }
+  | { type: 'untracked'; data: UntrackedRow };
 
 function statusLabel(s: string) {
   switch (s) {
@@ -30,12 +44,14 @@ function statusLabel(s: string) {
     case 'active': return 'Active';
     case 'rejected': return 'Rejected';
     case 'manually_uploaded': return 'Uploaded';
+    case 'no_offer_letter': return 'No Offer Letter';
     default: return s;
   }
 }
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
+    status === 'no_offer_letter' ? 'bg-gray-50 text-gray-500 border-gray-200' :
     status === 'draft' ? 'bg-slate-100 text-slate-600 border-slate-200' :
     status === 'manually_uploaded' ? 'bg-slate-100 text-slate-600 border-slate-200' :
     (status === 'pending_offer' || status === 'offer_sent' || status === 'viewed') ? 'bg-amber-50 text-amber-700 border-amber-200' :
@@ -58,11 +74,18 @@ export function OfferLetterReview() {
   const offerLetterFields: OfferLetterField[] = ((userData?.schoolData?.settings as any)?.offer_letter_fields) ?? [];
 
   const [offers, setOffers] = useState<OfferLetter[]>([]);
+  const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
+  const [allAdmins, setAllAdmins] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('offerLetterReview', 10);
+
+  // ── Upload PDF ────────────────────────────────────────────────────────────
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploadTargetEmployeeId, setUploadTargetEmployeeId] = useState<string | null>(null);
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
 
   // ── Invite ────────────────────────────────────────────────────────────────
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -84,8 +107,14 @@ export function OfferLetterReview() {
     if (!schoolId) return;
     setIsLoading(true);
     try {
-      const all = await OfferLetterService.listOfferLetters(schoolId);
-      setOffers(all);
+      const [offerData, empData, adminData] = await Promise.all([
+        OfferLetterService.listOfferLetters(schoolId),
+        EmployeeService.fetchEmployees(schoolId),
+        fetchAdminUsers(schoolId),
+      ]);
+      setOffers(offerData);
+      setAllEmployees(empData);
+      setAllAdmins(adminData);
     } catch {
       showToast('error', 'Failed to load offer letters');
     } finally {
@@ -94,6 +123,45 @@ export function OfferLetterReview() {
   }, [schoolId, showToast]);
 
   useEffect(() => { loadOffers(); }, [loadOffers]);
+
+  const handleUploadPdfClick = (employeeId: string) => {
+    setUploadTargetEmployeeId(employeeId);
+    uploadInputRef.current?.click();
+  };
+
+  const handleUploadFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !uploadTargetEmployeeId || !schoolId) return;
+    setIsUploadingPdf(true);
+    try {
+      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+        uploadTargetEmployeeId, schoolId, file.type, file.size,
+      );
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      await OfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
+      await loadOffers();
+      showToast('success', 'PDF uploaded successfully');
+    } catch {
+      showToast('error', 'Upload failed');
+    } finally {
+      setIsUploadingPdf(false);
+      setUploadTargetEmployeeId(null);
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+    }
+  };
+
+  // Employees/admins with no offer letter record
+  const untrackedRows = useMemo<UntrackedRow[]>(() => {
+    const trackedIds = new Set(offers.map(o => o.employeeId));
+    return [
+      ...allEmployees
+        .filter(e => e.status === 'active' && !trackedIds.has(e.id))
+        .map(e => ({ employeeId: e.id, firstName: e.firstName, lastName: e.lastName, email: e.email, role: 'employee' as const })),
+      ...allAdmins
+        .filter(a => a.employee_id && !trackedIds.has(a.employee_id!))
+        .map(a => ({ employeeId: a.employee_id!, firstName: a.first_name, lastName: a.last_name, email: a.email, role: 'admin' as const })),
+    ];
+  }, [offers, allEmployees, allAdmins]);
 
   const handleViewHistory = async (offer: OfferLetter) => {
     setHistoryEmployee(offer);
@@ -152,16 +220,31 @@ export function OfferLetterReview() {
     }
   };
 
-  const filtered = offers.filter(o => {
-    const matchesSearch = !searchTerm ||
-      `${o.firstName} ${o.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      o.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filteredItems = useMemo<TableItem[]>(() => {
+    const matchName = (fn: string, ln: string, email: string) => {
+      if (!searchTerm) return true;
+      const q = searchTerm.toLowerCase();
+      return `${fn} ${ln}`.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+    };
 
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
-  const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const offerItems: TableItem[] = offers
+      .filter(o => {
+        const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
+        return matchesStatus && matchName(o.firstName, o.lastName, o.email);
+      })
+      .map(o => ({ type: 'offer', data: o }));
+
+    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'no_offer_letter')
+      ? untrackedRows
+          .filter(r => matchName(r.firstName, r.lastName, r.email))
+          .map(r => ({ type: 'untracked', data: r }))
+      : [];
+
+    return [...offerItems, ...untrackedItems];
+  }, [offers, untrackedRows, searchTerm, statusFilter]);
+
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+  const paginated = filteredItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalOffers = offers.length;
   const sentPending = offers.filter(o => o.status === 'offer_sent' || o.status === 'pending_offer').length;
@@ -177,6 +260,8 @@ export function OfferLetterReview() {
 
   return (
     <>
+      <input ref={uploadInputRef} type="file" accept=".pdf" className="hidden" onChange={handleUploadFileSelected} />
+
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Header */}
@@ -208,7 +293,7 @@ export function OfferLetterReview() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">All Offer Letters</h2>
-                <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {filtered.length} of {totalOffers}</p>
+                <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {filteredItems.length} of {totalOffers + untrackedRows.length}</p>
               </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -228,6 +313,7 @@ export function OfferLetterReview() {
                   onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
                   className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 appearance-none cursor-pointer font-medium">
                   <option value="all">All Statuses</option>
+                  <option value="no_offer_letter">No Offer Letter</option>
                   <option value="draft">Draft</option>
                   <option value="pending_offer">Offer Sent</option>
                   <option value="offer_sent">Sent (Opened)</option>
@@ -249,7 +335,7 @@ export function OfferLetterReview() {
             emptyMessage="No offer letters found."
             currentPage={currentPage}
             totalPages={totalPages}
-            totalItems={filtered.length}
+            totalItems={filteredItems.length}
             itemsPerPage={itemsPerPage}
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}
@@ -261,7 +347,61 @@ export function OfferLetterReview() {
               { header: 'Date', className: 'w-32' },
               { header: 'Actions', className: 'w-auto' },
             ]}
-            rows={paginated.map(offer => {
+            rows={paginated.map(item => {
+              if (item.type === 'untracked') {
+                const row = item.data;
+                const initials = `${row.firstName?.[0] || ''}${row.lastName?.[0] || ''}`.toUpperCase();
+                return (
+                  <tr key={`untracked-${row.employeeId}`} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors">
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-3">
+                        <AvatarInitials initials={initials} className="bg-slate-400 text-white font-semibold" />
+                        <span className="text-sm font-bold text-slate-900">{row.firstName} {row.lastName}</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <p className="text-xs text-slate-600 font-semibold break-all">{row.email}</p>
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        row.role === 'admin'
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}>
+                        {row.role === 'admin' ? 'Admin' : 'Employee'}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4">
+                      <StatusBadge status="no_offer_letter" />
+                    </td>
+                    <td className="py-4 px-4">
+                      <p className="text-xs text-slate-500">—</p>
+                    </td>
+                    <td className="py-4 px-4">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                          <DropdownMenuItem
+                            className="cursor-pointer font-medium text-xs text-slate-700"
+                            disabled={isUploadingPdf}
+                            onClick={() => handleUploadPdfClick(row.employeeId)}
+                          >
+                            <Upload className="w-4 h-4 mr-2 text-slate-400" />
+                            {isUploadingPdf && uploadTargetEmployeeId === row.employeeId ? 'Uploading…' : 'Upload PDF'}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                );
+              }
+
+              // Existing offer letter row
+              const offer = item.data;
               const initials = `${offer.firstName?.[0] || ''}${offer.lastName?.[0] || ''}`.toUpperCase();
               const displayDate = offer.sentAt || offer.createdAt;
               return (
@@ -300,6 +440,14 @@ export function OfferLetterReview() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                        <DropdownMenuItem
+                          className="cursor-pointer font-medium text-xs text-slate-700"
+                          disabled={isUploadingPdf}
+                          onClick={() => handleUploadPdfClick(offer.employeeId)}
+                        >
+                          <Upload className="w-4 h-4 mr-2 text-slate-400" />
+                          {isUploadingPdf && uploadTargetEmployeeId === offer.employeeId ? 'Uploading…' : 'Upload PDF'}
+                        </DropdownMenuItem>
                         <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700"
                           onClick={() => setEditOffer(offer)}>
                           <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit
