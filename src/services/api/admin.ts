@@ -1112,8 +1112,7 @@ export async function inviteAdmin(
   lastName: string,
   schoolId: string,
   phoneNumber?: string,
-  permissions?: string[],
-  customFields?: Record<string, string>
+  permissions?: string[]
 ): Promise<void> {
   try {
     await authedFetch({
@@ -1126,7 +1125,6 @@ export async function inviteAdmin(
         last_name: lastName,
         phone_number: phoneNumber || null,
         ...(permissions !== undefined && { permissions }),
-        ...(customFields && Object.keys(customFields).length > 0 && { custom_fields: customFields }),
       }
     }, z.object({}));
   } catch (error: any) {

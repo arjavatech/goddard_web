@@ -64,15 +64,13 @@ export function AdminManagement() {
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [inviteStep, setInviteStep] = useState(1);
   const [editStep, setEditStep] = useState(1);
-  const [inviteOfferCustomFields, setInviteOfferCustomFields] = useState<Record<string, string>>({});
-  const [editOfferCustomFields, setEditOfferCustomFields] = useState<Record<string, string>>({});
   const [isOfferDetailOpen, setIsOfferDetailOpen] = useState(false);
   const [offerDetail, setOfferDetail] = useState<OfferLetter | null>(null);
   const [isOfferDetailLoading, setIsOfferDetailLoading] = useState(false);
 
   const isOfferLetterEnabled = userData?.schoolData?.features.offerLetterEnabled === true;
   const offerLetterFields: OfferLetterField[] = (userData?.schoolData?.settings as any)?.offer_letter_fields ?? [];
-  const totalInviteSteps = isOfferLetterEnabled && offerLetterFields.length > 0 ? 3 : 2;
+  const totalInviteSteps = 2;
 
 
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
@@ -147,24 +145,7 @@ export function AdminManagement() {
 
   const isFormValid = adminFirstName.trim() && adminLastName.trim() && adminEmail.trim() && !emailError && adminPhone.trim();
 
-  const getAdminAutoFill = (filloutParam: string): string | null => {
-    const p = filloutParam.toLowerCase().replace(/[^a-z]/g, '');
-    if (['name', 'fullname', 'employeename'].includes(p)) return `${adminFirstName} ${adminLastName}`.trim();
-    if (['firstname'].includes(p)) return adminFirstName.trim();
-    if (['lastname'].includes(p)) return adminLastName.trim();
-    if (['email'].includes(p)) return adminEmail.trim();
-    if (['phone', 'phonenumber'].includes(p)) return adminPhone.trim();
-    return null;
-  };
-  const step3Valid = offerLetterFields
-    .filter(f => f.required && getAdminAutoFill(f.filloutParam) === null)
-    .every(f => !!inviteOfferCustomFields[f.filloutParam]?.trim());
-
-  const editStep3Valid = offerLetterFields
-    .filter(f => f.required && getAdminAutoFill(f.filloutParam) === null)
-    .every(f => !!editOfferCustomFields[f.filloutParam]?.trim());
-
-  const totalEditSteps = isOfferLetterEnabled && !!selectedAdmin?.offer_status && offerLetterFields.length > 0 ? 3 : 2;
+  const totalEditSteps = 2;
 
   const handleViewOfferLetter = async (admin: AdminUser) => {
     if (!admin.employee_id || !userData?.schoolId) return;
@@ -201,27 +182,13 @@ export function AdminManagement() {
     setIsInviting(true);
 
     try {
-      const mergedCustomFields = isOfferLetterEnabled && offerLetterFields.length > 0
-        ? {
-            ...Object.fromEntries(
-              offerLetterFields
-                .map(f => [f.filloutParam, getAdminAutoFill(f.filloutParam)])
-                .filter(([, v]) => v !== null) as [string, string][]
-            ),
-            ...Object.fromEntries(
-              Object.entries(inviteOfferCustomFields).filter(([, v]) => v.trim() !== '')
-            ),
-          }
-        : undefined;
-
       await inviteAdmin(
         adminEmail.trim(),
         adminFirstName.trim(),
         adminLastName.trim(),
         userData.schoolId,
         adminPhone.trim() || undefined,
-        invitePermissions,
-        mergedCustomFields
+        invitePermissions
       );
 
       showToast('success', 'Invitation sent to ' + adminEmail.trim());
@@ -315,11 +282,6 @@ export function AdminManagement() {
       expandLegacyPermissions(admin.permissions ?? [])
         .filter(perm => isPermissionEnabled(perm, schoolFeatures))
     );
-    setEditOfferCustomFields(
-      admin.offer_letter_custom_fields
-        ? Object.fromEntries(Object.entries(admin.offer_letter_custom_fields).map(([k, v]) => [k, String(v ?? '')]))
-        : {}
-    );
     setEmailError('');
     setIsEditDialogOpen(true);
   };
@@ -336,33 +298,13 @@ export function AdminManagement() {
         editPermissions
       );
 
-      const autoOfferFields = Object.fromEntries(
-        offerLetterFields
-          .map(f => [f.filloutParam, getAdminAutoFill(f.filloutParam)])
-          .filter(([, v]) => v !== null && (v as string).trim() !== '') as [string, string][]
-      );
-      const mergedOfferCustomFields = { ...editOfferCustomFields, ...autoOfferFields };
-
-      const willResendAdmin = !!(selectedAdmin.employee_id && isOfferLetterEnabled && selectedAdmin.offer_status && selectedAdmin.offer_status !== 'draft');
-      if (selectedAdmin.employee_id && isOfferLetterEnabled && selectedAdmin.offer_status) {
-        await OfferLetterService.updateOfferLetter(selectedAdmin.employee_id, userData?.schoolId ?? '', {
-          firstName: adminFirstName.trim(),
-          lastName: adminLastName.trim(),
-          phone: adminPhone.trim() || undefined,
-          customFields: mergedOfferCustomFields,
-        });
-        if (willResendAdmin) {
-          await OfferLetterService.resendOfferLetter(selectedAdmin.employee_id, userData?.schoolId ?? '');
-        }
-      }
-
       setAdmins(admins.map(admin =>
         admin.id === selectedAdmin.id
-          ? { ...admin, first_name: adminFirstName.trim(), last_name: adminLastName.trim(), phone_number: adminPhone.trim() || null, permissions: editPermissions, offer_letter_custom_fields: mergedOfferCustomFields, ...(willResendAdmin ? { offer_status: 'offer_sent' } : {}) }
+          ? { ...admin, first_name: adminFirstName.trim(), last_name: adminLastName.trim(), phone_number: adminPhone.trim() || null, permissions: editPermissions }
           : admin
       ));
 
-      showToast('success', willResendAdmin ? 'Admin updated — offer letter resent to employee' : 'Admin updated successfully');
+      showToast('success', 'Admin updated successfully');
       setIsEditDialogOpen(false);
       setSelectedAdmin(null);
       resetForm();
@@ -408,8 +350,6 @@ export function AdminManagement() {
     setEditPermissions([]);
     setInviteStep(1);
     setEditStep(1);
-    setInviteOfferCustomFields({});
-    setEditOfferCustomFields({});
   };
 
   if (isLoading && admins.length === 0) {
@@ -907,7 +847,7 @@ export function AdminManagement() {
                 ))}
               </div>
               <p className="text-xs text-slate-500">
-                Step {inviteStep} of {totalInviteSteps} — {inviteStep === 1 ? 'Basic Info' : inviteStep === 2 ? 'Permissions' : 'Offer Letter'}
+                Step {inviteStep} of {totalInviteSteps} — {inviteStep === 1 ? 'Basic Info' : 'Permissions'}
               </p>
             </div>
 
@@ -1018,31 +958,6 @@ export function AdminManagement() {
               </div>
             )}
 
-            {inviteStep === 3 && (
-              <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                {offerLetterFields.filter(f => getAdminAutoFill(f.filloutParam) === null).length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">All details carried over from Step 1.</p>
-                ) : (
-                  offerLetterFields
-                    .filter(f => getAdminAutoFill(f.filloutParam) === null)
-                    .map(field => (
-                      <div key={field.id}>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                          {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                        </label>
-                        <Input
-                          type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                          min={field.type === 'number' ? 0 : undefined}
-                          value={inviteOfferCustomFields[field.filloutParam] ?? ''}
-                          onChange={e => setInviteOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                          className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
-                        />
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-
             </div>
             <DialogFooter className="px-6 pb-6 flex flex-col sm:flex-row gap-2 sm:gap-3 border-t border-slate-100 pt-4 flex-shrink-0">
               {inviteStep === 1 && (
@@ -1072,36 +987,9 @@ export function AdminManagement() {
                   >
                     ← Back
                   </Button>
-                  {totalInviteSteps === 3 ? (
-                    <Button
-                      onClick={() => setInviteStep(3)}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold"
-                    >
-                      Next: Offer Letter →
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleInviteAdmin}
-                      disabled={isInviting}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5"
-                    >
-                      {isInviting ? 'Sending...' : 'Send Invite'}
-                    </Button>
-                  )}
-                </>
-              )}
-              {inviteStep === 3 && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setInviteStep(2)}
-                    className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 font-medium"
-                  >
-                    ← Back
-                  </Button>
                   <Button
                     onClick={handleInviteAdmin}
-                    disabled={isInviting || !step3Valid}
+                    disabled={isInviting}
                     className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
                     {isInviting ? 'Sending...' : 'Send Invite'}
@@ -1138,7 +1026,7 @@ export function AdminManagement() {
                 ))}
               </div>
               <p className="text-xs text-slate-500">
-                Step {editStep} of {totalEditSteps} — {editStep === 1 ? 'Basic Info' : editStep === 2 ? 'Permissions' : 'Offer Letter'}
+                Step {editStep} of {totalEditSteps} — {editStep === 1 ? 'Basic Info' : 'Permissions'}
               </p>
             </div>
 
@@ -1240,31 +1128,6 @@ export function AdminManagement() {
               </div>
             )}
 
-            {editStep === 3 && (
-              <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                {offerLetterFields.filter(f => getAdminAutoFill(f.filloutParam) === null).length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">All details carried over from Basic Info.</p>
-                ) : (
-                  offerLetterFields
-                    .filter(f => getAdminAutoFill(f.filloutParam) === null)
-                    .map(field => (
-                      <div key={field.id}>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                          {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                        </label>
-                        <Input
-                          type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                          min={field.type === 'number' ? 0 : undefined}
-                          value={editOfferCustomFields[field.filloutParam] ?? ''}
-                          onChange={e => setEditOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                          className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
-                        />
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-
             </div>
             <DialogFooter className="px-6 pb-6 flex flex-col sm:flex-row gap-2 sm:gap-3 border-t border-slate-100 pt-4 flex-shrink-0">
               {editStep === 1 && (
@@ -1294,36 +1157,9 @@ export function AdminManagement() {
                   >
                     ← Back
                   </Button>
-                  {totalEditSteps === 3 ? (
-                    <Button
-                      onClick={() => setEditStep(3)}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold"
-                    >
-                      Next: Offer Letter →
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleUpdateAdmin}
-                      disabled={isUpdatingAdmin}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold flex items-center justify-center disabled:opacity-50"
-                    >
-                      {isUpdatingAdmin ? 'Updating...' : 'Update Admin'}
-                    </Button>
-                  )}
-                </>
-              )}
-              {editStep === 3 && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setEditStep(2)}
-                    className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 font-medium"
-                  >
-                    ← Back
-                  </Button>
                   <Button
                     onClick={handleUpdateAdmin}
-                    disabled={isUpdatingAdmin || !editStep3Valid}
+                    disabled={isUpdatingAdmin}
                     className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold flex items-center justify-center disabled:opacity-50"
                   >
                     {isUpdatingAdmin ? 'Updating...' : 'Update Admin'}

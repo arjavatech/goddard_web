@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -88,6 +88,39 @@ export function AdminDetailPage() {
   const [offerReviewDialog, setOfferReviewDialog] = useState<{ action: 'approve' | 'reject' } | null>(null);
   const [offerRejectionReason, setOfferRejectionReason] = useState('');
   const [isProcessingOfferReview, setIsProcessingOfferReview] = useState(false);
+  const [isUploadingOfferPdf, setIsUploadingOfferPdf] = useState(false);
+  const offerPdfInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadOfferPdf = async (file: File) => {
+    const employeeId = admin?.employee_id;
+    if (!employeeId || !schoolId) return;
+    setIsUploadingOfferPdf(true);
+    try {
+      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+        employeeId, schoolId, file.type, file.size
+      );
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      const updated = await OfferLetterService.uploadOfferLetterComplete(employeeId, schoolId, storageKey, file.size);
+      setOfferLetter(updated);
+      showToast('success', 'PDF uploaded successfully');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to upload PDF');
+    } finally {
+      setIsUploadingOfferPdf(false);
+      if (offerPdfInputRef.current) offerPdfInputRef.current.value = '';
+    }
+  };
+
+  const handleViewOfferPdf = async () => {
+    const employeeId = admin?.employee_id;
+    if (!employeeId || !schoolId) return;
+    try {
+      const url = await OfferLetterService.getOfferLetterManualPdfUrl(employeeId, schoolId);
+      window.open(url, '_blank');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to load PDF');
+    }
+  };
 
   // Fetch admin if not passed via navigation state
   useEffect(() => {
@@ -741,11 +774,25 @@ export function AdminDetailPage() {
                           </span>
                         )}
                       </div>
+                      <input
+                        ref={offerPdfInputRef}
+                        type="file"
+                        accept=".pdf"
+                        className="hidden"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
+                      />
                       {!offerLetter ? (
                         <div className="flex items-center justify-between py-2">
                           <p className="text-xs text-slate-400">No offer letter yet.</p>
                           {isAdminOrSuperAdmin && (
-                            <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                            <div className="flex gap-2">
+                              <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()}
+                                disabled={isUploadingOfferPdf}
+                                className="h-7 rounded-lg text-xs px-3">
+                                {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
+                              </Button>
+                              <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                            </div>
                           )}
                         </div>
                       ) : (
@@ -777,6 +824,19 @@ export function AdminDetailPage() {
                                   <Button size="sm" onClick={() => setOfferReviewDialog({ action: 'approve' })} className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3">Approve</Button>
                                   <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
                                 </>
+                              )}
+                              <Button size="sm" variant="outline"
+                                onClick={() => offerPdfInputRef.current?.click()}
+                                disabled={isUploadingOfferPdf}
+                                className="h-7 rounded-lg text-xs px-3">
+                                {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
+                              </Button>
+                              {offerLetter.isManuallyUploaded && (
+                                <Button size="sm" variant="outline"
+                                  onClick={handleViewOfferPdf}
+                                  className="h-7 rounded-lg text-xs px-3">
+                                  View PDF
+                                </Button>
                               )}
                             </div>
                           )}
