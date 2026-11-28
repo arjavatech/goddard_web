@@ -254,8 +254,9 @@ export function OfferLetterReview() {
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}
             columns={[
-              { header: 'Employee', className: 'w-1/3' },
-              { header: 'Email', className: 'w-1/3' },
+              { header: 'Employee', className: 'w-1/4' },
+              { header: 'Email', className: 'w-1/4' },
+              { header: 'Role', className: 'w-24' },
               { header: 'Status', className: 'w-auto' },
               { header: 'Date', className: 'w-32' },
               { header: 'Actions', className: 'w-auto' },
@@ -273,6 +274,15 @@ export function OfferLetterReview() {
                   </td>
                   <td className="py-4 px-4">
                     <p className="text-xs text-slate-600 font-semibold break-all">{offer.email}</p>
+                  </td>
+                  <td className="py-4 px-4">
+                    <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      offer.role === 'admin'
+                        ? 'bg-blue-50 text-blue-700 border-blue-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}>
+                      {offer.role === 'admin' ? 'Admin' : 'Employee'}
+                    </span>
                   </td>
                   <td className="py-4 px-4">
                     <StatusBadge status={offer.status} />

@@ -44,6 +44,7 @@ export type OfferLetter = {
   isCurrent?: boolean;
   isManuallyUploaded?: boolean;
   manuallyUploadedPdfUrl?: string;
+  role?: 'employee' | 'admin';
 };
 
 export type CreateOfferLetterRequest = {
@@ -88,6 +89,7 @@ function mapOfferLetter(raw: any): OfferLetter {
     isCurrent: raw.is_current ?? true,
     isManuallyUploaded: raw.is_manually_uploaded ?? false,
     manuallyUploadedPdfUrl: raw.manually_uploaded_pdf_url ?? undefined,
+    role: raw.role ?? 'employee',
   };
 }
 
