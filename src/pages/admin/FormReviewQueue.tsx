@@ -86,7 +86,9 @@ export function FormReviewQueue({ kind }: Props) {
   const activeFilters = Number(Boolean(formId)) + Number(kind === 'student' && Boolean(classroomId));
   const title = kind === 'student' ? 'Student Forms to Review' : 'Employee Forms to Review';
   const subtitle = kind === 'student' ? 'Review submitted parent and guardian forms awaiting a decision' : 'Review submitted employee forms awaiting a decision';
-  const reviewPath = `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
+  const reviewPath = kind === 'employee'
+    ? `/${schoolSubdomain || 'goddard'}/admin/employee-forms/view`
+    : `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
   const clearFilters = () => { setFormId(''); setClassroomId(''); };
   const setViewMode = (next: 'table' | 'card') => { setView(next); localStorage.setItem(storageKey, next); };
   const sortLabel = sortBy === 'name' ? `Name — ${sortDirection === 'asc' ? 'A–Z' : 'Z–A'}` : `Date — ${sortDirection === 'desc' ? 'Recent First' : 'Recent Last'}`;
