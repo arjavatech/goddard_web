@@ -72,6 +72,12 @@ export function AdminManagement() {
   const offerLetterFields: OfferLetterField[] = (userData?.schoolData?.settings as any)?.offer_letter_fields ?? [];
   const totalInviteSteps = 2;
 
+  function renderAdminSetupStatusBadge(admin: AdminUser) {
+    return admin.is_verified
+      ? <Badge variant="success" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Signed</Badge>
+      : <Badge variant="secondary" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Not Signed</Badge>;
+  }
+
 
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -616,32 +622,7 @@ export function AdminManagement() {
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
                           </span>
                         </div>
-                        {isOfferLetterEnabled && admin.offer_status ? (
-                          <Badge
-                            variant={
-                              (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'success' :
-                              (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'warning' :
-                              (admin.offer_status === 'offer_sent' || admin.offer_status === 'viewed' || admin.offer_status === 'pending_offer') ? 'info' :
-                              (admin.offer_status === 'offer_rejected' || admin.offer_status === 'rejected') ? 'destructive' :
-                              'secondary'
-                            }
-                            className="text-[10px] font-bold rounded-full px-2 py-0.5"
-                          >
-                            {admin.offer_status === 'pending_offer' ? 'Offer Sent' :
-                             admin.offer_status === 'draft' ? 'Draft' :
-                             admin.offer_status === 'offer_sent' ? 'Offer Sent' :
-                             admin.offer_status === 'viewed' ? 'Viewed' :
-                             (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'Awaiting Approval' :
-                             admin.offer_status === 'offer_rejected' ? 'Offer Rejected' :
-                             (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'Active' :
-                             admin.offer_status === 'rejected' ? 'Rejected' :
-                             admin.offer_status}
-                          </Badge>
-                        ) : (
-                          <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
-                            {admin.is_verified ? 'Approved' : 'Pending'}
-                          </Badge>
-                        )}
+                        {renderAdminSetupStatusBadge(admin)}
                       </div>
                       {isTapTimeEnabled && admin.taptime_employee_id && <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-500">TapTime PIN</span>
@@ -680,10 +661,10 @@ export function AdminManagement() {
               onPageChange={setCurrentPage}
               columns={[
                 { header: 'Administrator', className: 'w-1/3' },
-                { header: 'Role', className: 'w-auto' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-auto' }] : []),
                 { header: 'Permissions', className: 'min-w-[180px]' },
-                { header: 'Status', className: 'w-auto' },
+                { header: 'Signed Status', className: 'w-auto' },
+                { header: 'Account Status', className: 'w-auto' },
                 { header: 'Actions', className: 'w-auto' },
               ]}
               rows={paginatedAdmins.map((admin) => {
@@ -705,15 +686,6 @@ export function AdminManagement() {
                           <p className="text-xs text-slate-400 font-semibold mt-0.5 break-all">{admin.email}</p>
                         </div>
                       </div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className={`inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                        admin.role.toLowerCase() === 'owner' 
-                          ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50' 
-                          : 'bg-slate-50 text-slate-600 border border-slate-200/50'
-                      }`}>
-                        {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
-                      </span>
                     </td>
                     {isTapTimeEnabled && <td className="py-4 px-4">
                       {admin.taptime_employee_id && <span className="font-mono text-sm font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>}
@@ -740,32 +712,12 @@ export function AdminManagement() {
                       })()}
                     </td>
                     <td className="py-4 px-4">
-                      {isOfferLetterEnabled && admin.offer_status ? (
-                        <Badge
-                          variant={
-                            (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'success' :
-                            (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'warning' :
-                            (admin.offer_status === 'offer_sent' || admin.offer_status === 'viewed' || admin.offer_status === 'pending_offer') ? 'info' :
-                            (admin.offer_status === 'offer_rejected' || admin.offer_status === 'rejected') ? 'destructive' :
-                            'secondary'
-                          }
-                          className="text-[10px] font-bold rounded-full px-2.5 py-0.5"
-                        >
-                          {admin.offer_status === 'pending_offer' ? 'Offer Sent' :
-                           admin.offer_status === 'draft' ? 'Draft' :
-                           admin.offer_status === 'offer_sent' ? 'Offer Sent' :
-                           admin.offer_status === 'viewed' ? 'Viewed' :
-                           (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'Awaiting Approval' :
-                           admin.offer_status === 'offer_rejected' ? 'Offer Rejected' :
-                           (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'Active' :
-                           admin.offer_status === 'rejected' ? 'Rejected' :
-                           admin.offer_status}
-                        </Badge>
-                      ) : (
-                        <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
-                          {admin.is_verified ? 'Active' : 'Pending'}
-                        </Badge>
-                      )}
+                      {renderAdminSetupStatusBadge(admin)}
+                    </td>
+                    <td className="py-4 px-4">
+                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+                        {admin.is_verified ? 'Active' : 'Pending'}
+                      </Badge>
                     </td>
                     <td className="py-4 px-4">
                       <DropdownMenu>

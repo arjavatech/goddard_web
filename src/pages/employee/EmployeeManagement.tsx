@@ -362,26 +362,17 @@ export function EmployeeManagement() {
   };
 
   function renderStatusBadge(emp: Employee) {
-    if (emp.offerStatus) {
-      const map: Record<string, { label: string; variant: 'secondary' | 'info' | 'warning' | 'destructive' | 'success' }> = {
-        pending_offer: { label: 'Offer Sent', variant: 'info' },
-        draft: { label: 'Offer Draft', variant: 'secondary' },
-        offer_sent: { label: 'Offer Sent', variant: 'info' },
-        viewed: { label: 'Viewed', variant: 'info' },
-        employee_signed: { label: 'Awaiting Approval', variant: 'warning' },
-        offer_accepted: { label: 'Awaiting Approval', variant: 'warning' },
-        offer_rejected: { label: 'Offer Rejected', variant: 'destructive' },
-        active: { label: 'Active', variant: 'success' },
-        rejected: { label: 'Rejected', variant: 'destructive' },
-      };
-      const cfg = map[emp.offerStatus] ?? { label: emp.offerStatus, variant: 'secondary' as const };
-      return <Badge variant={cfg.variant} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">{cfg.label}</Badge>;
-    }
     return (
       <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
         {emp.status === 'active' ? 'Active' : 'Inactive'}
       </Badge>
     );
+  }
+
+  function renderSetupStatusBadge(emp: Employee) {
+    return emp.isVerified
+      ? <Badge variant="success" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Signed</Badge>
+      : <Badge variant="secondary" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Not Signed</Badge>;
   }
 
   const handleUpdateTapTimePin = async () => {
@@ -653,7 +644,7 @@ export function EmployeeManagement() {
                         </DropdownMenu>
                       </div>
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
-                        <span className="text-[10px] bg-slate-50 px-2 py-0.5 rounded-full font-bold text-slate-600 border border-slate-200/50">{emp.employeeType}</span>
+                        {renderSetupStatusBadge(emp)}
                         {renderStatusBadge(emp)}
                       </div>
                       {isTapTimeEnabled && emp.taptimeEmployeeId && (
@@ -682,9 +673,9 @@ export function EmployeeManagement() {
               tableLayout="auto"
               columns={[
                 { header: 'Employee', className: 'w-auto min-w-[200px]' },
-                { header: 'Type', className: 'w-1/5' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-1/5' }] : []),
-                { header: 'Status', className: 'w-1/5' },
+                { header: 'Signed Status', className: 'w-1/5' },
+                { header: 'Employee Status', className: 'w-1/5' },
                 { header: 'Actions', className: 'w-1/5' },
               ]}
               rows={paginatedEmployees.map((emp) => {
@@ -700,16 +691,14 @@ export function EmployeeManagement() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-4">
-                      <span className="inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-600 border border-slate-200/50">
-                        {emp.employeeType}
-                      </span>
-                    </td>
                     {isTapTimeEnabled && (
                       <td className="py-4 px-4">
                         {emp.taptimeEmployeeId && <span className="font-mono text-sm font-bold text-[#0F2D52]">{emp.taptimePin || '—'}</span>}
                       </td>
                     )}
+                    <td className="py-4 px-4">
+                      {renderSetupStatusBadge(emp)}
+                    </td>
                     <td className="py-4 px-4">
                       {renderStatusBadge(emp)}
                     </td>
