@@ -214,6 +214,7 @@ export function SurveyRespond() {
             audience === 'everyone' ||
             audience === 'classroom' ||
             (audience === 'parents' && userRole === 'parent') ||
+            (audience === 'admins' && (userRole === 'admin' || userRole === 'superadmin')) ||
             ((audience === 'employees' || audience === 'all_staff') &&
               (userRole === 'employee' || userRole === 'admin' || userRole === 'superadmin'));
           if (!allowed) {
