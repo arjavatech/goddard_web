@@ -47,6 +47,8 @@ export function AdminManagement() {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
   const [adminJoinedOn, setAdminJoinedOn] = useState('');
+  const [adminAddress, setAdminAddress] = useState('');
+  const [adminEmpType, setAdminEmpType] = useState('Full Time');
   const [emailError, setEmailError] = useState('');
   const [isInviting, setIsInviting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -196,7 +198,8 @@ export function AdminManagement() {
         userData.schoolId,
         adminPhone.trim() || undefined,
         invitePermissions,
-        adminJoinedOn.trim() || undefined
+        adminJoinedOn.trim() || undefined,
+        adminAddress.trim() || undefined
       );
 
       showToast('success', 'Invitation sent to ' + adminEmail.trim());
@@ -286,6 +289,9 @@ export function AdminManagement() {
     setAdminLastName(admin.last_name);
     setAdminEmail(admin.email);
     setAdminPhone(admin.phone_number || '');
+    setAdminAddress(admin.address || '');
+    setAdminEmpType(admin.employee_type || 'Full Time');
+    setAdminJoinedOn(admin.joined_on || '');
     setEditPermissions(
       expandLegacyPermissions(admin.permissions ?? [])
         .filter(perm => isPermissionEnabled(perm, schoolFeatures))
@@ -303,12 +309,24 @@ export function AdminManagement() {
         adminFirstName.trim(),
         adminLastName.trim(),
         adminPhone.trim() || undefined,
-        editPermissions
+        editPermissions,
+        adminAddress.trim() || undefined,
+        adminEmpType || undefined,
+        adminJoinedOn || undefined
       );
 
       setAdmins(admins.map(admin =>
         admin.id === selectedAdmin.id
-          ? { ...admin, first_name: adminFirstName.trim(), last_name: adminLastName.trim(), phone_number: adminPhone.trim() || null, permissions: editPermissions }
+          ? {
+              ...admin,
+              first_name: adminFirstName.trim(),
+              last_name: adminLastName.trim(),
+              phone_number: adminPhone.trim() || null,
+              permissions: editPermissions,
+              address: adminAddress.trim() || null,
+              employee_type: adminEmpType || null,
+              joined_on: adminJoinedOn || null,
+            }
           : admin
       ));
 
@@ -354,6 +372,8 @@ export function AdminManagement() {
     setAdminEmail('');
     setAdminPhone('');
     setAdminJoinedOn('');
+    setAdminAddress('');
+    setAdminEmpType('Full Time');
     setEmailError('');
     setInvitePermissions([]);
     setEditPermissions([]);
@@ -855,6 +875,15 @@ export function AdminManagement() {
                   />
                 </div>
                 <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Address</label>
+                  <Input
+                    value={adminAddress}
+                    onChange={(e) => setAdminAddress(e.target.value)}
+                    placeholder="Enter address"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
                   <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Joined On *</label>
                   <Input
                     type="date"
@@ -1030,6 +1059,24 @@ export function AdminManagement() {
                     value={adminPhone}
                     onChange={(e) => setAdminPhone(e.target.value.replace(/[^0-9\s()+\-]/g, ''))}
                     placeholder="Enter phone number"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Address</label>
+                  <Input
+                    value={adminAddress}
+                    onChange={(e) => setAdminAddress(e.target.value)}
+                    placeholder="Enter address"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Joined On *</label>
+                  <Input
+                    type="date"
+                    value={adminJoinedOn}
+                    onChange={(e) => setAdminJoinedOn(e.target.value)}
                     className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
                   />
                 </div>

@@ -852,19 +852,9 @@ export function EmployeeManagement() {
                       <label className="block text-xs font-bold uppercase text-black mb-1.5">Address</label>
                       <Input value={empAddress} onChange={(e) => setEmpAddress(e.target.value)} className="w-full h-10 rounded-xl" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold uppercase text-black mb-1.5">Type</label>
-                        <select value={empType} onChange={(e) => setEmpType(e.target.value)} className="w-full h-10 rounded-xl border border-slate-200 px-3 text-sm">
-                          <option value="Full Time">Full Time</option>
-                          <option value="Part Time">Part Time</option>
-                          <option value="Contractor">Contractor</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
-                        <Input type="date" value={empJoinedOn} onChange={(e) => setEmpJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
-                      </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
+                      <Input type="date" value={empJoinedOn} onChange={(e) => setEmpJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
                     </div>
             </div>
 
