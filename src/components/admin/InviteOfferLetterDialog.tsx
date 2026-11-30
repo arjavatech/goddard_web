@@ -43,7 +43,19 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const hasCustomFields = offerLetterFields.length > 0;
+  const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]/g, '');
+  const getAutoFill = (filloutParam: string): string | null => {
+    const p = normalize(filloutParam);
+    if (['name', 'fullname', 'employeename'].includes(p)) return `${firstName} ${lastName}`.trim();
+    if (['firstname'].includes(p)) return firstName.trim();
+    if (['lastname'].includes(p)) return lastName.trim();
+    if (['email'].includes(p)) return email.trim();
+    if (['phone', 'phonenumber'].includes(p)) return phone.trim();
+    if (['joiningdate', 'joindate', 'joinedon', 'startdate', 'date'].includes(p)) return joinedOn;
+    return null;
+  };
+  const manualFields = offerLetterFields.filter(f => getAutoFill(f.filloutParam) === null);
+  const hasCustomFields = manualFields.length > 0;
 
   // Determine ordered list of steps for the current role
   const steps = role === 'admin'
@@ -55,10 +67,9 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
   const isLastStep = currentStepIndex === totalSteps - 1;
 
   const infoValid = !!(firstName.trim() && lastName.trim() && email.trim() && !emailError &&
-    phone.trim() && validatePhoneNumber(phone) &&
-    (role === 'employee' ? !!joinedOn : true));
+    phone.trim() && validatePhoneNumber(phone) && !!joinedOn);
 
-  const customFieldsValid = offerLetterFields
+  const customFieldsValid = manualFields
     .filter(f => f.required)
     .every(f => !!customFields[f.filloutParam]?.trim());
 
@@ -96,6 +107,12 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
+      const autoFields = Object.fromEntries(
+        offerLetterFields
+          .map(f => [f.filloutParam, getAutoFill(f.filloutParam)])
+          .filter(([, v]) => v !== null && (v as string).trim() !== '') as [string, string][]
+      );
+      const mergedCustomFields = { ...customFields, ...autoFields };
       const result = await OfferLetterService.inviteWithOfferLetter({
         schoolId,
         role,
@@ -104,9 +121,9 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
         email: email.trim(),
         phone: phone.trim() || undefined,
         employeeType: role === 'employee' ? employeeType : undefined,
-        joinedOn: role === 'employee' ? joinedOn : undefined,
+        joinedOn: joinedOn || undefined,
         permissions: role === 'admin' ? permissions : undefined,
-        customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
+        customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
       });
       showToast('success', result.offerSent
         ? 'Offer letter invitation sent successfully'
@@ -222,23 +239,10 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
                 />
                 {phoneError && <p className="text-xs text-red-600 mt-1">{phoneError}</p>}
               </div>
-              {role === 'employee' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-black mb-1.5">Employee Type</label>
-                    <select value={employeeType} onChange={e => setEmployeeType(e.target.value)}
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-sm">
-                      <option value="Full Time">Full Time</option>
-                      <option value="Part Time">Part Time</option>
-                      <option value="Contractor">Contractor</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
-                    <Input type="date" value={joinedOn} onChange={e => setJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
-                  </div>
-                </div>
-              )}
+              <div>
+                <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
+                <Input type="date" value={joinedOn} onChange={e => setJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
+              </div>
             </div>
           )}
 
@@ -296,7 +300,7 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
           {/* Step 3: Custom offer letter fields */}
           {step === 3 && (
             <div className="space-y-3 py-2">
-              {offerLetterFields.map(field => (
+              {manualFields.map(field => (
                 <div key={field.id}>
                   <label className="block text-xs font-bold uppercase text-black mb-1.5">
                     {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}

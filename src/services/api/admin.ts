@@ -1112,7 +1112,8 @@ export async function inviteAdmin(
   lastName: string,
   schoolId: string,
   phoneNumber?: string,
-  permissions?: string[]
+  permissions?: string[],
+  joinedOn?: string
 ): Promise<void> {
   try {
     await authedFetch({
@@ -1124,6 +1125,7 @@ export async function inviteAdmin(
         first_name: firstName,
         last_name: lastName,
         phone_number: phoneNumber || null,
+        ...(joinedOn ? { joined_on: joinedOn } : {}),
         ...(permissions !== undefined && { permissions }),
       }
     }, z.object({}));

@@ -46,6 +46,7 @@ export function AdminManagement() {
   const [adminLastName, setAdminLastName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
+  const [adminJoinedOn, setAdminJoinedOn] = useState('');
   const [emailError, setEmailError] = useState('');
   const [isInviting, setIsInviting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -149,7 +150,7 @@ export function AdminManagement() {
     }
   };
 
-  const isFormValid = adminFirstName.trim() && adminLastName.trim() && adminEmail.trim() && !emailError && adminPhone.trim();
+  const isFormValid = adminFirstName.trim() && adminLastName.trim() && adminEmail.trim() && !emailError && adminPhone.trim() && adminJoinedOn.trim();
 
   const totalEditSteps = 2;
 
@@ -194,7 +195,8 @@ export function AdminManagement() {
         adminLastName.trim(),
         userData.schoolId,
         adminPhone.trim() || undefined,
-        invitePermissions
+        invitePermissions,
+        adminJoinedOn.trim() || undefined
       );
 
       showToast('success', 'Invitation sent to ' + adminEmail.trim());
@@ -351,6 +353,7 @@ export function AdminManagement() {
     setAdminLastName('');
     setAdminEmail('');
     setAdminPhone('');
+    setAdminJoinedOn('');
     setEmailError('');
     setInvitePermissions([]);
     setEditPermissions([]);
@@ -848,6 +851,15 @@ export function AdminManagement() {
                     value={adminPhone}
                     onChange={(e) => setAdminPhone(e.target.value.replace(/[^0-9\s()+\-]/g, ''))}
                     placeholder="Enter phone number"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Joined On *</label>
+                  <Input
+                    type="date"
+                    value={adminJoinedOn}
+                    onChange={(e) => setAdminJoinedOn(e.target.value)}
                     className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
                   />
                 </div>
