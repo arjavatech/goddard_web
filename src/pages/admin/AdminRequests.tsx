@@ -223,7 +223,7 @@ export function AdminRequests() {
     const errors: Record<string, string> = {};
     if (!formData.item.trim()) errors.item = 'Request item name is required';
 
-    if (!formData.category) errors.category = 'Please select a category';
+    if (categories.length > 0 && !formData.category) errors.category = 'Please select a category';
     
     if (formData.scope === 'classroom' && !formData.classroomId) {
       errors.classroomId = 'Please select a classroom';
@@ -239,7 +239,7 @@ export function AdminRequests() {
     setFormData({
       item: '',
       quantity: 1,
-      category: categories[0] || 'Classroom Supplies',
+      category: categories[0] || '',
       scope: 'school',
       classroomId: '',
       classroomName: '',
@@ -265,13 +265,17 @@ export function AdminRequests() {
     setFormData({
       item: request.item,
       quantity: request.quantity,
-      category: request.category || '',
+      category: (categories.length === 0 || categories.includes(request.category ?? ''))
+        ? (request.category ?? '')
+        : categories[0] ?? '',
       scope: request.scope,
       classroomId: request.classroomId || '',
       classroomName: request.classroomName || '',
       teacherId: request.teacherId || '',
       teacherName: request.teacherName || '',
-      location: request.location || '',
+      location: (locationOptions.length === 0 || locationOptions.includes(request.location ?? ''))
+        ? (request.location ?? '')
+        : locationOptions[0] ?? '',
       productLink: request.productLink || '',
       notes: request.notes || '',
       expectedCompletionDate: request.expectedCompletionDate || '',
