@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
-import { listTemplates, createSurvey, getSurvey, updateSurvey, getTargetCount, type QuestionType, type SurveyAudience, type SurveyDetail } from '../../services/api/surveys';
+import { listTemplates, createSurvey, getSurvey, updateSurvey, publishSurvey, getTargetCount, type QuestionType, type SurveyAudience, type SurveyStatus, type SurveyDetail } from '../../services/api/surveys';
 import { fetchClassrooms, type Classroom } from '../../services/api/admin';
 import { cn } from '../../lib/utils';
 
@@ -281,7 +281,8 @@ export function SurveyCreate() {
 
   const editId = searchParams.get('edit');
   const fromGroup = searchParams.get('from');
-  const audienceOptions = fromGroup === 'employee' ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
+  const isEmployeeGroup = ['employees', 'admins', 'all_staff'].includes(audience);
+  const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
 
   const [step, setStep] = useState(1);
 
@@ -309,6 +310,7 @@ export function SurveyCreate() {
   // Data state
   const [templates, setTemplates] = useState<SurveyDetail[]>([]);
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [surveyStatus, setSurveyStatus] = useState<SurveyStatus>('draft');
   const [editLoading, setEditLoading] = useState(() => !!editId);
   const [pageLoading, setPageLoading] = useState(true);
 
@@ -327,6 +329,7 @@ export function SurveyCreate() {
       setTitle(data.title);
       setDescription(data.description ?? '');
       setAudience(data.audience);
+      setSurveyStatus(data.status as SurveyStatus);
       setClassroomId(data.classroom_id ?? '');
       setIsAnonymous(data.is_anonymous);
       setExpiresAt(data.expires_at ? data.expires_at.split('T')[0] : defaultExpiryDate());
@@ -358,7 +361,7 @@ export function SurveyCreate() {
       .catch(() => setLiveTargetCount(null));
   }, [audience, classroomId, userData?.schoolId]);
 
-  const groupAudiences = fromGroup === 'employee'
+  const groupAudiences = isEmployeeGroup
     ? ['employees', 'admins', 'all_staff']
     : ['parents', 'classroom'];
 
@@ -450,8 +453,11 @@ export function SurveyCreate() {
 
   const handlePublish = () => {
     if (editId) {
-      updateSurvey(editId, buildUpdatePayload()).then(() => {
-        showToast('success', 'Survey updated successfully!');
+      updateSurvey(editId, buildUpdatePayload()).then(async () => {
+        if (surveyStatus === 'draft') {
+          await publishSurvey(editId);
+        }
+        showToast('success', surveyStatus === 'draft' ? 'Survey published successfully!' : 'Survey updated successfully!');
         navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to update survey.');
@@ -901,7 +907,7 @@ export function SurveyCreate() {
                       <CheckCircle className="h-4 w-4" />
                       Done — Go to Surveys
                     </Button>
-                  ) : editId ? (
+                  ) : editId && surveyStatus !== 'draft' ? (
                     <Button
                       className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-2 shadow-sm"
                       onClick={handlePublish}
