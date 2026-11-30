@@ -360,3 +360,40 @@ export const submitSurveyResponse = (id: string, payload: SubmitResponsePayload)
 export const submitAnonymousResponse = async (id: string, payload: AnonymousSubmitPayload): Promise<void> => {
   await httpFetch<unknown>({ method: 'POST', url: `/surveys/${id}/responses/public`, body: payload }, {});
 };
+
+// ── My Response ───────────────────────────────────────────────────────────────
+
+export interface MyAnswerData {
+  question_id: string;
+  question_text: string;
+  question_type: QuestionType;
+  options: string[] | null;
+  sort_order: number;
+  value: string | null;
+  values: string[] | null;
+}
+
+export interface MyResponseData {
+  survey_id: string;
+  submitted_at: string;
+  answers: MyAnswerData[];
+}
+
+/** Authenticated: get the current user's submitted answers for a survey */
+export const getMyResponse = (surveyId: string): Promise<MyResponseData> =>
+  authedFetch(
+    { method: 'GET', url: `/surveys/${surveyId}/my-response` },
+    z.object({
+      survey_id: z.string(),
+      submitted_at: z.string(),
+      answers: z.array(z.object({
+        question_id: z.string(),
+        question_text: z.string(),
+        question_type: z.string(),
+        options: z.array(z.string()).nullable(),
+        sort_order: z.number(),
+        value: z.string().nullable(),
+        values: z.array(z.string()).nullable(),
+      })),
+    }),
+  ) as Promise<MyResponseData>;

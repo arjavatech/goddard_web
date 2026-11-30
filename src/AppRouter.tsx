@@ -68,6 +68,7 @@ import { AdminSurveys } from './pages/admin/AdminSurveys';
 import { EmployeeSurveys } from './pages/employee/EmployeeSurveys';
 import { ParentSurveys } from './pages/surveys/ParentSurveys';
 import { SurveyRespond } from './pages/surveys/SurveyRespond';
+import { SurveyResponseView } from './pages/surveys/SurveyResponseView';
 // Employee pages
 import { EmployeeManagement } from './pages/employee/EmployeeManagement';
 import { EmployeeDetails } from './pages/employee/EmployeeDetails';
@@ -189,6 +190,8 @@ export function AppRouter() {
                 </Route>
                 {/* Public survey respond — no auth required for anonymous surveys */}
                 <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
+                {/* View own submitted response (read-only) */}
+                <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />
                 <Route path="/employee/dashboard" element={<Navigate to="/" replace />} />
                 {/* Profile routes */}
                 <Route path="/:schoolSlug/profile" element={<ProfilePage />} />

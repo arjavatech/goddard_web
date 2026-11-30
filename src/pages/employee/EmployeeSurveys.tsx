@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X
+  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X, Eye
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -245,8 +245,8 @@ export function EmployeeSurveys() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {pagedSurveys.map(survey => {
                     return (
-                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-                        <div className="p-5 space-y-4">
+                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+                        <div className="p-5 space-y-4 flex-1">
                           <div className="flex items-start gap-3">
                             <div className="h-10 w-10 rounded-xl bg-[#EFF5FB] flex items-center justify-center shrink-0 mt-0.5">
                               <ClipboardList className="h-5 w-5 text-[#0F2D52]" />
@@ -283,9 +283,17 @@ export function EmployeeSurveys() {
                             >
                               Fill Out <ChevronRight className="h-4 w-4" />
                             </Button>
-                          ) : (
+                          ) : survey.is_anonymous ? (
                             <Button variant="outline" className="w-full rounded-xl text-slate-600" disabled>
                               <CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> Response Submitted
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              className="w-full rounded-xl text-slate-600 hover:bg-[#EFF5FB] hover:text-[#0F2D52] hover:border-[#0F2D52]"
+                              onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/my-response`)}
+                            >
+                              <Eye className="h-4 w-4 mr-2" /> View My Response
                             </Button>
                           )}
                         </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X
+  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X, Eye
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -285,9 +285,17 @@ export function ParentSurveys() {
                           >
                             Fill Out <ChevronRight className="h-4 w-4" />
                           </Button>
-                        ) : (
+                        ) : survey.is_anonymous ? (
                           <Button variant="outline" className="w-full rounded-xl text-slate-600" disabled>
                             <CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> Response Submitted
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            className="w-full rounded-xl text-slate-600 hover:bg-[#EFF5FB] hover:text-[#0F2D52] hover:border-[#0F2D52]"
+                            onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/my-response`)}
+                          >
+                            <Eye className="h-4 w-4 mr-2" /> View My Response
                           </Button>
                         )}
                       </div>
