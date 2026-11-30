@@ -303,7 +303,23 @@ export function SetPassword() {
 
       await supabase.auth.updateUser({ data: { password_set: true } });
       sessionStorage.removeItem('first_login_reset_pending');
-      setSuccess(true);
+      setIsRedirecting(true);
+      try {
+        const userData = await fetchUserContext();
+        seedUserData(userData);
+        prefilloutProvision(userData).catch(() => {});
+        const sub = userData.schoolData?.subdomain || 'goddard';
+        const role = userData.role?.toLowerCase();
+        const path = role === 'admin' || role === 'superadmin' || role === 'owner'
+          ? `/${sub}/admin`
+          : role === 'employee'
+          ? `/${sub}/employee/dashboard`
+          : `/${sub}/dashboard`;
+        navigate(path, { replace: true });
+      } catch {
+        setIsRedirecting(false);
+        setSuccess(true);
+      }
     } catch (err) {
       const errorMessage = (err as Error).message || 'Failed to set password';
       if (errorMessage.includes('expired') || errorMessage.includes('invalid')) {

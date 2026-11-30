@@ -337,7 +337,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     ...(!hasElevatedAccess && (
       schoolFeatures.employeeManagementEnabled ||
       (schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys'))) ||
-      (schoolFeatures.offerLetterEnabled && !!userData?.employeeId)
+      schoolFeatures.offerLetterEnabled === true
     ) ? [{
       label: 'My Space',
       items: [
@@ -348,7 +348,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         ...(schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys')) ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'My Surveys', path: `${schoolPrefix}/admin/my-surveys`, badge: surveysPending },
         ] : []),
-        ...(schoolFeatures.offerLetterEnabled && !!userData?.employeeId ? [
+        ...(schoolFeatures.offerLetterEnabled === true ? [
           { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Offer Letter', path: `${schoolPrefix}/admin/offer-letter` },
         ] : []),
       ],

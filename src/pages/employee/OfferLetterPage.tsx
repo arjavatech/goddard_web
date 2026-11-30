@@ -330,6 +330,20 @@ export function OfferLetterPage() {
           </Card>
         )}
 
+        {!loading && !error && !offer && (
+          <Card className="rounded-2xl border border-slate-100 shadow-sm p-8 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
+              <Clock className="w-8 h-8 text-slate-400" />
+            </div>
+            <div>
+              <p className="text-base font-bold text-slate-900">Offer Letter Pending</p>
+              <p className="text-sm text-slate-500 mt-1 max-w-xs mx-auto">
+                Your offer letter hasn't been uploaded yet. The school management team will upload it when it's ready — you'll see it here once it's available.
+              </p>
+            </div>
+          </Card>
+        )}
+
         {!loading && !error && offer && (
           <div className="space-y-4">
             {/* Status card */}

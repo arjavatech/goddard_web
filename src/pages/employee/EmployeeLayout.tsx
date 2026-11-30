@@ -91,8 +91,8 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
     return currentPath === normalizedItemPath || currentPath.startsWith(normalizedItemPath + '/');
   };
 
-  // Already-active employees are never portal-restricted, even if they have a draft retroactive offer letter
-  const hasOfferStatus = employeeOfferStatus != null;
+  // Show Offer Letter tab whenever the feature is enabled, regardless of whether an offer letter exists yet
+  const hasOfferStatus = schoolFeatures.offerLetterEnabled === true;
 
   const offerOnlyItems: Array<{ icon: React.ReactNode; label: string; path: string; badge?: number }> = [
     { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` },
