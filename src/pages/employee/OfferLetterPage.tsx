@@ -244,7 +244,11 @@ export function OfferLetterPage() {
     if (!pdfUrl) return;
     setIsDownloading(true);
     try {
-      const res = await fetch(pdfUrl);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(offer.employeeId, schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const el = document.createElement('a');
@@ -263,7 +267,11 @@ export function OfferLetterPage() {
     if (!pdfUrl) return;
     setIsPrinting(true);
     try {
-      const res = await fetch(pdfUrl);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(offer.employeeId, schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const iframe = document.createElement('iframe');
