@@ -54,6 +54,17 @@ function newQuestion(type: QuestionType, index: number): DraftQuestion {
   };
 }
 
+function getQuestionErrors(q: DraftQuestion) {
+  return {
+    text: !q.text.trim() ? 'Question text is required' : '',
+    options:
+      (q.type === 'single_choice' || q.type === 'multiple_choice') &&
+      q.options.filter(o => o.trim()).length < 2
+        ? 'Add at least 2 options'
+        : '',
+  };
+}
+
 // ── Step Indicator ────────────────────────────────────────────────────────
 function StepIndicator({ current }: { current: number }) {
   const steps = ['Survey Details', 'Build Questions', 'Preview & Publish'];
@@ -89,12 +100,13 @@ function StepIndicator({ current }: { current: number }) {
 
 // ── Question Card ─────────────────────────────────────────────────────────
 function QuestionCard({
-  question, index, onChange, onDelete,
+  question, index, onChange, onDelete, showErrors,
 }: {
   question: DraftQuestion;
   index: number;
   onChange: (id: string, updates: Partial<DraftQuestion>) => void;
   onDelete: (id: string) => void;
+  showErrors: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const typeInfo = QUESTION_TYPES.find(t => t.type === question.type)!;
@@ -136,8 +148,16 @@ function QuestionCard({
             placeholder="Enter your question here..."
             value={question.text}
             onChange={e => onChange(question.id, { text: e.target.value })}
-            className="rounded-xl border-slate-200 focus:border-[#0F2D52] font-medium"
+            className={cn(
+              'rounded-xl border-slate-200 focus:border-[#0F2D52] font-medium',
+              showErrors && !question.text.trim() && 'border-red-400 ring-1 ring-red-400 focus:border-red-500'
+            )}
           />
+          {showErrors && !question.text.trim() && (
+            <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+              <AlertCircle className="h-3 w-3" /> Question text is required.
+            </p>
+          )}
 
           {/* Options for choice types */}
           {(question.type === 'single_choice' || question.type === 'multiple_choice') && (
@@ -175,6 +195,11 @@ function QuestionCard({
               >
                 <Plus className="h-3.5 w-3.5" /> Add Option
               </button>
+              {showErrors && question.options.filter(o => o.trim()).length < 2 && (
+                <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                  <AlertCircle className="h-3 w-3" /> Add at least 2 options.
+                </p>
+              )}
             </div>
           )}
 
@@ -452,6 +477,16 @@ export function SurveyCreate() {
   });
 
   const handlePublish = () => {
+    if (!step1Valid) {
+      setStep1Attempted(true);
+      setStep(1);
+      return;
+    }
+    if (!step2Valid) {
+      setStep2Attempted(true);
+      setStep(2);
+      return;
+    }
     if (editId) {
       updateSurvey(editId, buildUpdatePayload()).then(async () => {
         if (surveyStatus === 'draft') {
@@ -492,8 +527,11 @@ export function SurveyCreate() {
 
   const today = todayString();
   const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (audience !== 'classroom' || classroomId !== '');
-  const step2Valid = questions.length > 0;
+  const step2Valid =
+    questions.length > 0 &&
+    questions.every(q => { const e = getQuestionErrors(q); return !e.text && !e.options; });
   const [step1Attempted, setStep1Attempted] = useState(false);
+  const [step2Attempted, setStep2Attempted] = useState(false);
 
   const copyLink = () => {
     if (!publishedSurveyId) return;
@@ -513,7 +551,7 @@ export function SurveyCreate() {
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
         {/* Header */}
         <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <Button variant="outline" size="sm" onClick={() => { if (step > 1) { setStep(s => s - 1); setStep1Attempted(false); } else navigate(listPath); }} className="rounded-xl shrink-0">
+          <Button variant="outline" size="sm" onClick={() => { if (step > 1) { setStep(s => s - 1); setStep1Attempted(false); setStep2Attempted(false); } else navigate(listPath); }} className="rounded-xl shrink-0">
             <ArrowLeft className="h-4 w-4 mr-1" />
             {step > 1 ? 'Back' : 'Surveys'}
           </Button>
@@ -785,6 +823,15 @@ export function SurveyCreate() {
               </span>
             </div>
 
+            {step2Attempted && !step2Valid && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 font-medium">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {questions.length === 0
+                  ? 'Add at least one question to continue.'
+                  : 'Fix the errors below before continuing.'}
+              </div>
+            )}
+
             {questions.length === 0 && (
               <div className="bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-10 text-center">
                 <AlertCircle className="h-8 w-8 text-slate-300 mx-auto mb-3" />
@@ -794,7 +841,7 @@ export function SurveyCreate() {
             )}
 
             {questions.map((q, i) => (
-              <QuestionCard key={q.id} question={q} index={i} onChange={handleQuestionChange} onDelete={handleDeleteQuestion} />
+              <QuestionCard key={q.id} question={q} index={i} onChange={handleQuestionChange} onDelete={handleDeleteQuestion} showErrors={step2Attempted} />
             ))}
 
             {/* Add Question Button */}
@@ -833,8 +880,10 @@ export function SurveyCreate() {
               <Button variant="ghost" onClick={handleSaveDraft} className="rounded-xl text-slate-600">Save as Draft</Button>
               <Button
                 className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                disabled={!step2Valid}
-                onClick={() => setStep(3)}
+                onClick={() => {
+                  if (!step2Valid) { setStep2Attempted(true); return; }
+                  setStep(3);
+                }}
               >
                 Preview <Eye className="h-4 w-4" />
               </Button>
