@@ -277,7 +277,7 @@ export function EmployeeSurveys() {
                           {tab === 'pending' ? (
                             <Button
                               className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                              onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/respond`)}
+                              onClick={() => navigate(`${schoolPrefix}/employee/surveys/${survey.id}/respond`)}
                             >
                               Fill Out <ChevronRight className="h-4 w-4" />
                             </Button>
@@ -289,7 +289,7 @@ export function EmployeeSurveys() {
                             <Button
                               variant="outline"
                               className="w-full rounded-xl text-slate-600 hover:bg-[#EFF5FB] hover:text-[#0F2D52] hover:border-[#0F2D52]"
-                              onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/my-response`)}
+                              onClick={() => navigate(`${schoolPrefix}/employee/surveys/${survey.id}/my-response`)}
                             >
                               <Eye className="h-4 w-4 mr-2" /> View My Response
                             </Button>

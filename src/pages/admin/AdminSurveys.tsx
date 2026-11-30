@@ -283,7 +283,7 @@ export function AdminSurveys() {
                           {tab === 'pending' && !isExpired ? (
                             <Button
                               className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                              onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/respond`)}
+                              onClick={() => navigate(`${schoolPrefix}/admin/surveys/${survey.id}/respond`)}
                             >
                               Fill Out <ChevronRight className="h-4 w-4" />
                             </Button>

@@ -1,4 +1,4 @@
-import { useState, useEffect, type ComponentType, type ReactNode } from 'react';
+import { useState, useEffect, Fragment, type ComponentType, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Star, CheckCircle, EyeOff, Lock } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -179,7 +179,7 @@ function ThankYou({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
-export function SurveyRespond() {
+export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {}) {
   const navigate = useNavigate();
   const { schoolSlug, surveyId } = useParams<{ schoolSlug: string; surveyId: string }>();
   const { userData, schoolSubdomain } = useUserContext();
@@ -229,24 +229,25 @@ export function SurveyRespond() {
       : role === 'employee'
         ? EmployeeLayout
         : ParentLayout) as ComponentType<{ children: ReactNode }>;
+  const W = (noLayout ? Fragment : Layout) as ComponentType<{ children: ReactNode }>;
 
   if (authLoading || (!survey && !notFound && !requiresLogin)) {
     return (
-      <Layout>
+      <W>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
           Loading survey…
         </div>
-      </Layout>
+      </W>
     );
   }
 
   if (notFound) {
     return (
-      <Layout>
+      <W>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
           Survey not found.
         </div>
-      </Layout>
+      </W>
     );
   }
 
@@ -275,9 +276,9 @@ export function SurveyRespond() {
 
   if (submitted) {
     return (
-      <Layout>
+      <W>
         <ThankYou title={survey!.title} onBack={() => isAuthenticated ? navigate(surveysUrl) : navigate('/')} />
-      </Layout>
+      </W>
     );
   }
 
@@ -332,7 +333,7 @@ export function SurveyRespond() {
   };
 
   return (
-    <Layout>
+    <W>
       <div className="max-w-lg mx-auto px-4 pt-16 sm:pt-6 pb-8 space-y-6">
         {/* Anonymous banner */}
         {survey!.is_anonymous && (
@@ -413,6 +414,6 @@ export function SurveyRespond() {
           </button>
         )}
       </div>
-    </Layout>
+    </W>
   );
 }

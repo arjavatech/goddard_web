@@ -1,9 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment, type ComponentType, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, Star, CheckSquare, Radio, AlignLeft, AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { getSurvey, getMyResponse, type MyAnswerData, type SurveyDetail } from '../../services/api/surveys';
 import { cn } from '../../lib/utils';
+import { useUserContext } from '../../contexts/UserContext';
+import { AdminLayout } from '../admin/AdminLayout';
+import { EmployeeLayout } from '../employee/EmployeeLayout';
+import { ParentLayout } from '../parent/ParentLayout';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -98,9 +102,17 @@ function AnswerCard({ answer }: { answer: MyAnswerData }) {
   );
 }
 
-export function SurveyResponseView() {
+export function SurveyResponseView({ noLayout = false }: { noLayout?: boolean } = {}) {
   const navigate = useNavigate();
   const { surveyId } = useParams<{ surveyId: string }>();
+  const { userData } = useUserContext();
+  const role = userData?.role?.toLowerCase() ?? 'parent';
+  const Layout = (role === 'admin' || role === 'superadmin'
+    ? AdminLayout
+    : role === 'employee'
+      ? EmployeeLayout
+      : ParentLayout) as ComponentType<{ children: ReactNode }>;
+  const W = (noLayout ? Fragment : Layout) as ComponentType<{ children: ReactNode }>;
 
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [myResponse, setMyResponse] = useState<{ submitted_at: string; answers: MyAnswerData[] } | null>(null);
@@ -120,27 +132,32 @@ export function SurveyResponseView() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-16 max-w-2xl space-y-4 animate-pulse">
-        <div className="h-10 bg-slate-100 rounded-2xl" />
-        <div className="h-32 bg-slate-100 rounded-2xl" />
-        {[1, 2, 3].map(i => <div key={i} className="h-24 bg-slate-100 rounded-2xl" />)}
-      </div>
+      <W>
+        <div className="container mx-auto px-4 py-16 max-w-2xl space-y-4 animate-pulse">
+          <div className="h-10 bg-slate-100 rounded-2xl" />
+          <div className="h-32 bg-slate-100 rounded-2xl" />
+          {[1, 2, 3].map(i => <div key={i} className="h-24 bg-slate-100 rounded-2xl" />)}
+        </div>
+      </W>
     );
   }
 
   if (error || !survey || !myResponse) {
     return (
-      <div className="container mx-auto px-4 py-16 max-w-2xl text-center space-y-4">
-        <AlertCircle className="h-12 w-12 text-slate-300 mx-auto" />
-        <p className="text-slate-600 font-semibold">{error ?? 'Response not found.'}</p>
-        <Button variant="outline" onClick={() => navigate(-1)} className="rounded-xl">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Go Back
-        </Button>
-      </div>
+      <W>
+        <div className="container mx-auto px-4 py-16 max-w-2xl text-center space-y-4">
+          <AlertCircle className="h-12 w-12 text-slate-300 mx-auto" />
+          <p className="text-slate-600 font-semibold">{error ?? 'Response not found.'}</p>
+          <Button variant="outline" onClick={() => navigate(-1)} className="rounded-xl">
+            <ArrowLeft className="h-4 w-4 mr-1" /> Go Back
+          </Button>
+        </div>
+      </W>
     );
   }
 
   return (
+    <W>
     <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
       {/* Header */}
       <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
@@ -180,5 +197,6 @@ export function SurveyResponseView() {
         ))}
       </div>
     </div>
+    </W>
   );
 }

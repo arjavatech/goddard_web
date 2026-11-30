@@ -183,15 +183,16 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/employee/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterPage /></FeatureRoute>} />
                     <Route path="/:schoolSlug/employee/documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="employee" noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/employee/profile" element={<ProfilePage noLayout />} />
+                    <Route path="/:schoolSlug/employee/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
+                    <Route path="/:schoolSlug/employee/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
                   </Route>
                   {/* Full-screen views — own layout */}
                   <Route path="/:schoolSlug/employee/form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
                   <Route path="/:schoolSlug/employee/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
+                  {/* Survey respond/view — inside SubdomainGuard for SPA navigation; anonymous access handled by SubdomainGuard */}
+                  <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
+                  <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />
                 </Route>
-                {/* Public survey respond — no auth required for anonymous surveys */}
-                <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
-                {/* View own submitted response (read-only) */}
-                <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />
                 <Route path="/employee/dashboard" element={<Navigate to="/" replace />} />
                 {/* Profile routes */}
                 <Route path="/:schoolSlug/profile" element={<ProfilePage />} />
@@ -278,6 +279,7 @@ export function AppRouter() {
                     </FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/help" element={<HelpCenter />} />
                     <Route path="/:schoolSlug/admin/profile" element={<ProfilePage noLayout />} />
+                    <Route path="/:schoolSlug/admin/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
                   </Route>
                   {/* Full-screen views — own layout, must be outside AdminLayoutRoute */}
                   <Route path="/:schoolSlug/admin/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
