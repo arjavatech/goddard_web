@@ -278,6 +278,7 @@ export function SurveyCreate() {
   const { showToast } = useToast();
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const [searchParams] = useSearchParams();
+
   const editId = searchParams.get('edit');
   const fromGroup = searchParams.get('from');
   const audienceOptions = fromGroup === 'employee' ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
@@ -288,6 +289,9 @@ export function SurveyCreate() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
+  const listPath = ['employees', 'admins', 'all_staff'].includes(audience)
+    ? `${schoolPrefix}/admin/surveys/employees`
+    : `${schoolPrefix}/admin/surveys/parents`;
   const [classroomId, setClassroomId] = useState('');
   const [expiresAt, setExpiresAt] = useState(defaultExpiryDate);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -337,7 +341,7 @@ export function SurveyCreate() {
       setEditLoading(false);
     }).catch(() => {
       showToast('error', 'Failed to load survey for editing.');
-      navigate(`${schoolPrefix}/admin/surveys`);
+      navigate(listPath);
     });
   }, [editId]);
 
@@ -448,7 +452,7 @@ export function SurveyCreate() {
     if (editId) {
       updateSurvey(editId, buildUpdatePayload()).then(() => {
         showToast('success', 'Survey updated successfully!');
-        navigate(`${schoolPrefix}/admin/surveys`);
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to update survey.');
       });
@@ -466,14 +470,14 @@ export function SurveyCreate() {
     if (editId) {
       updateSurvey(editId, buildUpdatePayload()).then(() => {
         showToast('success', 'Survey updated successfully!');
-        navigate(`${schoolPrefix}/admin/surveys`);
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to update survey.');
       });
     } else {
       createSurvey(buildPayload('draft')).then(() => {
         showToast('success', 'Survey saved as draft.');
-        navigate(`${schoolPrefix}/admin/surveys`);
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to save draft.');
       });
@@ -502,7 +506,7 @@ export function SurveyCreate() {
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
         {/* Header */}
         <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <Button variant="outline" size="sm" onClick={() => step > 1 ? setStep(s => s - 1) : navigate(`${schoolPrefix}/admin/surveys`)} className="rounded-xl shrink-0">
+          <Button variant="outline" size="sm" onClick={() => step > 1 ? setStep(s => s - 1) : navigate(listPath)} className="rounded-xl shrink-0">
             <ArrowLeft className="h-4 w-4 mr-1" />
             {step > 1 ? 'Back' : 'Surveys'}
           </Button>
@@ -892,7 +896,7 @@ export function SurveyCreate() {
                   {publishedSurveyId ? (
                     <Button
                       className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-sm"
-                      onClick={() => navigate(`${schoolPrefix}/admin/surveys`)}
+                      onClick={() => navigate(listPath)}
                     >
                       <CheckCircle className="h-4 w-4" />
                       Done — Go to Surveys
