@@ -493,6 +493,7 @@ export function SurveyCreate() {
   const today = todayString();
   const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (audience !== 'classroom' || classroomId !== '');
   const step2Valid = questions.length > 0;
+  const [step1Attempted, setStep1Attempted] = useState(false);
 
   const copyLink = () => {
     if (!publishedSurveyId) return;
@@ -512,7 +513,7 @@ export function SurveyCreate() {
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
         {/* Header */}
         <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <Button variant="outline" size="sm" onClick={() => step > 1 ? setStep(s => s - 1) : navigate(listPath)} className="rounded-xl shrink-0">
+          <Button variant="outline" size="sm" onClick={() => { if (step > 1) { setStep(s => s - 1); setStep1Attempted(false); } else navigate(listPath); }} className="rounded-xl shrink-0">
             <ArrowLeft className="h-4 w-4 mr-1" />
             {step > 1 ? 'Back' : 'Surveys'}
           </Button>
@@ -646,8 +647,13 @@ export function SurveyCreate() {
                   placeholder="e.g. 2024–25 School Year Satisfaction Survey"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  className="rounded-xl border-slate-200 focus:border-[#0F2D52]"
+                  className={cn('rounded-xl border-slate-200 focus:border-[#0F2D52]', step1Attempted && !title.trim() && 'border-red-400 focus:border-red-500')}
                 />
+                {step1Attempted && !title.trim() && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" /> Survey title is required.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -673,9 +679,9 @@ export function SurveyCreate() {
                   </SelectContent>
                 </Select>
                 {audience === 'classroom' && (
-                  <div className="mt-4">
+                  <div className="mt-4 space-y-1">
                     <Select value={classroomId} onValueChange={setClassroomId}>
-                      <SelectTrigger className="rounded-xl border-slate-200 focus:ring-[#0F2D52]/15">
+                      <SelectTrigger className={cn('rounded-xl border-slate-200 focus:ring-[#0F2D52]/15', step1Attempted && !classroomId && 'border-red-400')}>
                         <SelectValue placeholder="Select a classroom..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -684,6 +690,11 @@ export function SurveyCreate() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {step1Attempted && !classroomId && (
+                      <p className="text-xs text-red-500 flex items-center gap-1">
+                        <AlertCircle className="h-3 w-3" /> Please select a classroom.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -695,9 +706,15 @@ export function SurveyCreate() {
                   value={expiresAt}
                   min={todayString()}
                   onChange={e => setExpiresAt(e.target.value)}
-                  className="rounded-xl border-slate-200 focus:border-[#0F2D52] w-full sm:w-64"
+                  className={cn('rounded-xl border-slate-200 focus:border-[#0F2D52] w-full sm:w-64', step1Attempted && (!expiresAt || expiresAt < todayString()) && 'border-red-400')}
                 />
-                {expiresAt && expiresAt < todayString() ? (
+                {!expiresAt ? (
+                  step1Attempted && (
+                    <p className="text-xs text-red-500 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> Expiry date is required.
+                    </p>
+                  )
+                ) : expiresAt < todayString() ? (
                   <p className="text-xs text-red-500 flex items-center gap-1">
                     <AlertCircle className="h-3 w-3" /> Expiry date cannot be in the past.
                   </p>
@@ -747,8 +764,10 @@ export function SurveyCreate() {
               </Button>
               <Button
                 className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                disabled={!step1Valid}
-                onClick={() => setStep(2)}
+                onClick={() => {
+                  if (!step1Valid) { setStep1Attempted(true); return; }
+                  setStep(2);
+                }}
               >
                 Continue <ChevronRight className="h-4 w-4" />
               </Button>
