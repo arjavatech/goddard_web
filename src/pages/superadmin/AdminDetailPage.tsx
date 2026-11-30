@@ -860,7 +860,7 @@ export function AdminDetailPage() {
               schoolId={schoolId}
               schoolFormId={userData?.schoolData?.offerLetterFilloutFormId}
               offerLetterFields={offerLetterFields}
-              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email }}
+              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email, address: admin.address }}
               existingOffer={offerEditOpen ? offerLetter : null}
               onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
             />

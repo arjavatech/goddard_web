@@ -1037,6 +1037,7 @@ export function EmployeeManagement() {
               firstName: offerLetterEmployee?.firstName,
               lastName: offerLetterEmployee?.lastName,
               email: offerLetterEmployee?.email,
+              address: offerLetterEmployee?.address,
             }}
             onSaved={async () => {
               if (userData?.schoolId) {

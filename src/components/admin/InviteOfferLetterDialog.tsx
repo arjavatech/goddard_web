@@ -39,6 +39,7 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
   const [phoneError, setPhoneError] = useState('');
   const [employeeType, setEmployeeType] = useState('Full Time');
   const [joinedOn, setJoinedOn] = useState('');
+  const [address, setAddress] = useState('');
   const [permissions, setPermissions] = useState<string[]>([]);
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,7 +52,8 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
     if (['lastname'].includes(p)) return lastName.trim();
     if (['email'].includes(p)) return email.trim();
     if (['phone', 'phonenumber'].includes(p)) return phone.trim();
-    if (['joiningdate', 'joindate', 'joinedon', 'startdate', 'date'].includes(p)) return joinedOn;
+    if (['address', 'employeeaddress'].includes(p)) return address.trim();
+    if (['joiningdate', 'joindate', 'joinedon'].includes(p)) return joinedOn;
     return null;
   };
   const manualFields = offerLetterFields.filter(f => getAutoFill(f.filloutParam) === null);
@@ -142,7 +144,7 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
     setRole('employee');
     setFirstName(''); setLastName(''); setEmail(''); setEmailError('');
     setPhone(''); setPhoneCountry('US'); setPhoneError('');
-    setEmployeeType('Full Time'); setJoinedOn('');
+    setEmployeeType('Full Time'); setJoinedOn(''); setAddress('');
     setPermissions([]);
     setCustomFields({});
     onOpenChange(false);
@@ -238,6 +240,10 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
                   error={!!phoneError}
                 />
                 {phoneError && <p className="text-xs text-red-600 mt-1">{phoneError}</p>}
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-black mb-1.5">Address</label>
+                <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="123 Main St" className="w-full h-10 rounded-xl" />
               </div>
               <div>
                 <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>

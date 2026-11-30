@@ -142,7 +142,7 @@ function StatusSection({
               Your offer letter has been approved. Download or print your copy.
             </p>
           </div>
-          {offer.filloutPdfLink && (
+          {(offer.manuallyUploadedPdfUrl || offer.filloutPdfLink) && (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={onDownload}
@@ -192,6 +192,8 @@ export function OfferLetterPage() {
   const [loading, setLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+
+  const pdfUrl = offer?.manuallyUploadedPdfUrl || offer?.filloutPdfLink;
   const [error, setError] = useState<string | null>(null);
   const pollCountRef = useRef(0);
 
@@ -239,10 +241,10 @@ export function OfferLetterPage() {
   }, [schoolId, offer?.status]);
 
   const handleDownload = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsDownloading(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      const res = await fetch(pdfUrl);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const el = document.createElement('a');
@@ -258,10 +260,10 @@ export function OfferLetterPage() {
   };
 
   const handlePrint = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsPrinting(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      const res = await fetch(pdfUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const iframe = document.createElement('iframe');

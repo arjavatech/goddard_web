@@ -1037,7 +1037,7 @@ export function EmployeeDetails() {
               schoolId={schoolId}
               schoolFormId={userData?.schoolData?.offerLetterFilloutFormId}
               offerLetterFields={offerLetterFields}
-              prefill={{ firstName: employee?.firstName, lastName: employee?.lastName, email: employee?.email }}
+              prefill={{ firstName: employee?.firstName, lastName: employee?.lastName, email: employee?.email, address: employee?.address }}
               existingOffer={offerEditOpen ? offerLetter : null}
               onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
             />
