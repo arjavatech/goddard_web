@@ -1,6 +1,6 @@
 import { useState, useEffect, type ComponentType, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Star, CheckCircle, EyeOff, Lock, AlertCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Star, CheckCircle, EyeOff, Lock } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { getSurvey, getPublicSurvey, submitSurveyResponse, submitAnonymousResponse, type SurveyDetail, type SurveyQuestion } from '../../services/api/surveys';
 import { useUserContext } from '../../contexts/UserContext';
@@ -190,7 +190,6 @@ export function SurveyRespond() {
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [requiresLogin, setRequiresLogin] = useState(false);
-  const [audienceMismatch, setAudienceMismatch] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -200,28 +199,11 @@ export function SurveyRespond() {
     if (!surveyId || authLoading) return;
     setNotFound(false);
     setRequiresLogin(false);
-    setAudienceMismatch(false);
     setSurvey(null);
 
     const fetchSurvey = isAuthenticated ? getSurvey : getPublicSurvey;
     fetchSurvey(surveyId)
       .then(data => {
-        if (isAuthenticated && userData) {
-          const userRole = userData.role?.toLowerCase() ?? '';
-          const audience = data.audience;
-          const allowed =
-            data.is_anonymous ||
-            audience === 'everyone' ||
-            audience === 'classroom' ||
-            (audience === 'parents' && userRole === 'parent') ||
-            (audience === 'admins' && (userRole === 'admin' || userRole === 'superadmin')) ||
-            ((audience === 'employees' || audience === 'all_staff') &&
-              (userRole === 'employee' || userRole === 'admin' || userRole === 'superadmin'));
-          if (!allowed) {
-            setAudienceMismatch(true);
-            return;
-          }
-        }
         setSurvey(data);
       })
       .catch(() => {
@@ -231,7 +213,7 @@ export function SurveyRespond() {
           setNotFound(true);
         }
       });
-  }, [surveyId, isAuthenticated, authLoading, userData]);
+  }, [surveyId, isAuthenticated, authLoading]);
 
   const role = userData?.role?.toLowerCase() ?? 'parent';
   const surveysUrl = role === 'admin' || role === 'superadmin'
@@ -248,7 +230,7 @@ export function SurveyRespond() {
         ? EmployeeLayout
         : ParentLayout) as ComponentType<{ children: ReactNode }>;
 
-  if (authLoading || (!survey && !notFound && !requiresLogin && !audienceMismatch)) {
+  if (authLoading || (!survey && !notFound && !requiresLogin)) {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
@@ -290,24 +272,6 @@ export function SurveyRespond() {
     );
   }
 
-  if (audienceMismatch) {
-    return (
-      <Layout>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5 px-6 text-center">
-          <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center">
-            <AlertCircle className="h-8 w-8 text-amber-500" />
-          </div>
-          <div className="space-y-1.5 max-w-sm">
-            <h2 className="text-lg font-extrabold text-[#0F2D52]">Survey not available</h2>
-            <p className="text-sm text-slate-500">This survey is not intended for your account type.</p>
-          </div>
-          <Button variant="outline" className="rounded-xl" onClick={() => navigate(-1)}>
-            Go Back
-          </Button>
-        </div>
-      </Layout>
-    );
-  }
 
   if (submitted) {
     return (
