@@ -281,18 +281,18 @@ export function SurveyCreate() {
 
   const editId = searchParams.get('edit');
   const fromGroup = searchParams.get('from');
+  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
   const isEmployeeGroup = ['employees', 'admins', 'all_staff'].includes(audience);
   const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
+  const listPath = isEmployeeGroup
+    ? `${schoolPrefix}/admin/surveys/employees`
+    : `${schoolPrefix}/admin/surveys/parents`;
 
   const [step, setStep] = useState(1);
 
   // Step 1 state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
-  const listPath = ['employees', 'admins', 'all_staff'].includes(audience)
-    ? `${schoolPrefix}/admin/surveys/employees`
-    : `${schoolPrefix}/admin/surveys/parents`;
   const [classroomId, setClassroomId] = useState('');
   const [expiresAt, setExpiresAt] = useState(defaultExpiryDate);
   const [isAnonymous, setIsAnonymous] = useState(false);
