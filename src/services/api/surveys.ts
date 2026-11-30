@@ -346,9 +346,9 @@ export const getSurveyReport = (id: string): Promise<SurveyReport> =>
   authedFetch({ method: 'GET', url: `/surveys/${id}/report` }, SurveyReportSchema) as Promise<SurveyReport>;
 
 /** Any role: list surveys the current user should respond to */
-export const listMySurveys = (params: { schoolId: string }): Promise<MySurveyItem[]> =>
+export const listMySurveys = (params: { schoolId: string; audience?: string }): Promise<MySurveyItem[]> =>
   authedFetch(
-    { method: 'GET', url: `/my-surveys?${q({ school_id: params.schoolId })}` },
+    { method: 'GET', url: `/my-surveys?${q({ school_id: params.schoolId, audience: params.audience })}` },
     z.array(MySurveyItemSchema),
   ) as Promise<MySurveyItem[]>;
 

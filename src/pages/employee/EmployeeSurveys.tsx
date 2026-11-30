@@ -56,10 +56,11 @@ export function EmployeeSurveys() {
   useEffect(() => {
     const schoolId = userData?.schoolId;
     if (!schoolId) return;
-    listMySurveys({ schoolId })
+    setLoading(true);
+    listMySurveys({ schoolId, audience: audienceFilter === 'all' ? undefined : audienceFilter })
       .then(data => { setSurveys(data); setLoading(false); })
       .catch(() => { setLoading(false); });
-  }, [userData?.schoolId]);
+  }, [userData?.schoolId, audienceFilter]);
 
   const completedSurveys = surveys.filter(s => s.has_responded);
   const pendingSurveys = surveys.filter(s => !s.has_responded && s.status === 'published');
@@ -67,9 +68,7 @@ export function EmployeeSurveys() {
 
   const filtered = displaySurveys.filter(s => {
     const q = search.toLowerCase();
-    const matchesSearch = !q || s.title.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q);
-    const matchesAudience = audienceFilter === 'all' || s.audience === audienceFilter;
-    return matchesSearch && matchesAudience;
+    return !q || s.title.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q);
   });
 
   const sorted = sortItems(filtered, sortBy, sortOrder, (s, key) => {
@@ -183,8 +182,7 @@ export function EmployeeSurveys() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="employees">{AUDIENCE_LABELS['employees']}</SelectItem>
-                    <SelectItem value="all_staff">{AUDIENCE_LABELS['all_staff']}</SelectItem>
+                    <SelectItem value="employees">Employees &amp; All Staff</SelectItem>
                     <SelectItem value="everyone">{AUDIENCE_LABELS['everyone']}</SelectItem>
                   </SelectContent>
                 </Select>

@@ -56,25 +56,19 @@ export function AdminSurveys() {
   useEffect(() => {
     const schoolId = userData?.schoolId;
     if (!schoolId) return;
-    listMySurveys({ schoolId }).then(data => {
-      setSurveys(data);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, [userData?.schoolId]);
+    setLoading(true);
+    listMySurveys({ schoolId, audience: audienceFilter === 'all' ? undefined : audienceFilter })
+      .then(data => { setSurveys(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [userData?.schoolId, audienceFilter]);
 
   const completedSurveys = surveys.filter(s => s.has_responded);
-  const pendingSurveys = surveys.filter(s =>
-    ['all_staff', 'admins', 'everyone'].includes(s.audience) &&
-    s.status === 'published' &&
-    !s.has_responded
-  );
+  const pendingSurveys = surveys.filter(s => s.status === 'published' && !s.has_responded);
   const displaySurveys = tab === 'pending' ? pendingSurveys : completedSurveys;
 
   const filtered = displaySurveys.filter(s => {
     const q = search.toLowerCase();
-    const matchesSearch = !q || s.title.toLowerCase().includes(q) || s.description.toLowerCase().includes(q);
-    const matchesAudience = audienceFilter === 'all' || s.audience === audienceFilter;
-    return matchesSearch && matchesAudience;
+    return !q || s.title.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q);
   });
 
   const sorted = sortItems(filtered, sortBy, sortOrder, (s, key) => {
@@ -254,15 +248,15 @@ export function AdminSurveys() {
                   {pagedSurveys.map(survey => {
                     const isExpired = survey.status === 'expired';
                     return (
-                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-                        <div className="p-5 space-y-4">
+                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+                        <div className="p-5 space-y-4 flex-1">
                           <div className="flex items-start gap-3">
                             <div className="h-10 w-10 rounded-xl bg-[#EFF5FB] flex items-center justify-center shrink-0 mt-0.5">
                               <ClipboardList className="h-5 w-5 text-[#0F2D52]" />
                             </div>
                             <div className="min-w-0 flex-1">
                               <h3 className="font-extrabold text-slate-900 leading-snug line-clamp-2">{survey.title}</h3>
-                              <p className="text-xs text-slate-400 mt-1 line-clamp-2">{survey.description}</p>
+                              <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[2.5rem]">{survey.description}</p>
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">

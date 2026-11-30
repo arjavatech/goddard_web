@@ -75,6 +75,7 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
   const { userData } = useUserContext();
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const groupAudiences = audienceGroup === 'parent' ? PARENT_AUDIENCES : EMPLOYEE_AUDIENCES;
+  const groupAudienceParam = audienceGroup === 'parent' ? 'parents' : 'employees';
   const pageTitle = audienceGroup === 'parent' ? 'Parent Surveys' : 'Employee Surveys';
   const pageSubtitle = audienceGroup === 'parent'
     ? 'Create and manage surveys for parents and classrooms'
@@ -101,8 +102,8 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
   useEffect(() => {
     const schoolId = userData?.schoolId;
     if (!schoolId) return;
-    listSurveys({ schoolId })
-      .then(data => { setSurveys(data.filter(s => groupAudiences.includes(s.audience))); setLoading(false); })
+    listSurveys({ schoolId, audience: groupAudienceParam })
+      .then(data => { setSurveys(data); setLoading(false); })
       .catch(() => { setLoading(false); });
   }, [userData?.schoolId, audienceGroup]); // eslint-disable-line react-hooks/exhaustive-deps
 
