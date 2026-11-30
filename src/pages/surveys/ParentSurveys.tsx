@@ -247,15 +247,15 @@ export function ParentSurveys() {
               <div className="p-4 space-y-4">
                 {pagedSurveys.map(survey => {
                   return (
-                    <div key={survey.id} className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-                      <div className="p-5 space-y-4">
+                    <div key={survey.id} className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+                      <div className="p-5 space-y-4 flex-1">
                         <div className="flex items-start gap-3">
                           <div className="h-10 w-10 rounded-xl bg-[#EFF5FB] flex items-center justify-center shrink-0 mt-0.5">
                             <ClipboardList className="h-5 w-5 text-[#0F2D52]" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-extrabold text-slate-900 leading-snug">{survey.title}</h3>
-                            <p className="text-xs text-slate-400 mt-1 line-clamp-2">{survey.description}</p>
+                            <h3 className="font-extrabold text-slate-900 leading-snug line-clamp-2">{survey.title}</h3>
+                            <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[2.5rem]">{survey.description}</p>
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">

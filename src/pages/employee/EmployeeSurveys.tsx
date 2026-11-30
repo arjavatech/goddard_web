@@ -253,7 +253,7 @@ export function EmployeeSurveys() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <h3 className="font-extrabold text-slate-900 leading-snug line-clamp-2">{survey.title}</h3>
-                              <p className="text-xs text-slate-400 mt-1 line-clamp-2">{survey.description}</p>
+                              <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[2.5rem]">{survey.description}</p>
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
