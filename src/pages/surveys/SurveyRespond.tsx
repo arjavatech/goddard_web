@@ -157,7 +157,7 @@ function QuestionDisplay({
   return null;
 }
 
-function ThankYou({ title, onBack }: { title: string; onBack: () => void }) {
+function ThankYou({ title, onBack, isAnonymous }: { title: string; onBack: () => void; isAnonymous: boolean }) {
   const now = new Date().toLocaleString('en-US', {
     month: 'long', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit', hour12: true
@@ -172,9 +172,11 @@ function ThankYou({ title, onBack }: { title: string; onBack: () => void }) {
         <p className="text-slate-600 text-base">Your response to <span className="font-semibold">{title}</span> has been submitted.</p>
         <p className="text-sm text-slate-400">Submitted {now}</p>
       </div>
-      <Button onClick={onBack} className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white px-8 shadow-sm mt-4">
-        Back to My Surveys
-      </Button>
+      {!isAnonymous && (
+        <Button onClick={onBack} className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white px-8 shadow-sm mt-4">
+          Back to My Surveys
+        </Button>
+      )}
     </div>
   );
 }
@@ -277,7 +279,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
   if (submitted) {
     return (
       <W>
-        <ThankYou title={survey!.title} onBack={() => isAuthenticated ? navigate(surveysUrl) : navigate('/')} />
+        <ThankYou title={survey!.title} isAnonymous={survey!.is_anonymous} onBack={() => isAuthenticated ? navigate(surveysUrl) : navigate('/')} />
       </W>
     );
   }

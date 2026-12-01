@@ -526,7 +526,7 @@ export function SurveyCreate() {
   };
 
   const today = todayString();
-  const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (audience !== 'classroom' || classroomId !== '');
+  const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (isAnonymous || audience !== 'classroom' || classroomId !== '');
   const step2Valid =
     questions.length > 0 &&
     questions.every(q => { const e = getQuestionErrors(q); return !e.text && !e.options; });
@@ -704,6 +704,7 @@ export function SurveyCreate() {
                 />
               </div>
 
+              {!isAnonymous && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Target Audience <span className="text-red-500">*</span></label>
                 <Select value={audience} onValueChange={v => setAudience(v as SurveyAudience)}>
@@ -736,6 +737,7 @@ export function SurveyCreate() {
                   </div>
                 )}
               </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Expiry Date <span className="text-red-500">*</span></label>
@@ -906,6 +908,8 @@ export function SurveyCreate() {
               <h2 className="font-extrabold text-slate-900">Publish Settings</h2>
               <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-4 sticky top-24">
                 <div className="space-y-3 text-sm">
+                  {!isAnonymous && (
+                  <>
                   <div className="flex items-center justify-between py-2 border-b border-slate-50">
                     <span className="text-slate-500 font-medium">Audience</span>
                     <span className="font-semibold text-slate-900 text-right max-w-[160px] truncate">{audienceLabel}</span>
@@ -916,6 +920,8 @@ export function SurveyCreate() {
                       {liveTargetCount !== null ? `~${liveTargetCount} people` : '—'}
                     </span>
                   </div>
+                  </>
+                  )}
                   <div className="flex items-center justify-between py-2 border-b border-slate-50">
                     <span className="text-slate-500 font-medium">Questions</span>
                     <span className="font-semibold text-slate-900">{questions.length}</span>
