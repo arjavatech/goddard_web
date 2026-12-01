@@ -614,11 +614,6 @@ export function AdminDetailPage() {
                               </div>
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 <StatusBadge status={normalizeFormStatus(form.status)} />
-                                <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                                  Assigned {form.assignedOn ? new Date(form.assignedOn).toLocaleDateString() : '—'}
-                                </span>
-                                {form.approvedOn && (() => { try { const d = new Date(form.approvedOn); if (!isNaN(d.getTime())) return <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Approved {d.toLocaleDateString()}</span>; } catch {} return null; })()}
-                                {form.manualPdfUploadedAt && (() => { try { const d = new Date(form.manualPdfUploadedAt!); if (!isNaN(d.getTime())) return <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Admin Uploaded {d.toLocaleDateString()}</span>; } catch {} return null; })()}
                                 {normalizeFormStatus(form.status) === 'Approved' && form.approvedFormName && (
                                   <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full truncate max-w-[180px]" title={form.approvedFormName}>{form.approvedFormName}</span>
                                 )}
