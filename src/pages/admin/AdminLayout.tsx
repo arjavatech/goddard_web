@@ -322,7 +322,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     }] : []),
 
     // ── Drive ────────────────────────────────────────────────────────────────
-    ...(schoolFeatures.driveEnabled && hasPermission('manage_drive') ? [{
+    ...(schoolFeatures.driveEnabled ? [{
       label: '',
       items: [
         { icon: <HardDrive className="w-[18px] h-[18px]" />, label: 'Drive', path: `${schoolPrefix}/admin/drive` },
