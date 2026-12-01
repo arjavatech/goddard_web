@@ -43,7 +43,7 @@ export function SuperAdminRequests() {
   const [scopeFilter, setScopeFilter] = useState<string>('all');
   const [sortConfig, setSortConfig] = useState<{ key: keyof Request, direction: 'asc' | 'desc' } | null>(null);
   const [showFilters, setShowFilters] = useState(false);
-  const [activeTab, setActiveTab] = useState<'all' | 'employee' | 'admin'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'superadmin' | 'owner' | 'admin' | 'employee' | 'mine'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
   const [recordsPerPage, setRecordsPerPage] = useState(10);
 
@@ -475,9 +475,12 @@ export function SuperAdminRequests() {
 
   const searchedAndFiltered = requests.filter(req => {
     const matchesTab =
-      activeTab === 'all' ? true :
-      activeTab === 'employee' ? req.requesterRole === 'employee' :
-      req.requesterRole === 'admin' || req.requesterRole === 'superadmin';
+      activeTab === 'all'        ? true :
+      activeTab === 'superadmin' ? req.requesterRole === 'superadmin' :
+      activeTab === 'owner'      ? req.requesterRole === 'owner' :
+      activeTab === 'admin'      ? req.requesterRole === 'admin' :
+      activeTab === 'employee'   ? req.requesterRole === 'employee' :
+      req.requesterId === user?.id;
     const matchesSearch =
       req.item.toLowerCase().includes(searchTerm.toLowerCase()) ||
       req.requesterName.toLowerCase().includes(searchTerm.toLowerCase());
@@ -676,10 +679,13 @@ export function SuperAdminRequests() {
         <div className="-mx-4 px-4 overflow-x-auto border-b border-slate-200">
           <div className="flex min-w-max">
             {([
-              { key: 'all', label: 'All', count: requests.length },
-              { key: 'employee', label: 'Employee request', count: requests.filter(r => r.requesterRole === 'employee').length },
-              { key: 'admin', label: 'Admin request', count: requests.filter(r => r.requesterRole === 'admin' || r.requesterRole === 'superadmin').length },
-            ] as const).map(tab => (
+              { key: 'all' as const,        label: 'All',          count: requests.length },
+              { key: 'superadmin' as const, label: 'SuperAdmin',   count: requests.filter(r => r.requesterRole === 'superadmin').length },
+              { key: 'owner' as const,      label: 'Owner',        count: requests.filter(r => r.requesterRole === 'owner').length },
+              { key: 'admin' as const,      label: 'Admin',        count: requests.filter(r => r.requesterRole === 'admin').length },
+              { key: 'employee' as const,   label: 'Employee',     count: requests.filter(r => r.requesterRole === 'employee').length },
+              { key: 'mine' as const,       label: 'My Requests',  count: requests.filter(r => r.requesterId === user?.id).length },
+            ]).map(tab => (
               <button
                 key={tab.key}
                 onClick={() => { setActiveTab(tab.key); setCurrentPage(1); }}
