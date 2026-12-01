@@ -192,6 +192,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [requiresLogin, setRequiresLogin] = useState(false);
+  const [surveyUnavailable, setSurveyUnavailable] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -201,16 +202,21 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
     if (!surveyId || authLoading) return;
     setNotFound(false);
     setRequiresLogin(false);
+    setSurveyUnavailable(false);
     setSurvey(null);
 
     const fetchSurvey = isAuthenticated ? getSurvey : getPublicSurvey;
     fetchSurvey(surveyId)
       .then(data => {
-        setSurvey(data);
+        if (data.status !== 'published') {
+          setSurveyUnavailable(true);
+        } else {
+          setSurvey(data);
+        }
       })
       .catch(() => {
         if (!isAuthenticated) {
-          setRequiresLogin(true);
+          setSurveyUnavailable(true);
         } else {
           setNotFound(true);
         }
@@ -233,7 +239,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
         : ParentLayout) as ComponentType<{ children: ReactNode }>;
   const W = (noLayout ? Fragment : Layout) as ComponentType<{ children: ReactNode }>;
 
-  if (authLoading || (!survey && !notFound && !requiresLogin)) {
+  if (authLoading || (!survey && !notFound && !requiresLogin && !surveyUnavailable)) {
     return (
       <W>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
@@ -270,6 +276,22 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
           >
             Sign In
           </Button>
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  if (surveyUnavailable) {
+    return (
+      <PublicLayout>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5 px-6 text-center">
+          <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
+            <EyeOff className="h-8 w-8 text-slate-400" />
+          </div>
+          <div className="space-y-1.5 max-w-sm">
+            <h2 className="text-lg font-extrabold text-[#0F2D52]">Survey Unavailable</h2>
+            <p className="text-sm text-slate-500">This survey is no longer accepting responses.</p>
+          </div>
         </div>
       </PublicLayout>
     );
