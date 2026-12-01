@@ -246,7 +246,7 @@ export function OfferLetterPage() {
     try {
       let fetchUrl = pdfUrl;
       if (offer?.isManuallyUploaded) {
-        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(offer.employeeId, schoolId);
+        fetchUrl = await OfferLetterService.getMyManualPdfUrl(schoolId);
       }
       const res = await fetch(fetchUrl);
       const blob = await res.blob();
@@ -269,7 +269,7 @@ export function OfferLetterPage() {
     try {
       let fetchUrl = pdfUrl;
       if (offer?.isManuallyUploaded) {
-        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(offer.employeeId, schoolId);
+        fetchUrl = await OfferLetterService.getMyManualPdfUrl(schoolId);
       }
       const res = await fetch(fetchUrl);
       const blob = await res.blob();

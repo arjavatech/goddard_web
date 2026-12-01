@@ -275,4 +275,12 @@ export const OfferLetterService = {
     );
     return data.url;
   },
+
+  async getMyManualPdfUrl(schoolId: string): Promise<string> {
+    const data = await authedFetch(
+      { method: 'GET', url: `/employees/me/offer-letter/manual-pdf-url?school_id=${schoolId}` },
+      z.any(),
+    );
+    return data.url;
+  },
 };
