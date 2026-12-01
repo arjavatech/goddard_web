@@ -321,14 +321,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Drive ────────────────────────────────────────────────────────────────
-    ...(schoolFeatures.driveEnabled ? [{
-      label: '',
-      items: [
-        { icon: <HardDrive className="w-[18px] h-[18px]" />, label: 'Drive', path: `${schoolPrefix}/admin/drive` },
-      ],
-    }] : []),
-
     // ── Time Tracking ────────────────────────────────────────────────────────
     ...(schoolFeatures.taptimeEnabled && hasPermission('manage_taptime') ? [{
       label: 'Time Tracking',
@@ -359,6 +351,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         ...(schoolFeatures.offerLetterEnabled === true ? [
           { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Offer Letter', path: `${schoolPrefix}/admin/offer-letter` },
         ] : []),
+      ],
+    }] : []),
+
+    // ── Drive ────────────────────────────────────────────────────────────────
+    ...(schoolFeatures.driveEnabled ? [{
+      label: '',
+      items: [
+        { icon: <HardDrive className="w-[18px] h-[18px]" />, label: 'Drive', path: `${schoolPrefix}/admin/drive` },
       ],
     }] : []),
 
