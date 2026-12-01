@@ -37,6 +37,7 @@ export function AdminRequests() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [deleteProductImage, setDeleteProductImage] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [scopeFilter, setScopeFilter] = useState<string>('all');
@@ -255,6 +256,7 @@ export function AdminRequests() {
       paymentNotes: '',
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setEditBillFiles([]);
     setFormErrors({});
     setIsModalOpen(true);
@@ -285,6 +287,7 @@ export function AdminRequests() {
       paymentNotes: request.paymentNotes || '',
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setEditBillFiles([]);
     setFormErrors({});
     setEditTab('details');
@@ -404,7 +407,7 @@ export function AdminRequests() {
         notes: formData.notes || undefined,
       };
       if (editingRequest) {
-        await RequestService.updateRequest(editingRequest.id, requestPayload, imageFile || undefined);
+        await RequestService.updateRequest(editingRequest.id, { ...requestPayload, ...(deleteProductImage && !imageFile ? { deleteProductImage: true } : {}) }, imageFile || undefined);
         // Update processing info for In Progress requests
         if (editingRequest.status === 'In Progress' && formData.expectedCompletionDate) {
           await RequestService.updateExpectedCompletionDate(editingRequest.id, formData.expectedCompletionDate);
@@ -1379,7 +1382,7 @@ export function AdminRequests() {
                     </button>
                   </div>
                 </div>
-              ) : editingRequest?.productImage ? (
+              ) : editingRequest?.productImage && !deleteProductImage ? (
                 <div className="flex items-center gap-3">
                   <div className="w-20 h-20 rounded-xl overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
                     <img
@@ -1388,10 +1391,9 @@ export function AdminRequests() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="min-w-0">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <p className="text-xs font-semibold text-slate-700">Current product image</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">This image is already attached to the request.</p>
-                    <label className="inline-flex mt-2 cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
+                    <label className="cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
                       Replace image
                       <input
                         type="file"
@@ -1400,6 +1402,10 @@ export function AdminRequests() {
                         className="hidden"
                       />
                     </label>
+                    <button type="button" onClick={() => setDeleteProductImage(true)}
+                      className="text-[10px] text-red-500 hover:text-red-700 font-semibold text-left">
+                      Remove image
+                    </button>
                   </div>
                 </div>
               ) : (
