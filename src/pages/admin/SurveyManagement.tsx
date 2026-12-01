@@ -480,9 +480,13 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
                           </td>
                           {/* Audience */}
                           <td className="p-4 hidden md:table-cell">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${AUDIENCE_BADGE_COLOR[survey.audience]}`}>
-                              {survey.classroom_name ? survey.classroom_name.split(' — ')[0] : AUDIENCE_LABELS[survey.audience]}
-                            </span>
+                            {survey.is_anonymous ? (
+                              <span className="text-slate-400 text-xs">—</span>
+                            ) : (
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${AUDIENCE_BADGE_COLOR[survey.audience]}`}>
+                                {survey.classroom_name ? survey.classroom_name.split(' — ')[0] : AUDIENCE_LABELS[survey.audience]}
+                              </span>
+                            )}
                           </td>
                           {/* Status */}
                           <td className="p-4">
@@ -509,7 +513,9 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
                           </td>
                           {/* Response progress */}
                           <td className="p-4 hidden sm:table-cell">
-                            {survey.status !== 'published' ? (
+                            {survey.is_anonymous ? (
+                              <span className="text-slate-400 text-xs">—</span>
+                            ) : survey.status !== 'published' ? (
                               <span className="text-slate-400 text-xs">Not published</span>
                             ) : survey.total_targeted > 0 ? (
                               <div className="space-y-1 min-w-[100px]">
