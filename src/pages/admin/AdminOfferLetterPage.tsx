@@ -165,7 +165,7 @@ function StatusSection({
               Your offer letter has been accepted and your account is now active.
             </p>
           </div>
-          {offer.filloutPdfLink && (
+          {(offer.filloutPdfLink || offer.manuallyUploadedPdfUrl) && (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={onDownload}
@@ -211,6 +211,7 @@ export function AdminOfferLetterPage() {
 
   const schoolId = userData?.schoolId ?? '';
   const employeeId = userData?.employeeId ?? '';
+  const pdfUrl = offer?.manuallyUploadedPdfUrl || offer?.filloutPdfLink;
 
   const fetchOffer = async (quiet = false) => {
     if (!schoolId || !employeeId) { setLoading(false); return; }
@@ -258,15 +259,19 @@ export function AdminOfferLetterPage() {
   }, [schoolId, employeeId, offer?.status]);
 
   const handleDownload = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsDownloading(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(employeeId, schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const el = document.createElement('a');
       el.href = url;
-      el.download = `Offer Letter - ${offer.firstName ?? ''} ${offer.lastName ?? ''}.pdf`;
+      el.download = `Offer Letter - ${offer?.firstName ?? ''} ${offer?.lastName ?? ''}.pdf`;
       document.body.appendChild(el);
       el.click();
       el.remove();
@@ -277,10 +282,14 @@ export function AdminOfferLetterPage() {
   };
 
   const handlePrint = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsPrinting(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getOfferLetterManualPdfUrl(employeeId, schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const iframe = document.createElement('iframe');
