@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { AdminLayout } from './AdminLayout';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -14,7 +13,20 @@ import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { usePageSize } from '../../hooks/usePageSize';
+
+const OWNER_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'first_name', sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'first_name', sortOrder: 'desc' },
+  { label: 'Last Name A→Z', sortBy: 'last_name', sortOrder: 'asc' },
+  { label: 'Last Name Z→A', sortBy: 'last_name', sortOrder: 'desc' },
+  { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+  { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+];
+const OWNER_SORT_LABELS: Record<string, string> = {
+  first_name: 'First Name', last_name: 'Last Name', email: 'Email',
+};
 
 export function OwnerManagement() {
   const [owners, setOwners] = useState<OwnerUser[]>([]);
@@ -25,6 +37,8 @@ export function OwnerManagement() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('owner', 10);
+  const [sortBy, setSortBy] = useState<string>('first_name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [viewMode, setViewMode] = useState<'card' | 'table'>(
     () => (localStorage.getItem('ownerMgmtViewMode') as 'card' | 'table') || 'table'
   );
@@ -160,8 +174,12 @@ export function OwnerManagement() {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
-  const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const sorted = useMemo(
+    () => sortItems(filtered, sortBy, sortOrder, (owner, key) => (owner as any)[key] ?? ''),
+    [filtered, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sorted.length / itemsPerPage);
+  const paginated = sorted.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalOwners = owners.length;
   const activeOwners = owners.filter(o => o.is_verified).length;
@@ -169,14 +187,14 @@ export function OwnerManagement() {
 
   if (isLoading && owners.length === 0) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
             <p className="text-slate-500 text-sm font-semibold">Loading owner accounts…</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
@@ -210,7 +228,7 @@ export function OwnerManagement() {
   );
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Page header */}
@@ -345,6 +363,13 @@ export function OwnerManagement() {
                     <Filter className="h-3.5 w-3.5" />
                   </div>
                 </div>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={OWNER_SORT_OPTIONS}
+                  labels={OWNER_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
                 {(searchTerm || statusFilter !== 'all') && (
                   <Button
                     variant="ghost"
@@ -370,7 +395,7 @@ export function OwnerManagement() {
               onPageChange={setCurrentPage}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
-              totalItems={filtered.length}
+              totalItems={sorted.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginated.map(owner => {
                 const initials = `${owner.first_name?.[0] || ''}${owner.last_name?.[0] || ''}`.toUpperCase();
@@ -410,7 +435,7 @@ export function OwnerManagement() {
               emptyMessage="No owners found. Try adjusting your search or filters."
               currentPage={currentPage}
               totalPages={totalPages}
-              totalItems={filtered.length}
+              totalItems={sorted.length}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
               onPageChange={setCurrentPage}
@@ -558,6 +583,6 @@ export function OwnerManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

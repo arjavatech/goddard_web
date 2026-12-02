@@ -8,7 +8,7 @@ export type Request = {
   schoolId: string;
   requesterId: string;
   requesterName: string;
-  requesterRole: 'employee' | 'admin' | 'superadmin';
+  requesterRole: 'employee' | 'admin' | 'superadmin' | 'owner' | 'parent';
   item: string;
   quantity: number;
   productLink?: string;

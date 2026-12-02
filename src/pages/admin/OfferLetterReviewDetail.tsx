@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
@@ -131,7 +130,7 @@ export function OfferLetterReviewDetail() {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 pb-32 space-y-6">
 
         {/* Header */}
@@ -340,7 +339,6 @@ export function OfferLetterReviewDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-    </AdminLayout>
+    </>
   );
 }

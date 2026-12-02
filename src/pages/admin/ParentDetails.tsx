@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AdminLayout } from './AdminLayout';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -774,18 +773,18 @@ export function ParentDetails() {
 
   if (isLoading) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading parent details...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
   if (!parent) {
-    return <AdminLayout>
+    return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
@@ -798,10 +797,10 @@ export function ParentDetails() {
           </Link>
         </div>
       </div>
-    </AdminLayout>;
+    );
   }
   if (error) {
-    return <AdminLayout>
+    return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
@@ -814,11 +813,11 @@ export function ParentDetails() {
           </Button>
         </div>
       </div>
-    </AdminLayout>;
+    );
   }
   return (
-    <AdminLayout>
-      <motion.div 
+    <>
+      <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -843,12 +842,12 @@ export function ParentDetails() {
                 const primaryEmail = parent.primaryParentEmail;
                 const isPrimaryParent = parent.email === primaryEmail;
                 
-                const primaryData = isPrimaryParent ? 
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } : 
+                const primaryData = isPrimaryParent ?
+                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
                   { name: parent.additionalParentName || 'Primary Parent', email: parent.additionalParentEmail || '' };
-                  
-                const secondaryData = !isPrimaryParent ? 
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } : 
+
+                const secondaryData = !isPrimaryParent ?
+                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
                   (parent.additionalParentEmail ? { name: parent.additionalParentName || 'Secondary Parent', email: parent.additionalParentEmail } : null);
 
                 return (
@@ -1123,40 +1122,6 @@ export function ParentDetails() {
                                       </span>
                                     </div>
                                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                                      {form.approvedOn && (() => {
-                                        try {
-                                          const date = new Date(form.approvedOn);
-                                          if (!isNaN(date.getTime())) {
-                                            return (
-                                              <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                                Approved {date.toLocaleDateString()}
-                                              </span>
-                                            );
-                                          }
-                                        } catch (e) {
-                                          // console.log('Error parsing approved date:', e);
-                                        }
-                                        return (
-                                          <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                            Approved {form.approvedOn}
-                                          </span>
-                                        );
-                                      })()}
-                                      {form.manualPdfUploadedAt && (() => {
-                                        try {
-                                          const date = new Date(form.manualPdfUploadedAt);
-                                          if (!isNaN(date.getTime())) {
-                                            return (
-                                              <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                                Admin Uploaded {date.toLocaleDateString()}
-                                              </span>
-                                            );
-                                          }
-                                        } catch (e) {
-                                          // console.log('Error parsing manual upload date:', e);
-                                        }
-                                        return null;
-                                      })()}
                                       {form.status === 'Approved' && form.formAcademicYear && (
                                         <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                                           {form.formAcademicYear}
@@ -1753,6 +1718,6 @@ export function ParentDetails() {
           </div>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

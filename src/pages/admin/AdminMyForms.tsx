@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { FileText, Eye, CheckCircle, Clock, RefreshCw, Download, Printer } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
@@ -90,7 +89,7 @@ export function AdminMyForms() {
   };
 
   return (
-    <AdminLayout>
+    
       <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
@@ -136,17 +135,6 @@ export function AdminMyForms() {
                     <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{a.formTitle}</p>
                     <div className="mt-1.5 flex flex-wrap gap-2 items-center">
                       <StatusBadge status={a.normalizedStatus} />
-                      {a.normalizedStatus === 'Approved' && a.approvedOn && (() => {
-                        try {
-                          const d = new Date(a.approvedOn);
-                          if (!isNaN(d.getTime())) return (
-                            <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                              Approved {d.toLocaleDateString()}
-                            </span>
-                          );
-                        } catch {}
-                        return null;
-                      })()}
                     </div>
                   </div>
                 </div>
@@ -193,7 +181,7 @@ export function AdminMyForms() {
           </div>
         )}
       </div>
-    </AdminLayout>
+    
   );
 }
 

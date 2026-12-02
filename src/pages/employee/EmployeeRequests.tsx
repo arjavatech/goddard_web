@@ -79,6 +79,7 @@ export function EmployeeRequests() {
     notes: ''
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [deleteProductImage, setDeleteProductImage] = useState(false);
   const categories = userData?.schoolData?.requestCategories?.map(category => category.label) ?? [];
 
   const fetchClassroomList = async (schoolId: string) => {
@@ -202,6 +203,7 @@ export function EmployeeRequests() {
       notes: ''
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setFormErrors({});
     setIsModalOpen(true);
   };
@@ -219,6 +221,7 @@ export function EmployeeRequests() {
       notes: request.notes || '',
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setFormErrors({});
     setIsModalOpen(true);
   };
@@ -248,7 +251,7 @@ export function EmployeeRequests() {
         notes: formData.notes || undefined
       };
       if (editingRequest) {
-        await RequestService.updateRequest(editingRequest.id, requestPayload, imageFile || undefined);
+        await RequestService.updateRequest(editingRequest.id, { ...requestPayload, ...(deleteProductImage && !imageFile ? { deleteProductImage: true } : {}) }, imageFile || undefined);
       } else {
         await RequestService.createRequest(requestPayload, imageFile || undefined);
       }
@@ -877,17 +880,21 @@ export function EmployeeRequests() {
                     <button type="button" onClick={handleClearImage} className="mt-auto pt-1 text-[10px] text-red-500 hover:text-red-700 font-semibold w-fit">Remove</button>
                   </div>
                 </div>
-              ) : editingRequest?.productImage ? (
+              ) : editingRequest?.productImage && !deleteProductImage ? (
                 <div className="flex items-center gap-3">
                   <div className="w-20 h-20 rounded-xl overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
                     <img src={editingRequest.productImage} alt={editingRequest.item} className="w-full h-full object-cover" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <p className="text-xs font-semibold text-slate-700">Current product image</p>
-                    <label className="inline-flex mt-2 cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
+                    <label className="cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
                       Replace image
                       <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleImageFileChange} className="hidden" />
                     </label>
+                    <button type="button" onClick={() => setDeleteProductImage(true)}
+                      className="text-[10px] text-red-500 hover:text-red-700 font-semibold text-left">
+                      Remove image
+                    </button>
                   </div>
                 </div>
               ) : (

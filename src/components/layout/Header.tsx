@@ -19,8 +19,8 @@ export function Header() {
     ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
     : 'U';
 
-  const displayName = userData?.firstName && userData?.lastName
-    ? `${userData.firstName} ${userData.lastName}`
+  const displayName = (userData?.firstName || userData?.lastName)
+    ? [userData?.firstName ?? '', userData?.lastName ?? ''].filter(Boolean).join(' ')
     : userData?.email || 'User';
 
   const roleLabel = (() => {

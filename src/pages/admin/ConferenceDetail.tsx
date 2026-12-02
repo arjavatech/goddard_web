@@ -4,7 +4,6 @@ import {
   CalendarDays, ArrowLeft, Bell, Users, Clock, CheckCircle2,
   MailOpen, AlertCircle, BookOpen, BarChart2,
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -199,7 +198,7 @@ export function AdminConferenceDetail() {
 
   if (loading) {
     return (
-      <AdminLayout>
+      
         <div className="space-y-6 max-w-5xl mx-auto pt-4">
           {/* Back button */}
           <div className="h-4 bg-slate-100 rounded w-36 animate-pulse" />
@@ -270,18 +269,18 @@ export function AdminConferenceDetail() {
             ))}
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (!report) {
     return (
-      <AdminLayout>
+      
         <div className="text-center py-24">
           <p className="text-slate-500">Conference not found.</p>
           <button onClick={() => navigate(`${schoolPrefix}/admin/conferences`)} className="mt-3 text-[#0F2D52] text-sm hover:underline">Back to Conferences</button>
         </div>
-      </AdminLayout>
+      
     );
   }
 
@@ -292,7 +291,7 @@ export function AdminConferenceDetail() {
   const bookingRate = targetedParents > 0 ? Math.round((totalBooked / targetedParents) * 100) : 0;
 
   return (
-    <AdminLayout>
+    
       <div className="space-y-6 max-w-5xl mx-auto pt-4">
         {/* Back + Header */}
         <div>
@@ -381,6 +380,6 @@ export function AdminConferenceDetail() {
           )}
         </div>
       </div>
-    </AdminLayout>
+    
   );
 }

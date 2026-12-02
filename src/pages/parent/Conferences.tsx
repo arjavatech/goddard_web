@@ -88,7 +88,7 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
   const loadSlots = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getConferenceSlots(conferenceId, classroomId);
+      const data = await getConferenceSlots(conferenceId, classroomId, childId);
       setSlots(data);
     } catch { } finally { setLoading(false); }
   }, [conferenceId, classroomId]);
@@ -149,7 +149,8 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
             {slots.map(slot => {
               const isMyBooking = !!slot.my_booking_id;
-              const isFull = !slot.is_available && !isMyBooking;
+              const isChildBooking = !!slot.child_booking_id && !isMyBooking;
+              const isFull = !slot.is_available && !isMyBooking && !isChildBooking;
               const isSelected = selected === slot.id;
               const timeLabel = `${formatTime(slot.start_time)} – ${formatTime(slot.end_time)}`;
 
@@ -158,10 +159,10 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                   className={cn(
                     'flex items-center justify-between px-4 py-3 transition-all border-l-4',
                     isSelected ? 'bg-blue-50 border-l-blue-500' :
-                    isMyBooking ? 'bg-emerald-50 border-l-emerald-500' :
+                    isMyBooking || isChildBooking ? 'bg-emerald-50 border-l-emerald-500' :
                     'bg-white border-l-transparent'
                   )}>
-                  <span className={cn('text-sm font-semibold', isFull && !isMyBooking ? 'text-slate-400' : 'text-slate-900')}>
+                  <span className={cn('text-sm font-semibold', isFull && !isMyBooking && !isChildBooking ? 'text-slate-400' : 'text-slate-900')}>
                     {timeLabel}
                   </span>
                   {isMyBooking ? (
@@ -180,6 +181,10 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                         Cancel
                       </button>
                     </div>
+                  ) : isChildBooking ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
+                      <CheckCircle2 className="h-3 w-3" /> Booked
+                    </span>
                   ) : isFull ? (
                     <span className="text-xs font-semibold bg-slate-100 text-slate-400 rounded-full px-3 py-1">Full</span>
                   ) : (

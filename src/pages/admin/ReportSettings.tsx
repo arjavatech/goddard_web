@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AdminLayout } from './AdminLayout';
 import { TapTimeService } from '../../services/api/tapTime';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
@@ -409,7 +408,7 @@ export function ReportSettings() {
   const editor = modal === 'add' || modal === 'edit';
 
   return (
-    <AdminLayout>
+    <>
       <main className="min-h-full bg-[#f6f9fd] p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
           <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
@@ -999,7 +998,7 @@ export function ReportSettings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }
 

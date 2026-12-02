@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AdminLayout } from '../admin/AdminLayout';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { Card, CardContent } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -15,9 +14,11 @@ import { fetchAdminUsers, inviteAdmin, updateAdmin, deleteAdmin, resendAdminInvi
 import { type OfferLetterField, OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { useUserContext } from '../../contexts/UserContext';
+import { PERMISSION_GROUPS, expandLegacyPermissions, getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { Shield, Search, Plus, Edit, Trash2, Eye, MoreHorizontal, RefreshCw, Users, UserCheck, Clock, Filter, X, LayoutGrid, List, KeyRound, FileText } from 'lucide-react';
 
 interface NetworkError {
@@ -30,11 +31,27 @@ interface NetworkError {
   };
 }
 
+const ADMIN_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'first_name', sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'first_name', sortOrder: 'desc' },
+  { label: 'Last Name A→Z', sortBy: 'last_name', sortOrder: 'asc' },
+  { label: 'Last Name Z→A', sortBy: 'last_name', sortOrder: 'desc' },
+  { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+  { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+  { label: 'Join Date Newest', sortBy: 'joined_on', sortOrder: 'desc' },
+  { label: 'Join Date Oldest', sortBy: 'joined_on', sortOrder: 'asc' },
+];
+const ADMIN_SORT_LABELS: Record<string, string> = {
+  first_name: 'First Name', last_name: 'Last Name', email: 'Email', joined_on: 'Join Date',
+};
+
 export function AdminManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('admin', 10);
+  const [sortBy, setSortBy] = useState<string>('first_name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -46,6 +63,9 @@ export function AdminManagement() {
   const [adminLastName, setAdminLastName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
+  const [adminJoinedOn, setAdminJoinedOn] = useState('');
+  const [adminAddress, setAdminAddress] = useState('');
+  const [adminEmpType, setAdminEmpType] = useState('Full Time');
   const [emailError, setEmailError] = useState('');
   const [isInviting, setIsInviting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,24 +84,20 @@ export function AdminManagement() {
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [inviteStep, setInviteStep] = useState(1);
   const [editStep, setEditStep] = useState(1);
-  const [inviteOfferCustomFields, setInviteOfferCustomFields] = useState<Record<string, string>>({});
-  const [editOfferCustomFields, setEditOfferCustomFields] = useState<Record<string, string>>({});
   const [isOfferDetailOpen, setIsOfferDetailOpen] = useState(false);
   const [offerDetail, setOfferDetail] = useState<OfferLetter | null>(null);
   const [isOfferDetailLoading, setIsOfferDetailLoading] = useState(false);
 
   const isOfferLetterEnabled = userData?.schoolData?.features.offerLetterEnabled === true;
   const offerLetterFields: OfferLetterField[] = (userData?.schoolData?.settings as any)?.offer_letter_fields ?? [];
-  const totalInviteSteps = isOfferLetterEnabled && offerLetterFields.length > 0 ? 3 : 2;
+  const totalInviteSteps = 2;
 
-  const PERMISSION_OPTIONS = [
-    { key: 'manage_parents',     label: 'Parent Management',    featureKey: 'parentManagementEnabled',   description: 'Classrooms, students, forms & documents' },
-    { key: 'manage_employees',   label: 'Employee Management',  featureKey: 'employeeManagementEnabled', description: 'Employees, forms & documents' },
-    { key: 'manage_expenses',    label: 'Expense Management',   featureKey: 'expenseManagementEnabled',  description: 'Requests & expense tracking' },
-    { key: 'manage_taptime',     label: 'Time Tracking',        featureKey: 'taptimeEnabled',            description: 'Attendance, salary & weekly reports' },
-    { key: 'manage_conferences', label: 'Conference Management',featureKey: 'conferenceEnabled',         description: 'Conference scheduling' },
-    { key: 'manage_surveys',     label: 'Survey Management',    featureKey: 'surveyEnabled',             description: 'Create & manage surveys' },
-  ] as const;
+  function renderAdminSetupStatusBadge(admin: AdminUser) {
+    return admin.is_verified
+      ? <Badge variant="success" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Signed</Badge>
+      : <Badge variant="secondary" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Not Signed</Badge>;
+  }
+
 
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -109,8 +125,12 @@ export function AdminManagement() {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.ceil(filteredAdmins.length / itemsPerPage);
-  const paginatedAdmins = filteredAdmins.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const sortedAdmins = useMemo(
+    () => sortItems(filteredAdmins, sortBy, sortOrder, (admin, key) => (admin as any)[key] ?? ''),
+    [filteredAdmins, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sortedAdmins.length / itemsPerPage);
+  const paginatedAdmins = sortedAdmins.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   // Dynamic statistics
   const totalAdmins = admins.length;
@@ -153,26 +173,9 @@ export function AdminManagement() {
     }
   };
 
-  const isFormValid = adminFirstName.trim() && adminLastName.trim() && adminEmail.trim() && !emailError && adminPhone.trim();
+  const isFormValid = adminFirstName.trim() && adminLastName.trim() && adminEmail.trim() && !emailError && adminPhone.trim() && adminJoinedOn.trim();
 
-  const getAdminAutoFill = (filloutParam: string): string | null => {
-    const p = filloutParam.toLowerCase().replace(/[^a-z]/g, '');
-    if (['name', 'fullname', 'employeename'].includes(p)) return `${adminFirstName} ${adminLastName}`.trim();
-    if (['firstname'].includes(p)) return adminFirstName.trim();
-    if (['lastname'].includes(p)) return adminLastName.trim();
-    if (['email'].includes(p)) return adminEmail.trim();
-    if (['phone', 'phonenumber'].includes(p)) return adminPhone.trim();
-    return null;
-  };
-  const step3Valid = offerLetterFields
-    .filter(f => f.required && getAdminAutoFill(f.filloutParam) === null)
-    .every(f => !!inviteOfferCustomFields[f.filloutParam]?.trim());
-
-  const editStep3Valid = offerLetterFields
-    .filter(f => f.required && getAdminAutoFill(f.filloutParam) === null)
-    .every(f => !!editOfferCustomFields[f.filloutParam]?.trim());
-
-  const totalEditSteps = isOfferLetterEnabled && !!selectedAdmin?.offer_status && offerLetterFields.length > 0 ? 3 : 2;
+  const totalEditSteps = 2;
 
   const handleViewOfferLetter = async (admin: AdminUser) => {
     if (!admin.employee_id || !userData?.schoolId) return;
@@ -209,19 +212,6 @@ export function AdminManagement() {
     setIsInviting(true);
 
     try {
-      const mergedCustomFields = isOfferLetterEnabled && offerLetterFields.length > 0
-        ? {
-            ...Object.fromEntries(
-              offerLetterFields
-                .map(f => [f.filloutParam, getAdminAutoFill(f.filloutParam)])
-                .filter(([, v]) => v !== null) as [string, string][]
-            ),
-            ...Object.fromEntries(
-              Object.entries(inviteOfferCustomFields).filter(([, v]) => v.trim() !== '')
-            ),
-          }
-        : undefined;
-
       await inviteAdmin(
         adminEmail.trim(),
         adminFirstName.trim(),
@@ -229,7 +219,8 @@ export function AdminManagement() {
         userData.schoolId,
         adminPhone.trim() || undefined,
         invitePermissions,
-        mergedCustomFields
+        adminJoinedOn.trim() || undefined,
+        adminAddress.trim() || undefined
       );
 
       showToast('success', 'Invitation sent to ' + adminEmail.trim());
@@ -319,16 +310,12 @@ export function AdminManagement() {
     setAdminLastName(admin.last_name);
     setAdminEmail(admin.email);
     setAdminPhone(admin.phone_number || '');
+    setAdminAddress(admin.address || '');
+    setAdminEmpType(admin.employee_type || 'Full Time');
+    setAdminJoinedOn(admin.joined_on || '');
     setEditPermissions(
-      (admin.permissions ?? []).filter(perm => {
-        const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-        return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-      })
-    );
-    setEditOfferCustomFields(
-      admin.offer_letter_custom_fields
-        ? Object.fromEntries(Object.entries(admin.offer_letter_custom_fields).map(([k, v]) => [k, String(v ?? '')]))
-        : {}
+      expandLegacyPermissions(admin.permissions ?? [])
+        .filter(perm => isPermissionEnabled(perm, schoolFeatures))
     );
     setEmailError('');
     setIsEditDialogOpen(true);
@@ -343,36 +330,28 @@ export function AdminManagement() {
         adminFirstName.trim(),
         adminLastName.trim(),
         adminPhone.trim() || undefined,
-        editPermissions
+        editPermissions,
+        adminAddress.trim() || undefined,
+        adminEmpType || undefined,
+        adminJoinedOn || undefined
       );
-
-      const autoOfferFields = Object.fromEntries(
-        offerLetterFields
-          .map(f => [f.filloutParam, getAdminAutoFill(f.filloutParam)])
-          .filter(([, v]) => v !== null && (v as string).trim() !== '') as [string, string][]
-      );
-      const mergedOfferCustomFields = { ...editOfferCustomFields, ...autoOfferFields };
-
-      const willResendAdmin = !!(selectedAdmin.employee_id && isOfferLetterEnabled && selectedAdmin.offer_status && selectedAdmin.offer_status !== 'draft');
-      if (selectedAdmin.employee_id && isOfferLetterEnabled && selectedAdmin.offer_status) {
-        await OfferLetterService.updateOfferLetter(selectedAdmin.employee_id, userData?.schoolId ?? '', {
-          firstName: adminFirstName.trim(),
-          lastName: adminLastName.trim(),
-          phone: adminPhone.trim() || undefined,
-          customFields: mergedOfferCustomFields,
-        });
-        if (willResendAdmin) {
-          await OfferLetterService.resendOfferLetter(selectedAdmin.employee_id, userData?.schoolId ?? '');
-        }
-      }
 
       setAdmins(admins.map(admin =>
         admin.id === selectedAdmin.id
-          ? { ...admin, first_name: adminFirstName.trim(), last_name: adminLastName.trim(), phone_number: adminPhone.trim() || null, permissions: editPermissions, offer_letter_custom_fields: mergedOfferCustomFields, ...(willResendAdmin ? { offer_status: 'offer_sent' } : {}) }
+          ? {
+              ...admin,
+              first_name: adminFirstName.trim(),
+              last_name: adminLastName.trim(),
+              phone_number: adminPhone.trim() || null,
+              permissions: editPermissions,
+              address: adminAddress.trim() || null,
+              employee_type: adminEmpType || null,
+              joined_on: adminJoinedOn || null,
+            }
           : admin
       ));
 
-      showToast('success', willResendAdmin ? 'Admin updated — offer letter resent to employee' : 'Admin updated successfully');
+      showToast('success', 'Admin updated successfully');
       setIsEditDialogOpen(false);
       setSelectedAdmin(null);
       resetForm();
@@ -413,30 +392,31 @@ export function AdminManagement() {
     setAdminLastName('');
     setAdminEmail('');
     setAdminPhone('');
+    setAdminJoinedOn('');
+    setAdminAddress('');
+    setAdminEmpType('Full Time');
     setEmailError('');
     setInvitePermissions([]);
     setEditPermissions([]);
     setInviteStep(1);
     setEditStep(1);
-    setInviteOfferCustomFields({});
-    setEditOfferCustomFields({});
   };
 
   if (isLoading && admins.length === 0) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading administrator users...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4  py-0 sm:pt-12  space-y-6 pb-12">
         
         {/* Page header */}
@@ -580,6 +560,13 @@ export function AdminManagement() {
                   </div>
                 </div>
 
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={ADMIN_SORT_OPTIONS}
+                  labels={ADMIN_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
                 {(searchTerm || statusFilter !== 'all') && (
                   <Button
                     variant="ghost"
@@ -606,7 +593,7 @@ export function AdminManagement() {
               onPageChange={setCurrentPage}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
-              totalItems={filteredAdmins.length}
+              totalItems={sortedAdmins.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedAdmins.map((admin) => {
                 const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
@@ -686,54 +673,22 @@ export function AdminManagement() {
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
                           </span>
                         </div>
-                        {isOfferLetterEnabled && admin.offer_status ? (
-                          <Badge
-                            variant={
-                              (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'success' :
-                              (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'warning' :
-                              (admin.offer_status === 'offer_sent' || admin.offer_status === 'viewed' || admin.offer_status === 'pending_offer') ? 'info' :
-                              (admin.offer_status === 'offer_rejected' || admin.offer_status === 'rejected') ? 'destructive' :
-                              'secondary'
-                            }
-                            className="text-[10px] font-bold rounded-full px-2 py-0.5"
-                          >
-                            {admin.offer_status === 'pending_offer' ? 'Offer Sent' :
-                             admin.offer_status === 'draft' ? 'Draft' :
-                             admin.offer_status === 'offer_sent' ? 'Offer Sent' :
-                             admin.offer_status === 'viewed' ? 'Viewed' :
-                             (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'Awaiting Approval' :
-                             admin.offer_status === 'offer_rejected' ? 'Offer Rejected' :
-                             (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'Active' :
-                             admin.offer_status === 'rejected' ? 'Rejected' :
-                             admin.offer_status}
-                          </Badge>
-                        ) : (
-                          <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
-                            {admin.is_verified ? 'Approved' : 'Pending'}
-                          </Badge>
-                        )}
+                        {renderAdminSetupStatusBadge(admin)}
                       </div>
                       {isTapTimeEnabled && admin.taptime_employee_id && <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-500">TapTime PIN</span>
                         <span className="font-mono font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>
                       </div>}
                       {(() => {
-                        const visiblePerms = (admin.permissions ?? []).filter(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-                        });
+                        const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
                           <div className="mt-3 pt-3 border-t border-slate-100">
                             <div className="flex flex-wrap gap-1">
-                              {visiblePerms.map(perm => {
-                                const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                                const label = opt ? opt.label.replace(' Management', '') : perm;
-                                return (
-                                  <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                                    {label}
-                                  </span>
-                                );
-                              })}
+                              {visiblePerms.map(perm => (
+                                <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                                  {getPermissionLabel(perm)}
+                                </span>
+                              ))}
                             </div>
                           </div>
                         ) : null;
@@ -751,16 +706,16 @@ export function AdminManagement() {
               emptyMessage="No administrators found. Try adjusting your search or filters."
               currentPage={currentPage}
               totalPages={totalPages}
-              totalItems={filteredAdmins.length}
+              totalItems={sortedAdmins.length}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
               onPageChange={setCurrentPage}
               columns={[
                 { header: 'Administrator', className: 'w-1/3' },
-                { header: 'Role', className: 'w-auto' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-auto' }] : []),
                 { header: 'Permissions', className: 'min-w-[180px]' },
-                { header: 'Status', className: 'w-auto' },
+                { header: 'Signed Status', className: 'w-auto' },
+                { header: 'Account Status', className: 'w-auto' },
                 { header: 'Actions', className: 'w-auto' },
               ]}
               rows={paginatedAdmins.map((admin) => {
@@ -783,35 +738,19 @@ export function AdminManagement() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-4">
-                      <span className={`inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                        admin.role.toLowerCase() === 'owner' 
-                          ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50' 
-                          : 'bg-slate-50 text-slate-600 border border-slate-200/50'
-                      }`}>
-                        {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
-                      </span>
-                    </td>
                     {isTapTimeEnabled && <td className="py-4 px-4">
                       {admin.taptime_employee_id && <span className="font-mono text-sm font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>}
                     </td>}
                     <td className="py-4 px-4">
                       {(() => {
-                        const visiblePerms = (admin.permissions ?? []).filter(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          return opt ? !!schoolFeatures[opt.featureKey as keyof typeof schoolFeatures] : false;
-                        });
+                        const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
-                            {visiblePerms.slice(0, 3).map(perm => {
-                              const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                              const label = opt ? opt.label.replace(' Management', '') : perm;
-                              return (
-                                <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                                  {label}
-                                </span>
-                              );
-                            })}
+                            {visiblePerms.slice(0, 3).map(perm => (
+                              <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                                {getPermissionLabel(perm)}
+                              </span>
+                            ))}
                             {visiblePerms.length > 3 && (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">
                                 +{visiblePerms.length - 3}
@@ -824,32 +763,12 @@ export function AdminManagement() {
                       })()}
                     </td>
                     <td className="py-4 px-4">
-                      {isOfferLetterEnabled && admin.offer_status ? (
-                        <Badge
-                          variant={
-                            (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'success' :
-                            (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'warning' :
-                            (admin.offer_status === 'offer_sent' || admin.offer_status === 'viewed' || admin.offer_status === 'pending_offer') ? 'info' :
-                            (admin.offer_status === 'offer_rejected' || admin.offer_status === 'rejected') ? 'destructive' :
-                            'secondary'
-                          }
-                          className="text-[10px] font-bold rounded-full px-2.5 py-0.5"
-                        >
-                          {admin.offer_status === 'pending_offer' ? 'Offer Sent' :
-                           admin.offer_status === 'draft' ? 'Draft' :
-                           admin.offer_status === 'offer_sent' ? 'Offer Sent' :
-                           admin.offer_status === 'viewed' ? 'Viewed' :
-                           (admin.offer_status === 'employee_signed' || admin.offer_status === 'offer_accepted') ? 'Awaiting Approval' :
-                           admin.offer_status === 'offer_rejected' ? 'Offer Rejected' :
-                           (admin.offer_status === 'approved' || admin.offer_status === 'active') ? 'Active' :
-                           admin.offer_status === 'rejected' ? 'Rejected' :
-                           admin.offer_status}
-                        </Badge>
-                      ) : (
-                        <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
-                          {admin.is_verified ? 'Active' : 'Pending'}
-                        </Badge>
-                      )}
+                      {renderAdminSetupStatusBadge(admin)}
+                    </td>
+                    <td className="py-4 px-4">
+                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+                        {admin.is_verified ? 'Active' : 'Pending'}
+                      </Badge>
                     </td>
                     <td className="py-4 px-4">
                       <DropdownMenu>
@@ -931,7 +850,7 @@ export function AdminManagement() {
                 ))}
               </div>
               <p className="text-xs text-slate-500">
-                Step {inviteStep} of {totalInviteSteps} — {inviteStep === 1 ? 'Basic Info' : inviteStep === 2 ? 'Permissions' : 'Offer Letter'}
+                Step {inviteStep} of {totalInviteSteps} — {inviteStep === 1 ? 'Basic Info' : 'Permissions'}
               </p>
             </div>
 
@@ -983,55 +902,80 @@ export function AdminManagement() {
                     className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
                   />
                 </div>
-              </div>
-            )}
-
-            {inviteStep === 2 && (
-              <div className="py-2">
-                <p className="text-xs text-slate-500 mb-3">Select the modules this admin can access. Only features enabled for your school are shown.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERMISSION_OPTIONS
-                    .filter(opt => schoolFeatures[opt.featureKey as keyof typeof schoolFeatures])
-                    .map(opt => (
-                      <label key={opt.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={invitePermissions.includes(opt.key)}
-                          onChange={(e) => setInvitePermissions(prev => e.target.checked ? [...prev, opt.key] : prev.filter(p => p !== opt.key))}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2D52] accent-[#0F2D52]"
-                        />
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                          <p className="text-xs text-slate-500">{opt.description}</p>
-                        </div>
-                      </label>
-                    ))}
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Address</label>
+                  <Input
+                    value={adminAddress}
+                    onChange={(e) => setAdminAddress(e.target.value)}
+                    placeholder="Enter address"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Joined On *</label>
+                  <Input
+                    type="date"
+                    value={adminJoinedOn}
+                    onChange={(e) => setAdminJoinedOn(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
                 </div>
               </div>
             )}
 
-            {inviteStep === 3 && (
-              <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                {offerLetterFields.filter(f => getAdminAutoFill(f.filloutParam) === null).length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">All details carried over from Step 1.</p>
-                ) : (
-                  offerLetterFields
-                    .filter(f => getAdminAutoFill(f.filloutParam) === null)
-                    .map(field => (
-                      <div key={field.id}>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                          {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
+            {inviteStep === 2 && (
+              <div className="py-2 space-y-3">
+                <p className="text-xs text-slate-500">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => invitePermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => invitePermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setInvitePermissions(prev =>
+                                e.target.checked
+                                  ? [...new Set([...prev, ...keys])]
+                                  : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
                         </label>
-                        <Input
-                          type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                          min={field.type === 'number' ? 0 : undefined}
-                          value={inviteOfferCustomFields[field.filloutParam] ?? ''}
-                          onChange={e => setInviteOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                          className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
-                        />
                       </div>
-                    ))
-                )}
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={invitePermissions.includes(perm.key)}
+                              onChange={(e) => setInvitePermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1064,36 +1008,9 @@ export function AdminManagement() {
                   >
                     ← Back
                   </Button>
-                  {totalInviteSteps === 3 ? (
-                    <Button
-                      onClick={() => setInviteStep(3)}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold"
-                    >
-                      Next: Offer Letter →
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleInviteAdmin}
-                      disabled={isInviting}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5"
-                    >
-                      {isInviting ? 'Sending...' : 'Send Invite'}
-                    </Button>
-                  )}
-                </>
-              )}
-              {inviteStep === 3 && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setInviteStep(2)}
-                    className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 font-medium"
-                  >
-                    ← Back
-                  </Button>
                   <Button
                     onClick={handleInviteAdmin}
-                    disabled={isInviting || !step3Valid}
+                    disabled={isInviting}
                     className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
                     {isInviting ? 'Sending...' : 'Send Invite'}
@@ -1130,7 +1047,7 @@ export function AdminManagement() {
                 ))}
               </div>
               <p className="text-xs text-slate-500">
-                Step {editStep} of {totalEditSteps} — {editStep === 1 ? 'Basic Info' : editStep === 2 ? 'Permissions' : 'Offer Letter'}
+                Step {editStep} of {totalEditSteps} — {editStep === 1 ? 'Basic Info' : 'Permissions'}
               </p>
             </div>
 
@@ -1173,55 +1090,80 @@ export function AdminManagement() {
                     className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
                   />
                 </div>
-              </div>
-            )}
-
-            {editStep === 2 && (
-              <div className="py-2">
-                <p className="text-xs text-slate-500 mb-3">Select the modules this admin can access. Only features enabled for your school are shown.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERMISSION_OPTIONS
-                    .filter(opt => schoolFeatures[opt.featureKey as keyof typeof schoolFeatures])
-                    .map(opt => (
-                      <label key={opt.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={editPermissions.includes(opt.key)}
-                          onChange={(e) => setEditPermissions(prev => e.target.checked ? [...prev, opt.key] : prev.filter(p => p !== opt.key))}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2D52] accent-[#0F2D52]"
-                        />
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                          <p className="text-xs text-slate-500">{opt.description}</p>
-                        </div>
-                      </label>
-                    ))}
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Address</label>
+                  <Input
+                    value={adminAddress}
+                    onChange={(e) => setAdminAddress(e.target.value)}
+                    placeholder="Enter address"
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">Joined On *</label>
+                  <Input
+                    type="date"
+                    value={adminJoinedOn}
+                    onChange={(e) => setAdminJoinedOn(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
+                  />
                 </div>
               </div>
             )}
 
-            {editStep === 3 && (
-              <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                {offerLetterFields.filter(f => getAdminAutoFill(f.filloutParam) === null).length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">All details carried over from Basic Info.</p>
-                ) : (
-                  offerLetterFields
-                    .filter(f => getAdminAutoFill(f.filloutParam) === null)
-                    .map(field => (
-                      <div key={field.id}>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                          {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
+            {editStep === 2 && (
+              <div className="py-2 space-y-3">
+                <p className="text-xs text-slate-500">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => editPermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => editPermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setEditPermissions(prev =>
+                                e.target.checked
+                                  ? [...new Set([...prev, ...keys])]
+                                  : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
                         </label>
-                        <Input
-                          type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                          min={field.type === 'number' ? 0 : undefined}
-                          value={editOfferCustomFields[field.filloutParam] ?? ''}
-                          onChange={e => setEditOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                          className="w-full h-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all bg-white"
-                        />
                       </div>
-                    ))
-                )}
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={editPermissions.includes(perm.key)}
+                              onChange={(e) => setEditPermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1254,36 +1196,9 @@ export function AdminManagement() {
                   >
                     ← Back
                   </Button>
-                  {totalEditSteps === 3 ? (
-                    <Button
-                      onClick={() => setEditStep(3)}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold"
-                    >
-                      Next: Offer Letter →
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleUpdateAdmin}
-                      disabled={isUpdatingAdmin}
-                      className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold flex items-center justify-center disabled:opacity-50"
-                    >
-                      {isUpdatingAdmin ? 'Updating...' : 'Update Admin'}
-                    </Button>
-                  )}
-                </>
-              )}
-              {editStep === 3 && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setEditStep(2)}
-                    className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 font-medium"
-                  >
-                    ← Back
-                  </Button>
                   <Button
                     onClick={handleUpdateAdmin}
-                    disabled={isUpdatingAdmin || !editStep3Valid}
+                    disabled={isUpdatingAdmin}
                     className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white transition-all duration-200 font-semibold flex items-center justify-center disabled:opacity-50"
                   >
                     {isUpdatingAdmin ? 'Updating...' : 'Update Admin'}
@@ -1436,6 +1351,6 @@ export function AdminManagement() {
           }}
         />
       </div>
-    </AdminLayout>
+    
   );
 }

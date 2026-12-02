@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -169,7 +168,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const colSpan = audience === 'student' ? 6 : 4;
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Header */}
@@ -459,6 +458,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
           )}
         </div>
       </div>
-    </AdminLayout>
+    
   );
 }

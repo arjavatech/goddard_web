@@ -31,6 +31,7 @@ export interface SlotDetail {
   booked_count: number;
   is_available: boolean;
   my_booking_id: string | null;
+  child_booking_id: string | null;
 }
 
 export interface ClassroomSlotsResponse {
@@ -185,6 +186,7 @@ const SlotDetailSchema = z.object({
   booked_count: z.number(),
   is_available: z.boolean(),
   my_booking_id: z.string().nullable(),
+  child_booking_id: z.string().nullable(),
 });
 
 const ClassroomSlotsResponseSchema = z.object({
@@ -332,9 +334,9 @@ export const listMyConferences = (schoolId: string, childId?: string): Promise<C
   ) as Promise<ConferenceListItem[]>;
 
 /** Parent: get slots for a specific classroom in a conference */
-export const getConferenceSlots = (conferenceId: string, classroomId: string): Promise<SlotDetail[]> =>
+export const getConferenceSlots = (conferenceId: string, classroomId: string, childId?: string): Promise<SlotDetail[]> =>
   authedFetch(
-    { method: 'GET', url: `/conferences/${conferenceId}/slots?classroom_id=${classroomId}` },
+    { method: 'GET', url: `/conferences/${conferenceId}/slots?${q({ classroom_id: classroomId, child_id: childId })}` },
     z.array(SlotDetailSchema),
   ) as Promise<SlotDetail[]>;
 

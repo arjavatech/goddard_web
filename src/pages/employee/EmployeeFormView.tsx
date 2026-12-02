@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, FileText, User, CheckCircle2, LayoutList, X, Home } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/layout/Header';
-import { AdminLayout } from '../admin/AdminLayout';
 import { useUserContext } from '../../contexts/UserContext';
 import type { EmployeeFormAssignment } from '../../services/api/employee';
 
@@ -266,7 +265,7 @@ export function EmployeeFormView() {
 
   if (isAdminContext) {
     return (
-      <AdminLayout>
+      
         <div className="flex flex-col bg-white">
           {/* Title Bar */}
           <div className="shrink-0 z-30 flex items-center px-4 py-3 bg-white border-b border-slate-100 shadow-sm sticky top-16">
@@ -338,7 +337,7 @@ export function EmployeeFormView() {
             )}
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 

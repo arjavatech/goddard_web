@@ -3,7 +3,7 @@ import { httpFetch } from './http';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type SurveyAudience = 'parents' | 'employees' | 'all_staff' | 'classroom' | 'everyone';
+export type SurveyAudience = 'parents' | 'employees' | 'admins' | 'all_staff' | 'classroom' | 'everyone';
 export type SurveyStatus = 'draft' | 'published' | 'closed' | 'expired';
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'text' | 'rating';
 
@@ -254,10 +254,11 @@ const SurveyReportSchema = z.object({
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 export const AUDIENCE_LABELS: Record<SurveyAudience, string> = {
-  parents: 'Parents',
-  employees: 'Employees',
-  all_staff: 'All Staff',
-  classroom: 'Classroom',
+  parents: 'Parents Only',
+  employees: 'Employees Only',
+  admins: 'Admins Only',
+  all_staff: 'All Staff (Employees + Admins)',
+  classroom: 'Specific Classroom',
   everyone: 'Everyone',
 };
 
@@ -345,9 +346,9 @@ export const getSurveyReport = (id: string): Promise<SurveyReport> =>
   authedFetch({ method: 'GET', url: `/surveys/${id}/report` }, SurveyReportSchema) as Promise<SurveyReport>;
 
 /** Any role: list surveys the current user should respond to */
-export const listMySurveys = (params: { schoolId: string }): Promise<MySurveyItem[]> =>
+export const listMySurveys = (params: { schoolId: string; audience?: string }): Promise<MySurveyItem[]> =>
   authedFetch(
-    { method: 'GET', url: `/my-surveys?${q({ school_id: params.schoolId })}` },
+    { method: 'GET', url: `/my-surveys?${q({ school_id: params.schoolId, audience: params.audience })}` },
     z.array(MySurveyItemSchema),
   ) as Promise<MySurveyItem[]>;
 
@@ -359,3 +360,40 @@ export const submitSurveyResponse = (id: string, payload: SubmitResponsePayload)
 export const submitAnonymousResponse = async (id: string, payload: AnonymousSubmitPayload): Promise<void> => {
   await httpFetch<unknown>({ method: 'POST', url: `/surveys/${id}/responses/public`, body: payload }, {});
 };
+
+// ── My Response ───────────────────────────────────────────────────────────────
+
+export interface MyAnswerData {
+  question_id: string;
+  question_text: string;
+  question_type: QuestionType;
+  options: string[] | null;
+  sort_order: number;
+  value: string | null;
+  values: string[] | null;
+}
+
+export interface MyResponseData {
+  survey_id: string;
+  submitted_at: string;
+  answers: MyAnswerData[];
+}
+
+/** Authenticated: get the current user's submitted answers for a survey */
+export const getMyResponse = (surveyId: string): Promise<MyResponseData> =>
+  authedFetch(
+    { method: 'GET', url: `/surveys/${surveyId}/my-response` },
+    z.object({
+      survey_id: z.string(),
+      submitted_at: z.string(),
+      answers: z.array(z.object({
+        question_id: z.string(),
+        question_text: z.string(),
+        question_type: z.string(),
+        options: z.array(z.string()).nullable(),
+        sort_order: z.number(),
+        value: z.string().nullable(),
+        values: z.array(z.string()).nullable(),
+      })),
+    }),
+  ) as Promise<MyResponseData>;

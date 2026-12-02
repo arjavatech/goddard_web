@@ -42,6 +42,9 @@ export type OfferLetter = {
   createdAt?: string;
   updatedAt?: string;
   isCurrent?: boolean;
+  isManuallyUploaded?: boolean;
+  manuallyUploadedPdfUrl?: string;
+  role?: 'employee' | 'admin';
 };
 
 export type CreateOfferLetterRequest = {
@@ -84,6 +87,9 @@ function mapOfferLetter(raw: any): OfferLetter {
     createdAt: raw.created_at ?? undefined,
     updatedAt: raw.updated_at ?? undefined,
     isCurrent: raw.is_current ?? true,
+    isManuallyUploaded: raw.is_manually_uploaded ?? false,
+    manuallyUploadedPdfUrl: raw.manually_uploaded_pdf_url ?? undefined,
+    role: raw.role ?? 'employee',
   };
 }
 
@@ -196,5 +202,85 @@ export const OfferLetterService = {
       },
       z.any(),
     );
+  },
+
+  async inviteWithOfferLetter(params: {
+    schoolId: string;
+    role: 'employee' | 'admin';
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    employeeType?: string;
+    joinedOn?: string;
+    permissions?: string[];
+    customFields?: Record<string, string>;
+  }): Promise<{ employeeId: string; userId: string; offerLetterId: string; offerSent: boolean; message: string }> {
+    const data = await authedFetch(
+      {
+        method: 'POST',
+        url: '/offer-letters/invite',
+        body: {
+          school_id: params.schoolId,
+          role: params.role,
+          first_name: params.firstName,
+          last_name: params.lastName,
+          email: params.email,
+          phone: params.phone,
+          employee_type: params.employeeType,
+          joined_on: params.joinedOn,
+          permissions: params.permissions,
+          custom_fields: params.customFields && Object.keys(params.customFields).length > 0 ? params.customFields : undefined,
+        },
+      },
+      z.any(),
+    );
+    return {
+      employeeId: data.employee_id,
+      userId: data.user_id,
+      offerLetterId: data.offer_letter_id,
+      offerSent: data.offer_sent,
+      message: data.message,
+    };
+  },
+
+  async uploadOfferLetterIntent(employeeId: string, schoolId: string, contentType: string, fileSizeBytes: number): Promise<{ storageKey: string; uploadUrl: string; expiresInSeconds: number }> {
+    const data = await authedFetch(
+      {
+        method: 'POST',
+        url: `/employees/${employeeId}/offer-letter/manual-upload-intent`,
+        body: { school_id: schoolId, content_type: contentType, file_size_bytes: fileSizeBytes },
+      },
+      z.any(),
+    );
+    return { storageKey: data.storage_key, uploadUrl: data.upload_url, expiresInSeconds: data.expires_in_seconds };
+  },
+
+  async uploadOfferLetterComplete(employeeId: string, schoolId: string, storageKey: string, fileSizeBytes: number): Promise<OfferLetter> {
+    const data = await authedFetch(
+      {
+        method: 'POST',
+        url: `/employees/${employeeId}/offer-letter/manual-upload-complete`,
+        body: { school_id: schoolId, storage_key: storageKey, file_size_bytes: fileSizeBytes },
+      },
+      z.any(),
+    );
+    return mapOfferLetter(data);
+  },
+
+  async getOfferLetterManualPdfUrl(employeeId: string, schoolId: string): Promise<string> {
+    const data = await authedFetch(
+      { method: 'GET', url: `/employees/${employeeId}/offer-letter/manual-pdf-url?school_id=${schoolId}` },
+      z.any(),
+    );
+    return data.url;
+  },
+
+  async getMyManualPdfUrl(schoolId: string): Promise<string> {
+    const data = await authedFetch(
+      { method: 'GET', url: `/employees/me/offer-letter/manual-pdf-url?school_id=${schoolId}` },
+      z.any(),
+    );
+    return data.url;
   },
 };

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useIframeScrollLock } from '../../hooks/useIframeScrollLock';
 import { useEmbeddedFormResize } from '../../hooks/useEmbeddedFormResize';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { Calendar, User, School, ChevronLeft, CheckCircle, XCircle, ChevronRight } from 'lucide-react';
@@ -361,7 +360,7 @@ export function FormView() {
   const embeddedResize = useEmbeddedFormResize(selectedUrl);
 
   if (!formData) {
-    return <AdminLayout>
+    return (
       <div className="space-y-6">
         <div className="flex items-center space-x-4">
           <Button variant="outline" onClick={handleBack} size="icon">
@@ -380,9 +379,9 @@ export function FormView() {
           </CardContent>
         </Card>
       </div>
-    </AdminLayout>;
+    );
   }
-  return <AdminLayout>
+  return (
     <div className="space-y-6  mx-auto mt-14 pb-26">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center space-x-3 sm:space-x-4">
@@ -679,5 +678,5 @@ export function FormView() {
       </Dialog>
     </div>
 
-  </AdminLayout>;
+  );
 }

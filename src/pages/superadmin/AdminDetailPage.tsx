@@ -1,5 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
-import { AdminLayout } from '../admin/AdminLayout';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -24,20 +23,13 @@ import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUplo
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
-const PERMISSION_OPTIONS = [
-  { key: 'manage_parents',     label: 'Parent Management' },
-  { key: 'manage_employees',   label: 'Employee Management' },
-  { key: 'manage_expenses',    label: 'Expense Management' },
-  { key: 'manage_taptime',     label: 'Time Tracking' },
-  { key: 'manage_conferences', label: 'Conference Management' },
-  { key: 'manage_surveys',     label: 'Survey Management' },
-] as const;
+import { getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 
 export function AdminDetailPage() {
   const { schoolSlug, adminId } = useParams<{ schoolSlug: string; adminId: string }>();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { userData } = useUserContext();
+  const { userData, schoolFeatures } = useUserContext();
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -96,6 +88,39 @@ export function AdminDetailPage() {
   const [offerReviewDialog, setOfferReviewDialog] = useState<{ action: 'approve' | 'reject' } | null>(null);
   const [offerRejectionReason, setOfferRejectionReason] = useState('');
   const [isProcessingOfferReview, setIsProcessingOfferReview] = useState(false);
+  const [isUploadingOfferPdf, setIsUploadingOfferPdf] = useState(false);
+  const offerPdfInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadOfferPdf = async (file: File) => {
+    const employeeId = admin?.employee_id;
+    if (!employeeId || !schoolId) return;
+    setIsUploadingOfferPdf(true);
+    try {
+      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+        employeeId, schoolId, file.type, file.size
+      );
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      const updated = await OfferLetterService.uploadOfferLetterComplete(employeeId, schoolId, storageKey, file.size);
+      setOfferLetter(updated);
+      showToast('success', 'PDF uploaded successfully');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to upload PDF');
+    } finally {
+      setIsUploadingOfferPdf(false);
+      if (offerPdfInputRef.current) offerPdfInputRef.current.value = '';
+    }
+  };
+
+  const handleViewOfferPdf = async () => {
+    const employeeId = admin?.employee_id;
+    if (!employeeId || !schoolId) return;
+    try {
+      const url = await OfferLetterService.getOfferLetterManualPdfUrl(employeeId, schoolId);
+      window.open(url, '_blank');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to load PDF');
+    }
+  };
 
   // Fetch admin if not passed via navigation state
   useEffect(() => {
@@ -365,20 +390,20 @@ export function AdminDetailPage() {
 
   if (isLoadingAdmin || (!admin && isLoadingAdmin)) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading admin details...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (!admin) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
@@ -388,14 +413,14 @@ export function AdminDetailPage() {
             </Link>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   const adminName = `${admin.first_name} ${admin.last_name}`;
 
   return (
-    <AdminLayout>
+    
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -464,21 +489,17 @@ export function AdminDetailPage() {
                   </div>
                 )}
 
-                {admin.permissions && admin.permissions.length > 0 && (
+                {admin.permissions && admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).length > 0 && (
                   <div className="flex items-start gap-3 bg-slate-50/40 p-3 rounded-xl border border-slate-50">
                     <FileText className="h-4 w-4 text-[#0F2D52] mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-800 text-xs mb-2">Permissions</div>
                       <div className="flex flex-wrap gap-1">
-                        {admin.permissions.map(perm => {
-                          const opt = PERMISSION_OPTIONS.find(o => o.key === perm);
-                          const label = opt ? opt.label.replace(' Management', '') : perm;
-                          return (
-                            <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                              {label}
-                            </span>
-                          );
-                        })}
+                        {admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).map(perm => (
+                          <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
+                            {getPermissionLabel(perm)}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -593,11 +614,6 @@ export function AdminDetailPage() {
                               </div>
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 <StatusBadge status={normalizeFormStatus(form.status)} />
-                                <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                                  Assigned {form.assignedOn ? new Date(form.assignedOn).toLocaleDateString() : '—'}
-                                </span>
-                                {form.approvedOn && (() => { try { const d = new Date(form.approvedOn); if (!isNaN(d.getTime())) return <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Approved {d.toLocaleDateString()}</span>; } catch {} return null; })()}
-                                {form.manualPdfUploadedAt && (() => { try { const d = new Date(form.manualPdfUploadedAt!); if (!isNaN(d.getTime())) return <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Admin Uploaded {d.toLocaleDateString()}</span>; } catch {} return null; })()}
                                 {normalizeFormStatus(form.status) === 'Approved' && form.approvedFormName && (
                                   <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full truncate max-w-[180px]" title={form.approvedFormName}>{form.approvedFormName}</span>
                                 )}
@@ -753,11 +769,25 @@ export function AdminDetailPage() {
                           </span>
                         )}
                       </div>
+                      <input
+                        ref={offerPdfInputRef}
+                        type="file"
+                        accept=".pdf"
+                        className="hidden"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
+                      />
                       {!offerLetter ? (
                         <div className="flex items-center justify-between py-2">
                           <p className="text-xs text-slate-400">No offer letter yet.</p>
                           {isAdminOrSuperAdmin && (
-                            <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                            <div className="flex gap-2">
+                              <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()}
+                                disabled={isUploadingOfferPdf}
+                                className="h-7 rounded-lg text-xs px-3">
+                                {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
+                              </Button>
+                              <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                            </div>
                           )}
                         </div>
                       ) : (
@@ -790,6 +820,19 @@ export function AdminDetailPage() {
                                   <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
                                 </>
                               )}
+                              <Button size="sm" variant="outline"
+                                onClick={() => offerPdfInputRef.current?.click()}
+                                disabled={isUploadingOfferPdf}
+                                className="h-7 rounded-lg text-xs px-3">
+                                {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
+                              </Button>
+                              {offerLetter.isManuallyUploaded && (
+                                <Button size="sm" variant="outline"
+                                  onClick={handleViewOfferPdf}
+                                  className="h-7 rounded-lg text-xs px-3">
+                                  View PDF
+                                </Button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -812,7 +855,7 @@ export function AdminDetailPage() {
               schoolId={schoolId}
               schoolFormId={userData?.schoolData?.offerLetterFilloutFormId}
               offerLetterFields={offerLetterFields}
-              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email }}
+              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email, address: admin.address }}
               existingOffer={offerEditOpen ? offerLetter : null}
               onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
             />
@@ -983,6 +1026,6 @@ export function AdminDetailPage() {
         </Dialog>
 
       </motion.div>
-    </AdminLayout>
+    
   );
 }

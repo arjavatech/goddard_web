@@ -1063,6 +1063,9 @@ export type AdminUser = {
   employee_id?: string | null;
   offer_status?: string | null;
   offer_letter_custom_fields?: Record<string, any> | null;
+  address?: string | null;
+  employee_type?: string | null;
+  joined_on?: string | null;
 };
 
 export async function fetchAdminUsers(schoolId: string): Promise<AdminUser[]> {
@@ -1088,6 +1091,9 @@ export async function fetchAdminUsers(schoolId: string): Promise<AdminUser[]> {
         employee_id: z.string().nullable().optional(),
         offer_status: z.string().nullable().optional(),
         offer_letter_custom_fields: z.record(z.any()).nullable().optional(),
+        address: z.string().nullable().optional(),
+        employee_type: z.string().nullable().optional(),
+        joined_on: z.string().nullable().optional(),
       }))
     }));
 
@@ -1113,7 +1119,8 @@ export async function inviteAdmin(
   schoolId: string,
   phoneNumber?: string,
   permissions?: string[],
-  customFields?: Record<string, string>
+  joinedOn?: string,
+  address?: string
 ): Promise<void> {
   try {
     await authedFetch({
@@ -1125,8 +1132,9 @@ export async function inviteAdmin(
         first_name: firstName,
         last_name: lastName,
         phone_number: phoneNumber || null,
+        ...(address ? { address } : {}),
+        ...(joinedOn ? { joined_on: joinedOn } : {}),
         ...(permissions !== undefined && { permissions }),
-        ...(customFields && Object.keys(customFields).length > 0 && { custom_fields: customFields }),
       }
     }, z.object({}));
   } catch (error: any) {
@@ -1167,7 +1175,10 @@ export async function updateAdmin(
   firstName: string,
   lastName: string,
   phoneNumber?: string,
-  permissions?: string[]
+  permissions?: string[],
+  address?: string,
+  employeeType?: string,
+  joinedOn?: string
 ): Promise<void> {
   await authedFetch({
     method: 'PUT',
@@ -1177,7 +1188,10 @@ export async function updateAdmin(
       first_name: firstName,
       last_name: lastName,
       phone_number: phoneNumber || null,
-      ...(permissions !== undefined && { permissions })
+      ...(permissions !== undefined && { permissions }),
+      ...(address !== undefined && { address: address || null }),
+      ...(employeeType !== undefined && { employee_type: employeeType || null }),
+      ...(joinedOn !== undefined && { joined_on: joinedOn || null }),
     }
   }, z.object({}));
 }

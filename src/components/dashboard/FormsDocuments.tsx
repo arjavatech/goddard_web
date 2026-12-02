@@ -71,32 +71,6 @@ function FormCard({
           <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{title}</p>
           <div className="mt-1.5 flex flex-wrap gap-2 items-center">
             <StatusBadge status={status} />
-            {approvedOn && (() => {
-              try {
-                const date = new Date(approvedOn);
-                if (!isNaN(date.getTime())) {
-                  return (
-                    <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                      Approved {date.toLocaleDateString()}
-                    </span>
-                  );
-                }
-              } catch (e) {}
-              return null;
-            })()}
-            {manualPdfUploadedAt && (() => {
-              try {
-                const date = new Date(manualPdfUploadedAt);
-                if (!isNaN(date.getTime())) {
-                  return (
-                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                      Admin Uploaded {date.toLocaleDateString()}
-                    </span>
-                  );
-                }
-              } catch (e) {}
-              return null;
-            })()}
           </div>
         </div>
       </div>
@@ -525,7 +499,7 @@ export function FormsDocuments({
         };
         const prefill: Record<string, string> = {};
         const dob = toYMD(selectedChildDob);
-        const parentName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ');
+        const parentName = `${userData?.firstName} ${userData?.lastName}`;
         const parentNameTitled = parentName.replace(/\b\w/g, c => c.toUpperCase());
         const parentNameUpper  = parentName.toUpperCase();
         if (form.childName)      prefill['child_name']   = form.childName;

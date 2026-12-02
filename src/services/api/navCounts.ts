@@ -11,6 +11,8 @@ const AdminNavCountsSchema = z.object({
   employee_docs_review: z.number(),
   surveys_pending: z.number(),
   offer_letters_review: z.number().nullable(),
+  parent_surveys_active: z.number(),
+  employee_surveys_active: z.number(),
 });
 
 export type AdminNavCounts = z.infer<typeof AdminNavCountsSchema>;

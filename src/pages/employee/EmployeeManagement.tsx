@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { AdminLayout } from '../admin/AdminLayout';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -14,13 +13,30 @@ import { EmployeeService, type Employee } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { PhoneInput, validatePhoneNumber } from '../../components/ui/phone-input';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
 import { Search, Plus, Edit, Trash2, Eye, MoreHorizontal, Users, UserCheck, Clock, Filter, X, LayoutGrid, List, Upload, Download, AlertCircle, CheckCircle, RefreshCw, KeyRound, FileText, Send } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
-import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
+import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
+
+const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
+  { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' },
+  { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
+  { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+  { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+  { label: 'Join Date Newest', sortBy: 'joinedOn', sortOrder: 'desc' },
+  { label: 'Join Date Oldest', sortBy: 'joinedOn', sortOrder: 'asc' },
+  { label: 'Type A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
+  { label: 'Type Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
+];
+const EMPLOYEE_SORT_LABELS: Record<string, string> = {
+  firstName: 'First Name', lastName: 'Last Name', email: 'Email', joinedOn: 'Join Date', employeeType: 'Type',
+};
 
 export function EmployeeManagement() {
   const navigate = useNavigate();
@@ -46,9 +62,6 @@ export function EmployeeManagement() {
   const [offerDetailEmployee, setOfferDetailEmployee] = useState<Employee | null>(null);
   const [offerDetail, setOfferDetail] = useState<OfferLetter | null>(null);
   const [isOfferDetailOpen, setIsOfferDetailOpen] = useState(false);
-  const [inviteStep, setInviteStep] = useState(1);
-  const [editStep, setEditStep] = useState(1);
-  const [editOfferCustomFields, setEditOfferCustomFields] = useState<Record<string, string>>({});
 
   // Form fields
   const [empFirstName, setEmpFirstName] = useState('');
@@ -59,7 +72,6 @@ export function EmployeeManagement() {
   const [empAddress, setEmpAddress] = useState('');
   const [empType, setEmpType] = useState('Full Time');
   const [empJoinedOn, setEmpJoinedOn] = useState('');
-  const [offerCustomFields, setOfferCustomFields] = useState<Record<string, string>>({});
 
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
@@ -68,6 +80,8 @@ export function EmployeeManagement() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem('employeeMgmtViewMode') as 'card' | 'table') || 'table');
+  const [sortBy, setSortBy] = useState<string>('firstName');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -173,7 +187,6 @@ export function EmployeeManagement() {
   const { userData, schoolSubdomain } = useUserContext();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
   const isOfferLetterEnabled = userData?.schoolData?.features.offerLetterEnabled === true;
-  const offerLetterFields: OfferLetterField[] = (userData?.schoolData?.settings as any)?.offer_letter_fields ?? [];
 
   const [employees, setEmployees] = useState<Employee[]>([]);
 
@@ -197,8 +210,12 @@ export function EmployeeManagement() {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
-  const paginatedEmployees = filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const sortedEmployees = useMemo(
+    () => sortItems(filteredEmployees, sortBy, sortOrder, (emp, key) => (emp as any)[key] ?? ''),
+    [filteredEmployees, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sortedEmployees.length / itemsPerPage);
+  const paginatedEmployees = sortedEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalEmployees = employees.length;
   const activeEmployees = employees.filter(e => e.status === 'active').length;
@@ -237,38 +254,12 @@ export function EmployeeManagement() {
 
   const isFormValid = !!(empFirstName.trim() && empLastName.trim() && empEmail.trim() && !emailError && empPhone.trim() && validatePhoneNumber(empPhone) && empJoinedOn);
 
-  const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]/g, '');
-  const getAutoFill = (filloutParam: string): string | null => {
-    const p = normalize(filloutParam);
-    if (['name', 'fullname', 'employeename'].includes(p)) return `${empFirstName} ${empLastName}`.trim();
-    if (['firstname'].includes(p)) return empFirstName.trim();
-    if (['lastname'].includes(p)) return empLastName.trim();
-    if (['email'].includes(p)) return empEmail.trim();
-    if (['phone', 'phonenumber'].includes(p)) return empPhone.trim();
-    if (['joiningdate', 'joindate', 'startdate', 'date'].includes(p)) return empJoinedOn;
-    return null;
-  };
-
-  const step2Valid = offerLetterFields
-    .filter(f => f.required && getAutoFill(f.filloutParam) === null)
-    .every(f => !!offerCustomFields[f.filloutParam]?.trim());
-
   const handleInviteEmployee = async () => {
     if (!isFormValid || !userData?.schoolId) return;
 
     setIsInviting(true);
     try {
-      const manualFields = Object.fromEntries(
-        Object.entries(offerCustomFields).filter(([, v]) => v.trim() !== '')
-      );
-      const autoFields = Object.fromEntries(
-        offerLetterFields
-          .map(f => [f.filloutParam, getAutoFill(f.filloutParam)])
-          .filter(([, v]) => v !== null) as [string, string][]
-      );
-      const mergedCustomFields = { ...autoFields, ...manualFields };
-
-      const result = await EmployeeService.inviteEmployee({
+      await EmployeeService.inviteEmployee({
         firstName: empFirstName.trim(),
         lastName: empLastName.trim(),
         email: empEmail.trim(),
@@ -278,22 +269,12 @@ export function EmployeeManagement() {
         employeeType: empType,
         joinedOn: empJoinedOn,
         schoolId: userData.schoolId,
-        customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
       });
 
       setIsAddDialogOpen(false);
       const refreshedData = await EmployeeService.fetchEmployees(userData.schoolId);
       setEmployees(refreshedData);
-
-      if (result.offerLetterRequired) {
-        if (result.offerLetterSent) {
-          showToast('success', 'Employee added and offer letter sent.');
-        } else {
-          showToast('success', 'Employee added. Set a Form URL to send the offer letter.');
-        }
-      } else {
-        showToast('success', 'Employee invited successfully');
-      }
+      showToast('success', 'Employee invited successfully');
       resetForm();
     } catch (err: any) {
       if (err.message.includes('already exists')) {
@@ -318,14 +299,6 @@ export function EmployeeManagement() {
     setEmpJoinedOn(emp.joinedOn);
     setEmailError('');
     setPhoneError('');
-    setEditOfferCustomFields(
-      emp.offerLetterCustomFields
-        ? Object.fromEntries(
-            Object.entries(emp.offerLetterCustomFields).map(([k, v]) => [k, String(v ?? '')])
-          )
-        : {}
-    );
-    setEditStep(1);
     setIsEditDialogOpen(true);
   };
 
@@ -343,26 +316,6 @@ export function EmployeeManagement() {
         lastName: empLastName.trim(),
       });
 
-      const autoOfferFields = Object.fromEntries(
-        offerLetterFields
-          .map(f => [f.filloutParam, getAutoFill(f.filloutParam)])
-          .filter(([, v]) => v !== null && (v as string).trim() !== '') as [string, string][]
-      );
-      const mergedOfferCustomFields = { ...editOfferCustomFields, ...autoOfferFields };
-
-      const willResend = !!selectedEmployee.offerStatus && selectedEmployee.offerStatus !== 'draft';
-      if (selectedEmployee.offerStatus) {
-        await OfferLetterService.updateOfferLetter(selectedEmployee.id, userData?.schoolId ?? '', {
-          firstName: empFirstName.trim(),
-          lastName: empLastName.trim(),
-          phone: empPhone.trim(),
-          customFields: mergedOfferCustomFields,
-        });
-        if (willResend) {
-          await OfferLetterService.resendOfferLetter(selectedEmployee.id, userData?.schoolId ?? '');
-        }
-      }
-
       setEmployees(employees.map(e => {
         if (e.id === selectedEmployee.id) {
           return {
@@ -374,13 +327,11 @@ export function EmployeeManagement() {
             address: empAddress.trim(),
             employeeType: empType,
             joinedOn: empJoinedOn,
-            offerLetterCustomFields: mergedOfferCustomFields,
-            ...(willResend ? { offerStatus: 'offer_sent' } : {}),
           };
         }
         return e;
       }));
-      showToast('success', willResend ? 'Employee updated — offer letter resent to employee' : 'Employee updated successfully');
+      showToast('success', 'Employee updated successfully');
       setIsEditDialogOpen(false);
       setSelectedEmployee(null);
       resetForm();
@@ -434,26 +385,17 @@ export function EmployeeManagement() {
   };
 
   function renderStatusBadge(emp: Employee) {
-    if (emp.offerStatus) {
-      const map: Record<string, { label: string; variant: 'secondary' | 'info' | 'warning' | 'destructive' | 'success' }> = {
-        pending_offer: { label: 'Offer Sent', variant: 'info' },
-        draft: { label: 'Offer Draft', variant: 'secondary' },
-        offer_sent: { label: 'Offer Sent', variant: 'info' },
-        viewed: { label: 'Viewed', variant: 'info' },
-        employee_signed: { label: 'Awaiting Approval', variant: 'warning' },
-        offer_accepted: { label: 'Awaiting Approval', variant: 'warning' },
-        offer_rejected: { label: 'Offer Rejected', variant: 'destructive' },
-        active: { label: 'Active', variant: 'success' },
-        rejected: { label: 'Rejected', variant: 'destructive' },
-      };
-      const cfg = map[emp.offerStatus] ?? { label: emp.offerStatus, variant: 'secondary' as const };
-      return <Badge variant={cfg.variant} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">{cfg.label}</Badge>;
-    }
     return (
       <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
         {emp.status === 'active' ? 'Active' : 'Inactive'}
       </Badge>
     );
+  }
+
+  function renderSetupStatusBadge(emp: Employee) {
+    return emp.isVerified
+      ? <Badge variant="success" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Signed</Badge>
+      : <Badge variant="secondary" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">Not Signed</Badge>;
   }
 
   const handleUpdateTapTimePin = async () => {
@@ -502,27 +444,23 @@ export function EmployeeManagement() {
     setEmpJoinedOn('');
     setEmailError('');
     setPhoneError('');
-    setOfferCustomFields({});
-    setInviteStep(1);
-    setEditStep(1);
-    setEditOfferCustomFields({});
   };
 
   if (isLoading && employees.length === 0) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading employees...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-6  space-y-6 pb-12">
 
 
@@ -654,6 +592,13 @@ export function EmployeeManagement() {
                     <Filter className="h-3.5 w-3.5" />
                   </div>
                 </div>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={EMPLOYEE_SORT_OPTIONS}
+                  labels={EMPLOYEE_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
               </div>
             </div>
           </div>
@@ -669,7 +614,7 @@ export function EmployeeManagement() {
               onPageChange={setCurrentPage}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
-              totalItems={filteredEmployees.length}
+              totalItems={sortedEmployees.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedEmployees.map((emp) => {
                 const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
@@ -729,7 +674,7 @@ export function EmployeeManagement() {
                         </DropdownMenu>
                       </div>
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
-                        <span className="text-[10px] bg-slate-50 px-2 py-0.5 rounded-full font-bold text-slate-600 border border-slate-200/50">{emp.employeeType}</span>
+                        {renderSetupStatusBadge(emp)}
                         {renderStatusBadge(emp)}
                       </div>
                       {isTapTimeEnabled && emp.taptimeEmployeeId && (
@@ -751,16 +696,16 @@ export function EmployeeManagement() {
               emptyMessage="No employees found."
               currentPage={currentPage}
               totalPages={totalPages}
-              totalItems={filteredEmployees.length}
+              totalItems={sortedEmployees.length}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
               onPageChange={setCurrentPage}
               tableLayout="auto"
               columns={[
                 { header: 'Employee', className: 'w-auto min-w-[200px]' },
-                { header: 'Type', className: 'w-1/5' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-1/5' }] : []),
-                { header: 'Status', className: 'w-1/5' },
+                { header: 'Signed Status', className: 'w-1/5' },
+                { header: 'Employee Status', className: 'w-1/5' },
                 { header: 'Actions', className: 'w-1/5' },
               ]}
               rows={paginatedEmployees.map((emp) => {
@@ -776,16 +721,14 @@ export function EmployeeManagement() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-4">
-                      <span className="inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-600 border border-slate-200/50">
-                        {emp.employeeType}
-                      </span>
-                    </td>
                     {isTapTimeEnabled && (
                       <td className="py-4 px-4">
                         {emp.taptimeEmployeeId && <span className="font-mono text-sm font-bold text-[#0F2D52]">{emp.taptimePin || '—'}</span>}
                       </td>
                     )}
+                    <td className="py-4 px-4">
+                      {renderSetupStatusBadge(emp)}
+                    </td>
                     <td className="py-4 px-4">
                       {renderStatusBadge(emp)}
                     </td>
@@ -845,25 +788,10 @@ export function EmployeeManagement() {
         }}>
           <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-3">
-              <DialogTitle className="text-lg font-bold text-slate-900">
-                {isOfferLetterEnabled ? (inviteStep === 1 ? 'Employee Details' : 'Offer Letter') : 'Invite New Employee'}
-              </DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">Invite New Employee</DialogTitle>
             </DialogHeader>
 
-            {isOfferLetterEnabled && (
-              <div className="mb-4">
-                <div className="flex gap-1.5 mb-1.5">
-                  <div className={`h-1 flex-1 rounded-full transition-colors ${inviteStep >= 1 ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
-                  <div className={`h-1 flex-1 rounded-full transition-colors ${inviteStep >= 2 ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
-                </div>
-                <p className="text-[11px] text-slate-400 font-medium">
-                  Step {inviteStep} of 2 — {inviteStep === 1 ? 'Employee Details' : 'Offer Letter'}
-                </p>
-              </div>
-            )}
-
-            {inviteStep === 1 && (
-              <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>
@@ -899,48 +827,13 @@ export function EmployeeManagement() {
                   <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
                   <Input type="date" value={empJoinedOn} onChange={(e) => setEmpJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
                 </div>
-              </div>
-            )}
-
-            {inviteStep === 2 && (
-              <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                {offerLetterFields.filter(f => getAutoFill(f.filloutParam) === null).length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">All details carried over from Step 1.</p>
-                ) : (
-                  offerLetterFields
-                    .filter(f => getAutoFill(f.filloutParam) === null)
-                    .map(field => (
-                      <div key={field.id}>
-                        <label className="block text-xs font-bold uppercase text-black mb-1.5">
-                          {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                        </label>
-                        <Input
-                          type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                          value={offerCustomFields[field.filloutParam] ?? ''}
-                          onChange={e => setOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                          placeholder={field.type === 'number' ? '0.00' : field.label}
-                          className="w-full h-10 rounded-xl"
-                        />
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
+            </div>
 
             <DialogFooter className="mt-6">
               <Button variant="outline" onClick={() => { setIsAddDialogOpen(false); resetForm(); }}>Cancel</Button>
-              {isOfferLetterEnabled && inviteStep === 2 && (
-                <Button variant="outline" onClick={() => setInviteStep(1)}>← Back</Button>
-              )}
-              {isOfferLetterEnabled && inviteStep === 1 ? (
-                <Button onClick={() => setInviteStep(2)} disabled={!isFormValid} className="bg-[#0F2D52] hover:bg-[#1c477c] text-white">
-                  Next →
-                </Button>
-              ) : (
-                <Button onClick={handleInviteEmployee} disabled={isInviting || !isFormValid || (isOfferLetterEnabled && !step2Valid)} className="bg-[#0F2D52] hover:bg-[#1c477c] text-white">
-                  {isInviting ? 'Adding…' : isOfferLetterEnabled ? 'Add Employee' : 'Send Invite'}
-                </Button>
-              )}
+              <Button onClick={handleInviteEmployee} disabled={isInviting || !isFormValid} className="bg-[#0F2D52] hover:bg-[#1c477c] text-white">
+                {isInviting ? 'Adding…' : 'Send Invite'}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -950,34 +843,15 @@ export function EmployeeManagement() {
           if (!open) {
             setIsEditDialogOpen(false);
             setSelectedEmployee(null);
-            setEditStep(1);
             resetForm();
           }
         }}>
-          {(() => {
-            const showEditSteps = isOfferLetterEnabled && !!selectedEmployee?.offerStatus && offerLetterFields.length > 0;
-            return (
-              <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
-                <DialogHeader className="mb-3">
-                  <DialogTitle className="text-lg font-bold text-slate-900">
-                    {showEditSteps ? (editStep === 1 ? 'Employee Details' : 'Offer Letter') : 'Edit Employee'}
-                  </DialogTitle>
-                </DialogHeader>
+          <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
+            <DialogHeader className="mb-3">
+              <DialogTitle className="text-lg font-bold text-slate-900">Edit Employee</DialogTitle>
+            </DialogHeader>
 
-                {showEditSteps && (
-                  <div className="mb-4">
-                    <div className="flex gap-1.5 mb-1.5">
-                      <div className={`h-1 flex-1 rounded-full transition-colors ${editStep >= 1 ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
-                      <div className={`h-1 flex-1 rounded-full transition-colors ${editStep >= 2 ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
-                    </div>
-                    <p className="text-[11px] text-slate-400 font-medium">
-                      Step {editStep} of 2 — {editStep === 1 ? 'Employee Details' : 'Offer Letter'}
-                    </p>
-                  </div>
-                )}
-
-                {(!showEditSteps || editStep === 1) && (
-                  <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>
@@ -1008,70 +882,19 @@ export function EmployeeManagement() {
                       <label className="block text-xs font-bold uppercase text-black mb-1.5">Address</label>
                       <Input value={empAddress} onChange={(e) => setEmpAddress(e.target.value)} className="w-full h-10 rounded-xl" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold uppercase text-black mb-1.5">Type</label>
-                        <select value={empType} onChange={(e) => setEmpType(e.target.value)} className="w-full h-10 rounded-xl border border-slate-200 px-3 text-sm">
-                          <option value="Full Time">Full Time</option>
-                          <option value="Part Time">Part Time</option>
-                          <option value="Contractor">Contractor</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
-                        <Input type="date" value={empJoinedOn} onChange={(e) => setEmpJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
-                      </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-black mb-1.5">Joined On *</label>
+                      <Input type="date" value={empJoinedOn} onChange={(e) => setEmpJoinedOn(e.target.value)} className="w-full h-10 rounded-xl" />
                     </div>
-                  </div>
-                )}
+            </div>
 
-                {showEditSteps && editStep === 2 && (
-                  <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                    {(() => {
-                      const manualFields = offerLetterFields.filter(f => getAutoFill(f.filloutParam) === null);
-                      if (manualFields.length === 0) {
-                        return <p className="text-sm text-slate-500 py-4 text-center">All details carried over from Step 1.</p>;
-                      }
-                      return manualFields.map(field => (
-                        <div key={field.id}>
-                          <label className="block text-xs font-bold uppercase text-black mb-1.5">
-                            {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                          </label>
-                          <Input
-                            type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                            value={editOfferCustomFields[field.filloutParam] ?? ''}
-                            onChange={e => setEditOfferCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                            placeholder={field.type === 'number' ? '0.00' : field.label}
-                            className="h-10 rounded-xl"
-                          />
-                        </div>
-                      ));
-                    })()}
-                  </div>
-                )}
-
-                <DialogFooter className="mt-6">
-                  <Button variant="outline" onClick={() => { setIsEditDialogOpen(false); resetForm(); }}>Cancel</Button>
-                  {showEditSteps && editStep === 2 && (
-                    <Button variant="outline" onClick={() => setEditStep(1)}>← Back</Button>
-                  )}
-                  {showEditSteps && editStep === 1 ? (
-                    <Button
-                      onClick={() => setEditStep(2)}
-                      disabled={!isFormValid}
-                      className="bg-[#0F2D52] hover:bg-[#1c477c] text-white"
-                    >
-                      Next →
-                    </Button>
-                  ) : (
-                    <Button onClick={handleUpdateEmployee} disabled={isUpdating || !isFormValid} className="bg-[#0F2D52] text-white">
-                      {isUpdating ? 'Updating...' : 'Save Changes'}
-                    </Button>
-                  )}
-                </DialogFooter>
-              </DialogContent>
-            );
-          })()}
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={() => { setIsEditDialogOpen(false); resetForm(); }}>Cancel</Button>
+              <Button onClick={handleUpdateEmployee} disabled={isUpdating || !isFormValid} className="bg-[#0F2D52] text-white">
+                {isUpdating ? 'Updating...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
 
         {isTapTimeEnabled && <Dialog open={!!pinEmployee} onOpenChange={(open) => {
@@ -1244,6 +1067,7 @@ export function EmployeeManagement() {
               firstName: offerLetterEmployee?.firstName,
               lastName: offerLetterEmployee?.lastName,
               email: offerLetterEmployee?.email,
+              address: offerLetterEmployee?.address,
             }}
             onSaved={async () => {
               if (userData?.schoolId) {
@@ -1272,6 +1096,6 @@ export function EmployeeManagement() {
       )}
 
       </div>
-    </AdminLayout>
+    
   );
 }

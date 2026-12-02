@@ -20,6 +20,7 @@ interface Props {
     firstName?: string;
     lastName?: string;
     email?: string;
+    address?: string;
   };
   existingOffer?: OfferLetter | null;
   onSaved?: (offer: OfferLetter) => void;
@@ -42,6 +43,7 @@ export function CreateOfferLetterDialog({
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [joinedOn, setJoinedOn] = useState('');
 
@@ -54,6 +56,9 @@ export function CreateOfferLetterDialog({
   const isApprovedEdit = isEditing && (
     ['approved', 'active', 'employee_signed', 'offer_accepted'].includes(existingOffer?.status ?? '')
   );
+  const isEmailPrefilled = !!(prefill?.email);
+  const isAddressPrefilled = !!(prefill?.address);
+
   const getAutoFill = (filloutParam: string): string | null => {
     const p = normalize(filloutParam);
     if (['name', 'fullname', 'employeename'].includes(p)) return `${firstName} ${lastName}`.trim();
@@ -61,16 +66,17 @@ export function CreateOfferLetterDialog({
     if (['lastname'].includes(p)) return lastName.trim();
     if (['email'].includes(p)) return email.trim();
     if (['phone', 'phonenumber'].includes(p)) return phone.trim();
-    if (['joiningdate', 'joindate', 'startdate', 'date'].includes(p)) return joinedOn;
+    if (['address', 'employeeaddress'].includes(p)) return address.trim();
+    if (['joiningdate', 'joindate', 'joinedon'].includes(p)) return joinedOn;
     return null;
   };
   const manualFields = (offerLetterFields ?? []).filter(f => getAutoFill(f.filloutParam) === null);
   const hasCustomFields = manualFields.length > 0;
   const hasRequiredDateField = (offerLetterFields ?? []).some(f =>
-    f.required && ['joiningdate', 'joindate', 'startdate', 'date'].includes(normalize(f.filloutParam))
+    f.required && ['joiningdate', 'joindate', 'joinedon'].includes(normalize(f.filloutParam))
   );
   const hasDateField = (offerLetterFields ?? []).some(f =>
-    ['joiningdate', 'joindate', 'startdate', 'date'].includes(normalize(f.filloutParam))
+    ['joiningdate', 'joindate', 'joinedon'].includes(normalize(f.filloutParam))
   );
 
   useEffect(() => {
@@ -80,7 +86,7 @@ export function CreateOfferLetterDialog({
     }
     const dateFieldParam = (offerLetterFields ?? []).find(f => {
       const p = f.filloutParam.toLowerCase().replace(/[_\-\s]/g, '');
-      return ['joiningdate', 'joindate', 'startdate', 'date'].includes(p);
+      return ['joiningdate', 'joindate', 'joinedon'].includes(p);
     })?.filloutParam;
     if (existingOffer) {
       setFirstName(existingOffer.firstName);
@@ -94,6 +100,7 @@ export function CreateOfferLetterDialog({
       setLastName(prefill?.lastName ?? '');
       setEmail(prefill?.email ?? '');
       setPhone('');
+      setAddress(prefill?.address ?? '');
       setCustomFields({});
       setJoinedOn('');
     }
@@ -174,11 +181,13 @@ export function CreateOfferLetterDialog({
     }
   };
 
-  const stepSubtitle = isEditing
-    ? (step === 1
-        ? 'Step 1 of 2: Basic Details'
-        : hasCustomFields ? 'Step 2 of 2: Job Details & Confirm' : 'Step 2 of 2: Confirm')
-    : null;
+  const stepSubtitle =
+    (isEditing && step === 1) ? 'Step 1 of 2: Basic Details' :
+    (isEditing && step === 2 && hasCustomFields) ? 'Step 2 of 2: Job Details & Confirm' :
+    (isEditing && step === 2) ? 'Step 2 of 2: Confirm' :
+    (!isEditing && hasCustomFields && step === 1) ? 'Step 1 of 2: Basic Info' :
+    (!isEditing && hasCustomFields && step === 2) ? 'Step 2 of 2: School-Specific Fields' :
+    null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -224,6 +233,11 @@ export function CreateOfferLetterDialog({
             <div>
               <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">Phone</label>
               <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+1 (555) 000-0000" className="h-10 rounded-xl" />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">Address</label>
+              <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="123 Main St" className="h-10 rounded-xl" />
             </div>
 
             {hasDateField && (
@@ -290,8 +304,8 @@ export function CreateOfferLetterDialog({
           </div>
         )}
 
-        {/* ── CREATE MODE: Single step — all fields ── */}
-        {!isEditing && (
+        {/* ── CREATE MODE: Step 1 — Basic Info ── */}
+        {!isEditing && step === 1 && (
           <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1 min-h-0">
             {schoolFormId ? (
               <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
@@ -319,13 +333,37 @@ export function CreateOfferLetterDialog({
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">Email <span className="text-red-500">*</span></label>
-              <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="employee@example.com" className="h-10 rounded-xl" />
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">
+                Email <span className="text-red-500">*</span>
+                {isEmailPrefilled && <span className="normal-case font-normal text-slate-400 ml-1">(Cannot edit)</span>}
+              </label>
+              <Input
+                type="email"
+                value={email}
+                disabled={isEmailPrefilled}
+                onChange={isEmailPrefilled ? undefined : e => setEmail(e.target.value)}
+                placeholder="employee@example.com"
+                className={`h-10 rounded-xl ${isEmailPrefilled ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : ''}`}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">Phone</label>
               <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+1 (555) 000-0000" className="h-10 rounded-xl" />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">
+                Address
+                {isAddressPrefilled && <span className="normal-case font-normal text-slate-400 ml-1">(Cannot edit)</span>}
+              </label>
+              <Input
+                value={address}
+                disabled={isAddressPrefilled}
+                onChange={isAddressPrefilled ? undefined : e => setAddress(e.target.value)}
+                placeholder="123 Main St"
+                className={`h-10 rounded-xl ${isAddressPrefilled ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : ''}`}
+              />
             </div>
 
             {hasDateField && (
@@ -337,27 +375,30 @@ export function CreateOfferLetterDialog({
               </div>
             )}
 
-            {hasCustomFields && (
-              <div className="border-t border-slate-100 pt-4">
-                <p className="text-xs font-bold uppercase text-slate-500 mb-3">School-Specific Fields</p>
-                <div className="space-y-3">
-                  {manualFields.map(field => (
-                    <div key={field.id}>
-                      <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">
-                        {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                      </label>
-                      <Input
-                        type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
-                        value={customFields[field.filloutParam] ?? ''}
-                        onChange={e => setCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
-                        placeholder={field.type === 'number' ? '0.00' : field.label}
-                        className="h-10 rounded-xl"
-                      />
-                    </div>
-                  ))}
+          </div>
+        )}
+
+        {/* ── CREATE MODE: Step 2 — School-Specific Fields ── */}
+        {!isEditing && step === 2 && (
+          <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase text-slate-500">School-Specific Fields</p>
+              {manualFields.map(field => (
+                <div key={field.id}>
+                  <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">
+                    {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
+                  </label>
+                  <Input
+                    type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
+                    min={field.type === 'number' ? 0 : undefined}
+                    value={customFields[field.filloutParam] ?? ''}
+                    onChange={e => setCustomFields(prev => ({ ...prev, [field.filloutParam]: e.target.value }))}
+                    placeholder={field.type === 'number' ? '0.00' : field.label}
+                    className="h-10 rounded-xl"
+                  />
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         )}
 
@@ -398,11 +439,51 @@ export function CreateOfferLetterDialog({
           </DialogFooter>
         )}
 
-        {/* Create mode */}
-        {!isEditing && (
+        {/* Create step 1 — has custom fields: show Next button */}
+        {!isEditing && step === 1 && hasCustomFields && (
           <DialogFooter className="px-6 pb-5 pt-4 border-t border-slate-100 flex flex-row items-center justify-between gap-2 shrink-0">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSavingDraft || isSending} className="rounded-xl">
               Cancel
+            </Button>
+            <Button
+              onClick={() => setStep(2)}
+              disabled={!basicFieldsValid}
+              className="rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white gap-2"
+            >
+              Next: School Fields
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </DialogFooter>
+        )}
+
+        {/* Create step 1 — no custom fields: show Save Draft + Send directly */}
+        {!isEditing && step === 1 && !hasCustomFields && (
+          <DialogFooter className="px-6 pb-5 pt-4 border-t border-slate-100 flex flex-row items-center justify-between gap-2 shrink-0">
+            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSavingDraft || isSending} className="rounded-xl">
+              Cancel
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleSaveDraft} disabled={!basicFieldsValid || isSavingDraft || isSending} className="rounded-xl">
+                {isSavingDraft ? 'Saving…' : 'Save Draft'}
+              </Button>
+              <AsyncButton
+                onClick={handleSendOffer}
+                disabled={!isFormValid || !schoolFormId || isSending || isSavingDraft}
+                className="rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white gap-2"
+              >
+                <Send className="w-4 h-4" />
+                Send Offer Letter
+              </AsyncButton>
+            </div>
+          </DialogFooter>
+        )}
+
+        {/* Create step 2 — Back + Save Draft + Send */}
+        {!isEditing && step === 2 && (
+          <DialogFooter className="px-6 pb-5 pt-4 border-t border-slate-100 flex flex-row items-center justify-between gap-2 shrink-0">
+            <Button variant="outline" onClick={() => setStep(1)} disabled={isSavingDraft || isSending} className="rounded-xl gap-1">
+              <ChevronLeft className="w-4 h-4" />
+              Back
             </Button>
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleSaveDraft} disabled={!basicFieldsValid || isSavingDraft || isSending} className="rounded-xl">

@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X
+  ClipboardList, CheckCircle, Clock, ChevronRight, Calendar, Search, Filter, X, Eye
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -17,6 +16,7 @@ import { cn } from '../../lib/utils';
 const AUDIENCE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
   employees: 'bg-purple-50 text-purple-700',
+  admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
@@ -56,25 +56,19 @@ export function AdminSurveys() {
   useEffect(() => {
     const schoolId = userData?.schoolId;
     if (!schoolId) return;
-    listMySurveys({ schoolId }).then(data => {
-      setSurveys(data);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, [userData?.schoolId]);
+    setLoading(true);
+    listMySurveys({ schoolId, audience: audienceFilter === 'all' ? undefined : audienceFilter })
+      .then(data => { setSurveys(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [userData?.schoolId, audienceFilter]);
 
   const completedSurveys = surveys.filter(s => s.has_responded);
-  const pendingSurveys = surveys.filter(s =>
-    ['all_staff', 'everyone'].includes(s.audience) &&
-    s.status === 'published' &&
-    !s.has_responded
-  );
+  const pendingSurveys = surveys.filter(s => s.status === 'published' && !s.has_responded);
   const displaySurveys = tab === 'pending' ? pendingSurveys : completedSurveys;
 
   const filtered = displaySurveys.filter(s => {
     const q = search.toLowerCase();
-    const matchesSearch = !q || s.title.toLowerCase().includes(q) || s.description.toLowerCase().includes(q);
-    const matchesAudience = audienceFilter === 'all' || s.audience === audienceFilter;
-    return matchesSearch && matchesAudience;
+    return !q || s.title.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q);
   });
 
   const sorted = sortItems(filtered, sortBy, sortOrder, (s, key) => {
@@ -91,7 +85,7 @@ export function AdminSurveys() {
   const hasFilter = audienceFilter !== 'all';
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-4">
 
         {/* Header */}
@@ -189,8 +183,8 @@ export function AdminSurveys() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="admins">{AUDIENCE_LABELS['admins']}</SelectItem>
                     <SelectItem value="all_staff">{AUDIENCE_LABELS['all_staff']}</SelectItem>
-                    <SelectItem value="everyone">{AUDIENCE_LABELS['everyone']}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -254,15 +248,15 @@ export function AdminSurveys() {
                   {pagedSurveys.map(survey => {
                     const isExpired = survey.status === 'expired';
                     return (
-                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-                        <div className="p-5 space-y-4">
+                      <div key={survey.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+                        <div className="p-5 space-y-4 flex-1">
                           <div className="flex items-start gap-3">
                             <div className="h-10 w-10 rounded-xl bg-[#EFF5FB] flex items-center justify-center shrink-0 mt-0.5">
                               <ClipboardList className="h-5 w-5 text-[#0F2D52]" />
                             </div>
                             <div className="min-w-0 flex-1">
                               <h3 className="font-extrabold text-slate-900 leading-snug line-clamp-2">{survey.title}</h3>
-                              <p className="text-xs text-slate-400 mt-1 line-clamp-2">{survey.description}</p>
+                              <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[2.5rem]">{survey.description}</p>
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -289,16 +283,25 @@ export function AdminSurveys() {
                           {tab === 'pending' && !isExpired ? (
                             <Button
                               className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                              onClick={() => navigate(`${schoolPrefix}/surveys/${survey.id}/respond`)}
+                              onClick={() => navigate(`${schoolPrefix}/admin/surveys/${survey.id}/respond`)}
                             >
                               Fill Out <ChevronRight className="h-4 w-4" />
                             </Button>
-                          ) : (
+                          ) : isExpired ? (
                             <Button variant="outline" className="w-full rounded-xl text-slate-500" disabled>
-                              {isExpired
-                                ? <><Clock className="h-4 w-4 mr-2 text-slate-400" /> Survey Expired</>
-                                : <><CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> Response Submitted</>
-                              }
+                              <Clock className="h-4 w-4 mr-2 text-slate-400" /> Survey Expired
+                            </Button>
+                          ) : survey.is_anonymous ? (
+                            <Button variant="outline" className="w-full rounded-xl text-slate-500" disabled>
+                              <CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> Response Submitted
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              className="w-full rounded-xl text-slate-600 hover:bg-[#EFF5FB] hover:text-[#0F2D52] hover:border-[#0F2D52]"
+                              onClick={() => navigate(`${schoolPrefix}/admin/surveys/${survey.id}/my-response`)}
+                            >
+                              <Eye className="h-4 w-4 mr-2" /> View My Response
                             </Button>
                           )}
                         </div>
@@ -343,6 +346,6 @@ export function AdminSurveys() {
           </div>
         )}
       </div>
-    </AdminLayout>
+    
   );
 }

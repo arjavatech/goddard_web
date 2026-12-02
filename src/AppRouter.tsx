@@ -68,6 +68,7 @@ import { AdminSurveys } from './pages/admin/AdminSurveys';
 import { EmployeeSurveys } from './pages/employee/EmployeeSurveys';
 import { ParentSurveys } from './pages/surveys/ParentSurveys';
 import { SurveyRespond } from './pages/surveys/SurveyRespond';
+import { SurveyResponseView } from './pages/surveys/SurveyResponseView';
 // Employee pages
 import { EmployeeManagement } from './pages/employee/EmployeeManagement';
 import { EmployeeDetails } from './pages/employee/EmployeeDetails';
@@ -99,9 +100,14 @@ import { EmployeeWeeklyReport } from './pages/employee/EmployeeWeeklyReport';
 import { TapTimeIntegration } from './pages/admin/TapTimeIntegration';
 
 import { EmployeeLayout } from './pages/employee/EmployeeLayout';
+import { AdminLayout } from './pages/admin/AdminLayout';
 
 function EmployeeLayoutRoute() {
   return <EmployeeLayout><Outlet /></EmployeeLayout>;
+}
+
+function AdminLayoutRoute() {
+  return <AdminLayout><Outlet /></AdminLayout>;
 }
 
 function ScrollToTop() {
@@ -177,17 +183,19 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/employee/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterPage /></FeatureRoute>} />
                     <Route path="/:schoolSlug/employee/documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="employee" noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/employee/profile" element={<ProfilePage noLayout />} />
+                    <Route path="/:schoolSlug/employee/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
+                    <Route path="/:schoolSlug/employee/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
                   </Route>
                   {/* Full-screen views — own layout */}
                   <Route path="/:schoolSlug/employee/form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
                   <Route path="/:schoolSlug/employee/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
+                  {/* Survey respond/view — inside SubdomainGuard for SPA navigation; anonymous access handled by SubdomainGuard */}
+                  <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
+                  <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />
                 </Route>
-                {/* Public survey respond — no auth required for anonymous surveys */}
-                <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
                 <Route path="/employee/dashboard" element={<Navigate to="/" replace />} />
                 {/* Profile routes */}
                 <Route path="/:schoolSlug/profile" element={<ProfilePage />} />
-                <Route path="/:schoolSlug/admin/profile" element={<ProfilePage />} />
                 <Route path="/help" element={<ProtectedRoute>
                   <ParentHelpCenter />
                 </ProtectedRoute>} />
@@ -207,68 +215,76 @@ export function AppRouter() {
 
                 {/* School-Scoped Admin Routes */}
                 <Route element={<SubdomainGuard />}>
-                  <Route path="/:schoolSlug/admin" element={<AdminDashboard />} />
-                  <Route path="/:schoolSlug/admin/classrooms" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><ClassroomManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/classrooms/:classroomId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><ClassroomDetails /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/forms" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><FormsManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/forms/due" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DueForms /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/forms/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><FormReviewQueue kind="student" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/documents" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DocumentWorkspace audience="student" mode="manage" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/documents/due" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DocumentDueWorkspace audience="student" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/documents/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/documents/review/:documentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/documents/:requestId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><DocumentRequestAssignments audience="student" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/forms/view/:formId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><FormView /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/form-assignments" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><ClassroomFormAssignment /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/parents" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><ParentManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/parents/:parentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><ParentDetails /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/students" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><StudentManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employees" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><EmployeeManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/time-tracking" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><TimeTracking /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/salary-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><SalaryReport /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><WeeklyReport /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/report-settings" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><ReportSettings /></SuperAdminOnly></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/taptime-integration" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><TapTimeIntegration /></SuperAdminOnly></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employees/:employeeId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><EmployeeDetails /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-forms" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><EmployeeFormsManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-forms/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><EmployeeDueForms /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-forms/review" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><FormReviewQueue kind="employee" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/forms/:formId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="manage_parents"><FormAssignmentsDetail audience="student" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-forms/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><FormAssignmentsDetail audience="employee" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-documents" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><DocumentWorkspace audience="employee" mode="manage" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-documents/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><DocumentDueWorkspace audience="employee" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-documents/review" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-documents/review/:documentId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/employee-documents/:requestId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="manage_employees"><DocumentRequestAssignments audience="employee" /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/offer-letters" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="manage_employees"><OfferLetterManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/offer-letters/review" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="manage_employees"><OfferLetterReview /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/offer-letters/review/:offerId" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="manage_employees"><OfferLetterReviewDetail /></PermissionRoute></FeatureRoute>} />
-                  {/* Admin own offer letter (first-login gate) */}
-                  <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
+                  <Route element={<AdminLayoutRoute />}>
+                    <Route path="/:schoolSlug/admin" element={<AdminDashboard />} />
+                    <Route path="/:schoolSlug/admin/classrooms" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_classrooms"><ClassroomManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/classrooms/:classroomId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_classrooms"><ClassroomDetails /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/forms" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><FormsManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/forms/due" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><DueForms /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/forms/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><FormReviewQueue kind="student" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="manage" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents/due" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentDueWorkspace audience="student" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents/review/:documentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents/:requestId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentRequestAssignments audience="student" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/forms/view/:formId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><FormView /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/form-assignments" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><ClassroomFormAssignment /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/parents" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_parents"><ParentManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/parents/:parentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_parents"><ParentDetails /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/students" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_students"><StudentManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employees" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_employees"><EmployeeManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/time-tracking" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><TimeTracking /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/salary-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><SalaryReport /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><WeeklyReport /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/report-settings" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><ReportSettings /></SuperAdminOnly></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/taptime-integration" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><TapTimeIntegration /></SuperAdminOnly></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employees/:employeeId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_employees"><EmployeeDetails /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-forms" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><EmployeeFormsManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-forms/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><EmployeeDueForms /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-forms/review" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><FormReviewQueue kind="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-forms/view/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><FormView /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/forms/:formId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><FormAssignmentsDetail audience="student" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-forms/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><FormAssignmentsDetail audience="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="manage" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentDueWorkspace audience="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents/review" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents/review/:documentId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents/:requestId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentRequestAssignments audience="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/offer-letters" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/offer-letters/review" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReview /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/offer-letters/review/:offerId" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReviewDetail /></PermissionRoute></FeatureRoute>} />
+                    {/* Admin own offer letter (first-login gate) */}
+                    <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
+                    {/* Admin self-service: own forms and documents */}
+                    <Route path="/:schoolSlug/admin/my-forms" element={<FeatureRoute feature="employeeManagementEnabled"><AdminMyForms /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/my-documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="admin" noLayout /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/admin-management" element={<AdminManagement />} />
+                    <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<AdminDetailPage />} />
+                    <Route path="/:schoolSlug/admin/owner-management" element={<SuperAdminOnly><OwnerManagement /></SuperAdminOnly>} />
+                    <Route path="/:schoolSlug/admin/super-admin-management" element={<SuperAdminManagement />} />
+                    <Route path="/:schoolSlug/admin/users" element={<UserManagement />} />
+                    <Route path="/:schoolSlug/admin/csv-upload" element={<AdminCSVUploadPage />} />
+                    <Route path="/:schoolSlug/admin/requests" element={<FeatureRoute feature="expenseManagementEnabled"><PermissionRoute permission="employee_expenses"><RequestsRouter /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/surveys/parents" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="student_surveys"><SurveyManagement audienceGroup="parent" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/surveys/employees" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="employee_surveys"><SurveyManagement audienceGroup="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/surveys/create" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permissions={['student_surveys', 'employee_surveys']}><SurveyCreate /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/my-surveys" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permissions={['student_surveys', 'employee_surveys']}><AdminSurveys /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/surveys/:surveyId" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permissions={['student_surveys', 'employee_surveys']}><SurveyReport /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/conferences" element={<FeatureRoute feature="conferenceEnabled"><PermissionRoute permission="student_conferences"><AdminConferences /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/conferences/:id" element={<FeatureRoute feature="conferenceEnabled"><PermissionRoute permission="student_conferences"><AdminConferenceDetail /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/drive" element={<FeatureRoute feature="driveEnabled"><AdminDrive /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/settings" element={<Settings />} />
+                    <Route path="/:schoolSlug/admin/expenses" element={<FeatureRoute feature="expenseManagementEnabled">
+                      <PermissionRoute permission="employee_expenses"><SuperAdminExpenses /></PermissionRoute>
+                    </FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/help" element={<HelpCenter />} />
+                    <Route path="/:schoolSlug/admin/profile" element={<ProfilePage noLayout />} />
+                    <Route path="/:schoolSlug/admin/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
+                    <Route path="/:schoolSlug/admin/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
+                  </Route>
+                  {/* Full-screen views — own layout, must be outside AdminLayoutRoute */}
                   <Route path="/:schoolSlug/admin/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
-                  {/* Admin self-service: own forms and documents */}
-                  <Route path="/:schoolSlug/admin/my-forms" element={<FeatureRoute feature="employeeManagementEnabled"><AdminMyForms /></FeatureRoute>} />
                   <Route path="/:schoolSlug/admin/my-form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/my-documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="admin" /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/admin-management" element={<AdminManagement />} />
-                  <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<AdminDetailPage />} />
-                  <Route path="/:schoolSlug/admin/owner-management" element={<SuperAdminOnly><OwnerManagement /></SuperAdminOnly>} />
-                  <Route path="/:schoolSlug/admin/super-admin-management" element={<SuperAdminManagement />} />
-                  <Route path="/:schoolSlug/admin/users" element={<UserManagement />} />
-                  <Route path="/:schoolSlug/admin/csv-upload" element={<AdminCSVUploadPage />} />
-                  <Route path="/:schoolSlug/admin/requests" element={<FeatureRoute feature="expenseManagementEnabled"><PermissionRoute permission="manage_expenses"><RequestsRouter /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/surveys" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="manage_surveys"><SurveyManagement /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/surveys/create" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="manage_surveys"><SurveyCreate /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/my-surveys" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="manage_surveys"><AdminSurveys /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/surveys/:surveyId" element={<FeatureRoute feature="surveyEnabled"><PermissionRoute permission="manage_surveys"><SurveyReport /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/conferences" element={<FeatureRoute feature="conferenceEnabled"><PermissionRoute permission="manage_conferences"><AdminConferences /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/conferences/:id" element={<FeatureRoute feature="conferenceEnabled"><PermissionRoute permission="manage_conferences"><AdminConferenceDetail /></PermissionRoute></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/drive" element={<FeatureRoute feature="driveEnabled"><AdminDrive /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/settings" element={<Settings />} />
-                  <Route path="/:schoolSlug/admin/expenses" element={<FeatureRoute feature="expenseManagementEnabled">
-                    <PermissionRoute permission="manage_expenses"><SuperAdminExpenses /></PermissionRoute>
-                  </FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/help" element={<HelpCenter />} />
                 </Route>
 
                 {/* SuperAdmin Routes */}

@@ -20,7 +20,7 @@ export function HelpCenterContent({ role: _role, onClose }: HelpCenterContentPro
   const { showToast } = useToast();
   const [guideOpen, setGuideOpen] = useState(false);
   const [msgName, setMsgName] = useState(
-    userData ? `${userData.firstName ?? ''} ${userData.lastName ?? ''}`.trim() : ''
+    userData ? `${userData.firstName} ${userData.lastName}` : ''
   );
   const [msgEmail, setMsgEmail] = useState(userData?.email ?? '');
   const [msgSubject, setMsgSubject] = useState('');

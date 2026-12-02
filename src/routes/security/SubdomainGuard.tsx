@@ -121,7 +121,12 @@ export function SubdomainGuard() {
     );
   }
 
+  const isSurveyRespondPath = /\/surveys\/[^/]+\/respond$/.test(location.pathname);
+
   if (!isAuthenticated) {
+    if (isSurveyRespondPath) {
+      return <Outlet />;
+    }
     return <Navigate to="/" state={{ from: location }} replace />;
   }
 

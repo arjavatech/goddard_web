@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Calendar, CheckCircle, Eye, Filter, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -87,7 +86,9 @@ export function FormReviewQueue({ kind }: Props) {
   const activeFilters = Number(Boolean(formId)) + Number(kind === 'student' && Boolean(classroomId));
   const title = kind === 'student' ? 'Student Forms to Review' : 'Employee Forms to Review';
   const subtitle = kind === 'student' ? 'Review submitted parent and guardian forms awaiting a decision' : 'Review submitted employee forms awaiting a decision';
-  const reviewPath = `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
+  const reviewPath = kind === 'employee'
+    ? `/${schoolSubdomain || 'goddard'}/admin/employee-forms/view`
+    : `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
   const clearFilters = () => { setFormId(''); setClassroomId(''); };
   const setViewMode = (next: 'table' | 'card') => { setView(next); localStorage.setItem(storageKey, next); };
   const sortLabel = sortBy === 'name' ? `Name — ${sortDirection === 'asc' ? 'A–Z' : 'Z–A'}` : `Date — ${sortDirection === 'desc' ? 'Recent First' : 'Recent Last'}`;
@@ -100,9 +101,9 @@ export function FormReviewQueue({ kind }: Props) {
     submissionSource: item.submissionSource,
   });
 
-  if (loading && allItems.length === 0) return <AdminLayout><div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto"><div className="text-center animate-pulse"><div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" /><p className="text-slate-500 text-sm font-semibold">Loading forms to review...</p></div></div></AdminLayout>;
+  if (loading && allItems.length === 0) return (<div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto"><div className="text-center animate-pulse"><div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" /><p className="text-slate-500 text-sm font-semibold">Loading forms to review...</p></div></div>);
 
-  return <AdminLayout><motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
+  return (<motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-16 sm:mt-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
       <div><h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">{title}</h1><p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">{subtitle}</p></div>
     </div>
@@ -158,5 +159,5 @@ export function FormReviewQueue({ kind }: Props) {
           })}</div><MobilePagination currentPage={currentPage} totalPages={totalPages} totalItems={items.length} itemsPerPage={itemsPerPage} onPageSizeChange={setItemsPerPage} onPageChange={setCurrentPage} /></div>}
       </CardContent>
     </div>
-  </motion.div></AdminLayout>;
+  </motion.div>);
 }

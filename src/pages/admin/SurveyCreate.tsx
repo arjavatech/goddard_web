@@ -5,7 +5,6 @@ import {
   Radio, CheckSquare, AlignLeft, Star, ChevronDown, ChevronUp,
   Eye, Send, AlertCircle, UserCheck, EyeOff, Copy, BookmarkCheck, Search
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
@@ -13,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
-import { listTemplates, createSurvey, getSurvey, updateSurvey, getTargetCount, type QuestionType, type SurveyAudience, type SurveyDetail } from '../../services/api/surveys';
+import { listTemplates, createSurvey, getSurvey, updateSurvey, publishSurvey, getTargetCount, type QuestionType, type SurveyAudience, type SurveyStatus, type SurveyDetail } from '../../services/api/surveys';
 import { fetchClassrooms, type Classroom } from '../../services/api/admin';
 import { cn } from '../../lib/utils';
 
@@ -34,13 +33,15 @@ const QUESTION_TYPES: { type: QuestionType; icon: React.ReactNode; label: string
   { type: 'rating', icon: <Star className="h-5 w-5" />, label: 'Rating', description: '1–5 star scale' },
 ];
 
-const AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
+const ALL_AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
   { value: 'parents', label: 'Parents Only' },
-  { value: 'employees', label: 'Employees Only' },
-  { value: 'all_staff', label: 'All Staff (Admins + Employees)' },
-  { value: 'everyone', label: 'Everyone (Parents + Employees + Admins)' },
   { value: 'classroom', label: 'Specific Classroom' },
+  { value: 'employees', label: 'Employees Only' },
+  { value: 'admins', label: 'Admins Only' },
+  { value: 'all_staff', label: 'All Staff (Employees + Admins)' },
 ];
+const PARENT_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['parents', 'classroom'].includes(a.value));
+const EMPLOYEE_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['employees', 'admins', 'all_staff'].includes(a.value));
 
 function newQuestion(type: QuestionType, index: number): DraftQuestion {
   return {
@@ -50,6 +51,17 @@ function newQuestion(type: QuestionType, index: number): DraftQuestion {
     required: true,
     options: type === 'single_choice' || type === 'multiple_choice' ? ['Option 1', 'Option 2'] : [],
     ratingMax: 5,
+  };
+}
+
+function getQuestionErrors(q: DraftQuestion) {
+  return {
+    text: !q.text.trim() ? 'Question text is required' : '',
+    options:
+      (q.type === 'single_choice' || q.type === 'multiple_choice') &&
+      q.options.filter(o => o.trim()).length < 2
+        ? 'Add at least 2 options'
+        : '',
   };
 }
 
@@ -88,12 +100,13 @@ function StepIndicator({ current }: { current: number }) {
 
 // ── Question Card ─────────────────────────────────────────────────────────
 function QuestionCard({
-  question, index, onChange, onDelete,
+  question, index, onChange, onDelete, showErrors,
 }: {
   question: DraftQuestion;
   index: number;
   onChange: (id: string, updates: Partial<DraftQuestion>) => void;
   onDelete: (id: string) => void;
+  showErrors: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const typeInfo = QUESTION_TYPES.find(t => t.type === question.type)!;
@@ -135,8 +148,16 @@ function QuestionCard({
             placeholder="Enter your question here..."
             value={question.text}
             onChange={e => onChange(question.id, { text: e.target.value })}
-            className="rounded-xl border-slate-200 focus:border-[#0F2D52] font-medium"
+            className={cn(
+              'rounded-xl border-slate-200 focus:border-[#0F2D52] font-medium',
+              showErrors && !question.text.trim() && 'border-red-400 ring-1 ring-red-400 focus:border-red-500'
+            )}
           />
+          {showErrors && !question.text.trim() && (
+            <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+              <AlertCircle className="h-3 w-3" /> Question text is required.
+            </p>
+          )}
 
           {/* Options for choice types */}
           {(question.type === 'single_choice' || question.type === 'multiple_choice') && (
@@ -174,6 +195,11 @@ function QuestionCard({
               >
                 <Plus className="h-3.5 w-3.5" /> Add Option
               </button>
+              {showErrors && question.options.filter(o => o.trim()).length < 2 && (
+                <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                  <AlertCircle className="h-3 w-3" /> Add at least 2 options.
+                </p>
+              )}
             </div>
           )}
 
@@ -277,14 +303,21 @@ export function SurveyCreate() {
   const { showToast } = useToast();
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const [searchParams] = useSearchParams();
+
   const editId = searchParams.get('edit');
+  const fromGroup = searchParams.get('from');
+  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
+  const isEmployeeGroup = ['employees', 'admins', 'all_staff'].includes(audience);
+  const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
+  const listPath = isEmployeeGroup
+    ? `${schoolPrefix}/admin/surveys/employees`
+    : `${schoolPrefix}/admin/surveys/parents`;
 
   const [step, setStep] = useState(1);
 
   // Step 1 state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [audience, setAudience] = useState<SurveyAudience>('parents');
   const [classroomId, setClassroomId] = useState('');
   const [expiresAt, setExpiresAt] = useState(defaultExpiryDate);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -302,6 +335,7 @@ export function SurveyCreate() {
   // Data state
   const [templates, setTemplates] = useState<SurveyDetail[]>([]);
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [surveyStatus, setSurveyStatus] = useState<SurveyStatus>('draft');
   const [editLoading, setEditLoading] = useState(() => !!editId);
   const [pageLoading, setPageLoading] = useState(true);
 
@@ -320,6 +354,7 @@ export function SurveyCreate() {
       setTitle(data.title);
       setDescription(data.description ?? '');
       setAudience(data.audience);
+      setSurveyStatus(data.status as SurveyStatus);
       setClassroomId(data.classroom_id ?? '');
       setIsAnonymous(data.is_anonymous);
       setExpiresAt(data.expires_at ? data.expires_at.split('T')[0] : defaultExpiryDate());
@@ -334,7 +369,7 @@ export function SurveyCreate() {
       setEditLoading(false);
     }).catch(() => {
       showToast('error', 'Failed to load survey for editing.');
-      navigate(`${schoolPrefix}/admin/surveys`);
+      navigate(listPath);
     });
   }, [editId]);
 
@@ -351,8 +386,13 @@ export function SurveyCreate() {
       .catch(() => setLiveTargetCount(null));
   }, [audience, classroomId, userData?.schoolId]);
 
+  const groupAudiences = isEmployeeGroup
+    ? ['employees', 'admins', 'all_staff']
+    : ['parents', 'classroom'];
+
   const filteredTemplates = templates.filter(t =>
-    !templateSearch || t.title.toLowerCase().includes(templateSearch.toLowerCase())
+    groupAudiences.includes(t.audience) &&
+    (!templateSearch || t.title.toLowerCase().includes(templateSearch.toLowerCase()))
   );
 
   const applyTemplate = (templateId: string) => {
@@ -437,10 +477,23 @@ export function SurveyCreate() {
   });
 
   const handlePublish = () => {
+    if (!step1Valid) {
+      setStep1Attempted(true);
+      setStep(1);
+      return;
+    }
+    if (!step2Valid) {
+      setStep2Attempted(true);
+      setStep(2);
+      return;
+    }
     if (editId) {
-      updateSurvey(editId, buildUpdatePayload()).then(() => {
-        showToast('success', 'Survey updated successfully!');
-        navigate(`${schoolPrefix}/admin/surveys`);
+      updateSurvey(editId, buildUpdatePayload()).then(async () => {
+        if (surveyStatus === 'draft') {
+          await publishSurvey(editId);
+        }
+        showToast('success', surveyStatus === 'draft' ? 'Survey published successfully!' : 'Survey updated successfully!');
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to update survey.');
       });
@@ -458,14 +511,14 @@ export function SurveyCreate() {
     if (editId) {
       updateSurvey(editId, buildUpdatePayload()).then(() => {
         showToast('success', 'Survey updated successfully!');
-        navigate(`${schoolPrefix}/admin/surveys`);
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to update survey.');
       });
     } else {
       createSurvey(buildPayload('draft')).then(() => {
         showToast('success', 'Survey saved as draft.');
-        navigate(`${schoolPrefix}/admin/surveys`);
+        navigate(listPath);
       }).catch(() => {
         showToast('error', 'Failed to save draft.');
       });
@@ -473,8 +526,12 @@ export function SurveyCreate() {
   };
 
   const today = todayString();
-  const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (audience !== 'classroom' || classroomId !== '');
-  const step2Valid = questions.length > 0;
+  const step1Valid = title.trim().length > 0 && expiresAt !== '' && expiresAt >= today && (isAnonymous || audience !== 'classroom' || classroomId !== '');
+  const step2Valid =
+    questions.length > 0 &&
+    questions.every(q => { const e = getQuestionErrors(q); return !e.text && !e.options; });
+  const [step1Attempted, setStep1Attempted] = useState(false);
+  const [step2Attempted, setStep2Attempted] = useState(false);
 
   const copyLink = () => {
     if (!publishedSurveyId) return;
@@ -487,14 +544,14 @@ export function SurveyCreate() {
   const selectedClassroom = classrooms.find(c => c.id === classroomId);
   const audienceLabel = audience === 'classroom' && selectedClassroom
     ? selectedClassroom.name
-    : AUDIENCE_OPTIONS.find(a => a.value === audience)?.label ?? '';
+    : audienceOptions.find(a => a.value === audience)?.label ?? '';
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-16">
         {/* Header */}
         <div className="flex items-center gap-3 mt-16 sm:mt-4 mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <Button variant="outline" size="sm" onClick={() => step > 1 ? setStep(s => s - 1) : navigate(`${schoolPrefix}/admin/surveys`)} className="rounded-xl shrink-0">
+          <Button variant="outline" size="sm" onClick={() => { if (step > 1) { setStep(s => s - 1); setStep1Attempted(false); setStep2Attempted(false); } else navigate(listPath); }} className="rounded-xl shrink-0">
             <ArrowLeft className="h-4 w-4 mr-1" />
             {step > 1 ? 'Back' : 'Surveys'}
           </Button>
@@ -628,8 +685,13 @@ export function SurveyCreate() {
                   placeholder="e.g. 2024–25 School Year Satisfaction Survey"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  className="rounded-xl border-slate-200 focus:border-[#0F2D52]"
+                  className={cn('rounded-xl border-slate-200 focus:border-[#0F2D52]', step1Attempted && !title.trim() && 'border-red-400 focus:border-red-500')}
                 />
+                {step1Attempted && !title.trim() && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" /> Survey title is required.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -642,6 +704,7 @@ export function SurveyCreate() {
                 />
               </div>
 
+              {!isAnonymous && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Target Audience <span className="text-red-500">*</span></label>
                 <Select value={audience} onValueChange={v => setAudience(v as SurveyAudience)}>
@@ -649,15 +712,15 @@ export function SurveyCreate() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {AUDIENCE_OPTIONS.map(a => (
+                    {audienceOptions.map(a => (
                       <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {audience === 'classroom' && (
-                  <div className="mt-4">
+                  <div className="mt-4 space-y-1">
                     <Select value={classroomId} onValueChange={setClassroomId}>
-                      <SelectTrigger className="rounded-xl border-slate-200 focus:ring-[#0F2D52]/15">
+                      <SelectTrigger className={cn('rounded-xl border-slate-200 focus:ring-[#0F2D52]/15', step1Attempted && !classroomId && 'border-red-400')}>
                         <SelectValue placeholder="Select a classroom..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -666,9 +729,15 @@ export function SurveyCreate() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {step1Attempted && !classroomId && (
+                      <p className="text-xs text-red-500 flex items-center gap-1">
+                        <AlertCircle className="h-3 w-3" /> Please select a classroom.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Expiry Date <span className="text-red-500">*</span></label>
@@ -677,9 +746,15 @@ export function SurveyCreate() {
                   value={expiresAt}
                   min={todayString()}
                   onChange={e => setExpiresAt(e.target.value)}
-                  className="rounded-xl border-slate-200 focus:border-[#0F2D52] w-full sm:w-64"
+                  className={cn('rounded-xl border-slate-200 focus:border-[#0F2D52] w-full sm:w-64', step1Attempted && (!expiresAt || expiresAt < todayString()) && 'border-red-400')}
                 />
-                {expiresAt && expiresAt < todayString() ? (
+                {!expiresAt ? (
+                  step1Attempted && (
+                    <p className="text-xs text-red-500 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> Expiry date is required.
+                    </p>
+                  )
+                ) : expiresAt < todayString() ? (
                   <p className="text-xs text-red-500 flex items-center gap-1">
                     <AlertCircle className="h-3 w-3" /> Expiry date cannot be in the past.
                   </p>
@@ -729,8 +804,10 @@ export function SurveyCreate() {
               </Button>
               <Button
                 className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                disabled={!step1Valid}
-                onClick={() => setStep(2)}
+                onClick={() => {
+                  if (!step1Valid) { setStep1Attempted(true); return; }
+                  setStep(2);
+                }}
               >
                 Continue <ChevronRight className="h-4 w-4" />
               </Button>
@@ -748,6 +825,15 @@ export function SurveyCreate() {
               </span>
             </div>
 
+            {step2Attempted && !step2Valid && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 font-medium">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {questions.length === 0
+                  ? 'Add at least one question to continue.'
+                  : 'Fix the errors below before continuing.'}
+              </div>
+            )}
+
             {questions.length === 0 && (
               <div className="bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-10 text-center">
                 <AlertCircle className="h-8 w-8 text-slate-300 mx-auto mb-3" />
@@ -757,7 +843,7 @@ export function SurveyCreate() {
             )}
 
             {questions.map((q, i) => (
-              <QuestionCard key={q.id} question={q} index={i} onChange={handleQuestionChange} onDelete={handleDeleteQuestion} />
+              <QuestionCard key={q.id} question={q} index={i} onChange={handleQuestionChange} onDelete={handleDeleteQuestion} showErrors={step2Attempted} />
             ))}
 
             {/* Add Question Button */}
@@ -796,8 +882,10 @@ export function SurveyCreate() {
               <Button variant="ghost" onClick={handleSaveDraft} className="rounded-xl text-slate-600">Save as Draft</Button>
               <Button
                 className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                disabled={!step2Valid}
-                onClick={() => setStep(3)}
+                onClick={() => {
+                  if (!step2Valid) { setStep2Attempted(true); return; }
+                  setStep(3);
+                }}
               >
                 Preview <Eye className="h-4 w-4" />
               </Button>
@@ -820,6 +908,8 @@ export function SurveyCreate() {
               <h2 className="font-extrabold text-slate-900">Publish Settings</h2>
               <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-4 sticky top-24">
                 <div className="space-y-3 text-sm">
+                  {!isAnonymous && (
+                  <>
                   <div className="flex items-center justify-between py-2 border-b border-slate-50">
                     <span className="text-slate-500 font-medium">Audience</span>
                     <span className="font-semibold text-slate-900 text-right max-w-[160px] truncate">{audienceLabel}</span>
@@ -830,6 +920,8 @@ export function SurveyCreate() {
                       {liveTargetCount !== null ? `~${liveTargetCount} people` : '—'}
                     </span>
                   </div>
+                  </>
+                  )}
                   <div className="flex items-center justify-between py-2 border-b border-slate-50">
                     <span className="text-slate-500 font-medium">Questions</span>
                     <span className="font-semibold text-slate-900">{questions.length}</span>
@@ -884,12 +976,12 @@ export function SurveyCreate() {
                   {publishedSurveyId ? (
                     <Button
                       className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-sm"
-                      onClick={() => navigate(`${schoolPrefix}/admin/surveys`)}
+                      onClick={() => navigate(listPath)}
                     >
                       <CheckCircle className="h-4 w-4" />
                       Done — Go to Surveys
                     </Button>
-                  ) : editId ? (
+                  ) : editId && surveyStatus !== 'draft' ? (
                     <Button
                       className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-2 shadow-sm"
                       onClick={handlePublish}
@@ -948,6 +1040,6 @@ export function SurveyCreate() {
           </div>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

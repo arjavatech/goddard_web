@@ -142,7 +142,7 @@ function StatusSection({
               Your offer letter has been approved. Download or print your copy.
             </p>
           </div>
-          {offer.filloutPdfLink && (
+          {(offer.manuallyUploadedPdfUrl || offer.filloutPdfLink) && (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={onDownload}
@@ -192,6 +192,8 @@ export function OfferLetterPage() {
   const [loading, setLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+
+  const pdfUrl = offer?.manuallyUploadedPdfUrl || offer?.filloutPdfLink;
   const [error, setError] = useState<string | null>(null);
   const pollCountRef = useRef(0);
 
@@ -239,10 +241,14 @@ export function OfferLetterPage() {
   }, [schoolId, offer?.status]);
 
   const handleDownload = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsDownloading(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getMyManualPdfUrl(schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const el = document.createElement('a');
@@ -258,10 +264,14 @@ export function OfferLetterPage() {
   };
 
   const handlePrint = async () => {
-    if (!offer?.filloutPdfLink) return;
+    if (!pdfUrl) return;
     setIsPrinting(true);
     try {
-      const res = await fetch(offer.filloutPdfLink);
+      let fetchUrl = pdfUrl;
+      if (offer?.isManuallyUploaded) {
+        fetchUrl = await OfferLetterService.getMyManualPdfUrl(schoolId);
+      }
+      const res = await fetch(fetchUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const iframe = document.createElement('iframe');
@@ -327,6 +337,20 @@ export function OfferLetterPage() {
           <Card className="rounded-2xl border border-red-100 p-8 text-center">
             <AlertCircle className="w-10 h-10 text-red-400 mx-auto mb-3" />
             <p className="text-sm text-slate-600">{error}</p>
+          </Card>
+        )}
+
+        {!loading && !error && !offer && (
+          <Card className="rounded-2xl border border-slate-100 shadow-sm p-8 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
+              <Clock className="w-8 h-8 text-slate-400" />
+            </div>
+            <div>
+              <p className="text-base font-bold text-slate-900">Offer Letter Pending</p>
+              <p className="text-sm text-slate-500 mt-1 max-w-xs mx-auto">
+                Your offer letter hasn't been uploaded yet. The school management team will upload it when it's ready — you'll see it here once it's available.
+              </p>
+            </div>
           </Card>
         )}
 

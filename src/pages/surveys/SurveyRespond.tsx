@@ -1,6 +1,6 @@
-import { useState, useEffect, type ComponentType, type ReactNode } from 'react';
+import { useState, useEffect, Fragment, type ComponentType, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Star, CheckCircle, EyeOff, Lock, AlertCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Star, CheckCircle, EyeOff, Lock } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { getSurvey, getPublicSurvey, submitSurveyResponse, submitAnonymousResponse, type SurveyDetail, type SurveyQuestion } from '../../services/api/surveys';
 import { useUserContext } from '../../contexts/UserContext';
@@ -157,7 +157,7 @@ function QuestionDisplay({
   return null;
 }
 
-function ThankYou({ title, onBack }: { title: string; onBack: () => void }) {
+function ThankYou({ title, onBack, isAnonymous }: { title: string; onBack: () => void; isAnonymous: boolean }) {
   const now = new Date().toLocaleString('en-US', {
     month: 'long', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit', hour12: true
@@ -172,14 +172,16 @@ function ThankYou({ title, onBack }: { title: string; onBack: () => void }) {
         <p className="text-slate-600 text-base">Your response to <span className="font-semibold">{title}</span> has been submitted.</p>
         <p className="text-sm text-slate-400">Submitted {now}</p>
       </div>
-      <Button onClick={onBack} className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white px-8 shadow-sm mt-4">
-        Back to My Surveys
-      </Button>
+      {!isAnonymous && (
+        <Button onClick={onBack} className="rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white px-8 shadow-sm mt-4">
+          Back to My Surveys
+        </Button>
+      )}
     </div>
   );
 }
 
-export function SurveyRespond() {
+export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {}) {
   const navigate = useNavigate();
   const { schoolSlug, surveyId } = useParams<{ schoolSlug: string; surveyId: string }>();
   const { userData, schoolSubdomain } = useUserContext();
@@ -190,7 +192,7 @@ export function SurveyRespond() {
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [requiresLogin, setRequiresLogin] = useState(false);
-  const [audienceMismatch, setAudienceMismatch] = useState(false);
+  const [surveyUnavailable, setSurveyUnavailable] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -200,37 +202,26 @@ export function SurveyRespond() {
     if (!surveyId || authLoading) return;
     setNotFound(false);
     setRequiresLogin(false);
-    setAudienceMismatch(false);
+    setSurveyUnavailable(false);
     setSurvey(null);
 
     const fetchSurvey = isAuthenticated ? getSurvey : getPublicSurvey;
     fetchSurvey(surveyId)
       .then(data => {
-        if (isAuthenticated && userData) {
-          const userRole = userData.role?.toLowerCase() ?? '';
-          const audience = data.audience;
-          const allowed =
-            data.is_anonymous ||
-            audience === 'everyone' ||
-            audience === 'classroom' ||
-            (audience === 'parents' && userRole === 'parent') ||
-            ((audience === 'employees' || audience === 'all_staff') &&
-              (userRole === 'employee' || userRole === 'admin' || userRole === 'superadmin'));
-          if (!allowed) {
-            setAudienceMismatch(true);
-            return;
-          }
+        if (data.status !== 'published') {
+          setSurveyUnavailable(true);
+        } else {
+          setSurvey(data);
         }
-        setSurvey(data);
       })
       .catch(() => {
         if (!isAuthenticated) {
-          setRequiresLogin(true);
+          setSurveyUnavailable(true);
         } else {
           setNotFound(true);
         }
       });
-  }, [surveyId, isAuthenticated, authLoading, userData]);
+  }, [surveyId, isAuthenticated, authLoading]);
 
   const role = userData?.role?.toLowerCase() ?? 'parent';
   const surveysUrl = role === 'admin' || role === 'superadmin'
@@ -246,24 +237,25 @@ export function SurveyRespond() {
       : role === 'employee'
         ? EmployeeLayout
         : ParentLayout) as ComponentType<{ children: ReactNode }>;
+  const W = (noLayout ? Fragment : Layout) as ComponentType<{ children: ReactNode }>;
 
-  if (authLoading || (!survey && !notFound && !requiresLogin && !audienceMismatch)) {
+  if (authLoading || (!survey && !notFound && !requiresLogin && !surveyUnavailable)) {
     return (
-      <Layout>
+      <W>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
           Loading survey…
         </div>
-      </Layout>
+      </W>
     );
   }
 
   if (notFound) {
     return (
-      <Layout>
+      <W>
         <div className="flex items-center justify-center min-h-[60vh] text-slate-400 text-sm">
           Survey not found.
         </div>
-      </Layout>
+      </W>
     );
   }
 
@@ -289,30 +281,28 @@ export function SurveyRespond() {
     );
   }
 
-  if (audienceMismatch) {
+  if (surveyUnavailable) {
     return (
-      <Layout>
+      <PublicLayout>
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5 px-6 text-center">
-          <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center">
-            <AlertCircle className="h-8 w-8 text-amber-500" />
+          <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
+            <EyeOff className="h-8 w-8 text-slate-400" />
           </div>
           <div className="space-y-1.5 max-w-sm">
-            <h2 className="text-lg font-extrabold text-[#0F2D52]">Survey not available</h2>
-            <p className="text-sm text-slate-500">This survey is not intended for your account type.</p>
+            <h2 className="text-lg font-extrabold text-[#0F2D52]">Survey Unavailable</h2>
+            <p className="text-sm text-slate-500">This survey is no longer accepting responses.</p>
           </div>
-          <Button variant="outline" className="rounded-xl" onClick={() => navigate(-1)}>
-            Go Back
-          </Button>
         </div>
-      </Layout>
+      </PublicLayout>
     );
   }
 
+
   if (submitted) {
     return (
-      <Layout>
-        <ThankYou title={survey!.title} onBack={() => isAuthenticated ? navigate(surveysUrl) : navigate('/')} />
-      </Layout>
+      <W>
+        <ThankYou title={survey!.title} isAnonymous={survey!.is_anonymous} onBack={() => isAuthenticated ? navigate(surveysUrl) : navigate('/')} />
+      </W>
     );
   }
 
@@ -367,7 +357,7 @@ export function SurveyRespond() {
   };
 
   return (
-    <Layout>
+    <W>
       <div className="max-w-lg mx-auto px-4 pt-16 sm:pt-6 pb-8 space-y-6">
         {/* Anonymous banner */}
         {survey!.is_anonymous && (
@@ -448,6 +438,6 @@ export function SurveyRespond() {
           </button>
         )}
       </div>
-    </Layout>
+    </W>
   );
 }

@@ -6,7 +6,6 @@ import {
   EyeOff, UserCheck, Filter, Loader2, LayoutGrid, List
 } from 'lucide-react';
 import { DataTable } from '../../components/ui/data-table';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
@@ -32,10 +31,14 @@ const STATUS_BADGE: Record<SurveyStatus, { variant: 'success' | 'warning' | 'sec
 const AUDIENCE_BADGE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
   employees: 'bg-purple-50 text-purple-700',
+  admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
 };
+
+const PARENT_AUDIENCES: SurveyAudience[] = ['parents', 'classroom'];
+const EMPLOYEE_AUDIENCES: SurveyAudience[] = ['employees', 'admins', 'all_staff'];
 
 const STATUS_TABS: { value: SurveyStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -66,11 +69,17 @@ function formatDate(iso: string | undefined): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export function SurveyManagement() {
+export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 'employee' }) {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const { userData } = useUserContext();
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
+  const groupAudiences = audienceGroup === 'parent' ? PARENT_AUDIENCES : EMPLOYEE_AUDIENCES;
+  const groupAudienceParam = audienceGroup === 'parent' ? 'parents' : 'employees';
+  const pageTitle = audienceGroup === 'parent' ? 'Parent Surveys' : 'Employee Surveys';
+  const pageSubtitle = audienceGroup === 'parent'
+    ? 'Create and manage surveys for parents and classrooms'
+    : 'Create and manage surveys for employees and admins';
 
   const [search, setSearch] = useState('');
   const [statusTab, setStatusTab] = useState<SurveyStatus | 'all'>('all');
@@ -93,10 +102,10 @@ export function SurveyManagement() {
   useEffect(() => {
     const schoolId = userData?.schoolId;
     if (!schoolId) return;
-    listSurveys({ schoolId })
+    listSurveys({ schoolId, audience: groupAudienceParam })
       .then(data => { setSurveys(data); setLoading(false); })
       .catch(() => { setLoading(false); });
-  }, [userData?.schoolId]);
+  }, [userData?.schoolId, audienceGroup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirmToggleTemplate = (survey: SurveyListItem) => {
     setTogglingTemplate(true);
@@ -170,7 +179,7 @@ export function SurveyManagement() {
   }, 0);
 
   return (
-    <AdminLayout>
+    <>
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-4 space-y-6 pb-12">
 
         {/* Header */}
@@ -180,13 +189,13 @@ export function SurveyManagement() {
               <ClipboardList className="h-5 w-5 text-[#0F2D52]" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg font-extrabold text-[#0F2D52] truncate">Surveys</h1>
-              <p className="text-xs text-slate-500 mt-0.5">Create and manage surveys for parents, staff, and classrooms</p>
+              <h1 className="text-lg font-extrabold text-[#0F2D52] truncate">{pageTitle}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">{pageSubtitle}</p>
             </div>
           </div>
           <Button
             className="shrink-0 rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-2 shadow-sm"
-            onClick={() => navigate(`${schoolPrefix}/admin/surveys/create`)}
+            onClick={() => navigate(`${schoolPrefix}/admin/surveys/create?from=${audienceGroup}`)}
           >
             <Plus className="h-4 w-4" />
             Create Survey
@@ -348,11 +357,9 @@ export function SurveyManagement() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All</SelectItem>
-                        <SelectItem value="parents">{AUDIENCE_LABELS['parents']}</SelectItem>
-                        <SelectItem value="employees">{AUDIENCE_LABELS['employees']}</SelectItem>
-                        <SelectItem value="all_staff">{AUDIENCE_LABELS['all_staff']}</SelectItem>
-                        <SelectItem value="classroom">{AUDIENCE_LABELS['classroom']}</SelectItem>
-                        <SelectItem value="everyone">{AUDIENCE_LABELS['everyone']}</SelectItem>
+                        {groupAudiences.map(a => (
+                          <SelectItem key={a} value={a}>{AUDIENCE_LABELS[a]}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -473,9 +480,13 @@ export function SurveyManagement() {
                           </td>
                           {/* Audience */}
                           <td className="p-4 hidden md:table-cell">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${AUDIENCE_BADGE_COLOR[survey.audience]}`}>
-                              {survey.classroom_name ? survey.classroom_name.split(' — ')[0] : AUDIENCE_LABELS[survey.audience]}
-                            </span>
+                            {survey.is_anonymous ? (
+                              <span className="text-slate-400 text-xs">—</span>
+                            ) : (
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${AUDIENCE_BADGE_COLOR[survey.audience]}`}>
+                                {survey.classroom_name ? survey.classroom_name.split(' — ')[0] : AUDIENCE_LABELS[survey.audience]}
+                              </span>
+                            )}
                           </td>
                           {/* Status */}
                           <td className="p-4">
@@ -502,7 +513,9 @@ export function SurveyManagement() {
                           </td>
                           {/* Response progress */}
                           <td className="p-4 hidden sm:table-cell">
-                            {survey.status !== 'published' ? (
+                            {survey.is_anonymous ? (
+                              <span className="text-slate-400 text-xs">—</span>
+                            ) : survey.status !== 'published' ? (
                               <span className="text-slate-400 text-xs">Not published</span>
                             ) : survey.total_targeted > 0 ? (
                               <div className="space-y-1 min-w-[100px]">
@@ -929,6 +942,6 @@ export function SurveyManagement() {
           )}
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }

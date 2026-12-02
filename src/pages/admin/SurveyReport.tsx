@@ -4,7 +4,6 @@ import {
   ArrowLeft, Download, Users, CheckCircle, Clock, TrendingUp,
   Star, MessageSquare, BarChart2, ClipboardList, EyeOff, ChevronDown
 } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { StatCard } from '../../components/ui/stat-card';
@@ -137,7 +136,7 @@ export function SurveyReport() {
 
   if (!report && !notFound) {
     return (
-      <AdminLayout>
+      
         <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-6">
           {/* Header skeleton */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-16 sm:mt-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs animate-pulse">
@@ -206,28 +205,31 @@ export function SurveyReport() {
             ))}
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (notFound) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center h-96 text-slate-400">
           <div className="text-center">
             <ClipboardList className="h-12 w-12 mx-auto mb-4 opacity-30" />
             <p className="font-semibold">Survey not found</p>
-            <button onClick={() => navigate(`${schoolPrefix}/admin/surveys`)} className="mt-3 text-[#1a6fc4] text-sm hover:underline">
+            <button onClick={() => navigate(-1)} className="mt-3 text-[#1a6fc4] text-sm hover:underline">
               Back to Surveys
             </button>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   const sb = STATUS_BADGE[report.status as SurveyStatus];
   const isAnonymous = report.is_anonymous;
+  const surveysBackUrl = ['parents', 'classroom'].includes(report.audience)
+    ? `${schoolPrefix}/admin/surveys/parents`
+    : `${schoolPrefix}/admin/surveys/employees`;
   const rate = !isAnonymous && report.total_targeted > 0
     ? `${((report.total_responded / report.total_targeted) * 100).toFixed(2)}%`
     : '—';
@@ -348,13 +350,13 @@ export function SurveyReport() {
   };
 
   return (
-    <AdminLayout>
+    
       <div className="container mx-auto px-2 sm:px-4 py-0 pb-12 space-y-6">
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-16 sm:mt-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
-            <Button variant="outline" size="sm" onClick={() => navigate(`${schoolPrefix}/admin/surveys`)} className="rounded-xl shrink-0">
+            <Button variant="outline" size="sm" onClick={() => navigate(surveysBackUrl)} className="rounded-xl shrink-0">
               <ArrowLeft className="h-4 w-4 mr-1" /> Surveys
             </Button>
             <div className="min-w-0">
@@ -617,6 +619,6 @@ export function SurveyReport() {
           </DialogContent>
         </Dialog>
       </div>
-    </AdminLayout>
+    
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AdminLayout } from './AdminLayout';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { ChevronLeft, FileText, Search, Users, UserPlus, AlertCircle, CheckCircle, Clock} from 'lucide-react';
@@ -61,6 +61,8 @@ export function ClassroomDetails() {
     students: [] as Student[]
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<string>('firstName');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
@@ -85,7 +87,7 @@ export function ClassroomDetails() {
   const [inviteFormErrors, setInviteFormErrors] = useState<{[key: string]: string}>({});
   const [isDialogClosing, setIsDialogClosing] = useState(false);
   const { showToast } = useToast();
-  
+
   const schoolId = localStorage.getItem('schoolId');
 
   const loadClassroomsIfNeeded = async () => {
@@ -217,13 +219,28 @@ export function ClassroomDetails() {
     });
   }, [classroom.students, searchQuery]);
 
+  const CLASSROOM_SORT_OPTIONS: SortOption[] = [
+    { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
+    { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
+    { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' },
+    { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
+  ];
+  const CLASSROOM_SORT_LABELS: Record<string, string> = {
+    firstName: 'First Name', lastName: 'Last Name',
+  };
+
+  const sortedStudents = useMemo(
+    () => sortItems(filteredStudents, sortBy, sortOrder, (s, key) => (s as any)[key] ?? ''),
+    [filteredStudents, sortBy, sortOrder]
+  );
+
   const {
     currentPage,
     totalPages,
     paginatedData: paginatedStudents,
     itemsPerPage,
     setCurrentPage
-  } = usePagination({ data: filteredStudents, itemsPerPage: 5, mobileItemsPerPage: 5 });
+  } = usePagination({ data: sortedStudents, itemsPerPage: 5, mobileItemsPerPage: 5 });
   
   const enrollmentStats = useMemo(() => {
     const totalStudents = classroom.students.length;
@@ -359,19 +376,19 @@ export function ClassroomDetails() {
 
   if (loading) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12  mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading classroom details...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (error) {
-    return <AdminLayout>
+    return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-2" />
@@ -385,7 +402,7 @@ export function ClassroomDetails() {
           </Button>
         </div>
       </div>
-    </AdminLayout>;
+    );
   }
   const getStatusBadgeVariant = (status: Student['enrollmentStatus']): 'success' | 'secondary' | 'outline' | 'default' => {
     switch (status) {
@@ -411,7 +428,7 @@ export function ClassroomDetails() {
         return null;
     }
   };
-  return <AdminLayout>
+  return (
       <div className="space-y-6 mt-16">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center">
@@ -543,9 +560,18 @@ export function ClassroomDetails() {
               <CardHeader>
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <CardTitle>Students</CardTitle>
-                  <div className="relative w-full md:w-64">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                    <Input placeholder="Search students..." className="pl-9 bg-white" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                  <div className="flex items-center gap-2">
+                    <div className="relative w-full md:w-64">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                      <Input placeholder="Search students..." className="pl-9 bg-white" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                    </div>
+                    <SortDropdown
+                      currentSortBy={sortBy}
+                      currentSortOrder={sortOrder}
+                      options={CLASSROOM_SORT_OPTIONS}
+                      labels={CLASSROOM_SORT_LABELS}
+                      onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                    />
                   </div>
                 </div>
               </CardHeader>
@@ -988,5 +1014,5 @@ export function ClassroomDetails() {
         />
 
       </div>
-    </AdminLayout>;
+    );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, Eye, FileCheck2, Mail, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Send, Upload, X } from 'lucide-react';
-import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
@@ -13,7 +12,6 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { createDocumentRequest, documentFileUrl, documentUploadIntent, completeDocumentUpload, sendDocumentReminders, fetchDocumentAssignments, fetchDocumentRecipients, fetchDocumentRequests, fetchRecipientsForRequest, publishDocumentRequest, reviewDocument, updateDocumentRequest, assignDocumentRecipients, type DocumentAssignment, type DocumentRecipient, type DocumentRequest } from '../../services/api/documentRequests';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { DocumentSectionTabs } from './DocumentSectionTabs';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 
@@ -153,9 +151,8 @@ export function DocumentWorkspace({ audience, mode }:Props) {
   const saveEdit = async () => { if (!editTarget||!schoolId||!editForm.document_name.trim()||isSavingEdit) return; setIsSavingEdit(true); try { await updateDocumentRequest(editTarget.id,{school_id:schoolId,document_name:editForm.document_name,instructions:editForm.instructions||null,due_date:editForm.due_date||null}); setEditTarget(null); await load(); } finally { setIsSavingEdit(false); } };
   const confirmAssign = async () => { if (!assignTarget||!schoolId||isAssigning) return; setIsAssigning(true); try { await assignDocumentRecipients(assignTarget.id,{school_id:schoolId,target:assignMode==='all'?'all':'selected',...(audience==='student'?{child_ids:assignSelectedIds}:{employee_ids:assignSelectedIds.length?assignSelectedIds:undefined})}); setAssignTarget(null); setAssignMode(null); setAssignSelectedIds([]); await load(); } finally { setIsAssigning(false); } };
   const openFile = async (item:DocumentAssignment, download=false) => { if (!item.latest_submission_id) return; const {url}=await documentFileUrl(item.latest_submission_id,download); window.open(url,'_blank','noopener,noreferrer'); };
-  return <AdminLayout><main className="container mx-auto px-2 sm:px-4 pb-12 pt-0 sm:pt-12 space-y-6">
+  return (<main className="container mx-auto px-2 sm:px-4 pb-12 pt-0 sm:pt-12 space-y-6">
     <section className="mt-16 sm:mt-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-xs flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-xl sm:text-2xl font-extrabold text-slate-950">{title}</h1><p className="mt-1 text-sm font-medium text-slate-500">{subtitle}</p></div>{mode==='manage' && <Button onClick={()=>setCreateOpen(true)} className="rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white"><Plus className="mr-2 h-4 w-4"/>New document request</Button>}</section>
-    <DocumentSectionTabs audience={audience} section={mode === 'manage' ? 'documents' : mode === 'due' ? 'due' : 'review'} />
     {mode==='manage' ? <>
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
       {[['Active',filtered.filter(x=>x.status==='active').length],['Submitted',filtered.reduce((n,x)=>n+x.submitted,0)],['Approved',filtered.reduce((n,x)=>n+x.approved,0)],['Pending',filtered.reduce((n,x)=>n+x.pending,0)]].map(([name,value])=><Card key={String(name)} className="rounded-2xl border-slate-100 shadow-xs"><CardContent className="p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{name}</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{value}</p></CardContent></Card>)}
@@ -295,5 +292,5 @@ export function DocumentWorkspace({ audience, mode }:Props) {
       uploaderEmail={userData?.email}
       isSubmitting={isUploadingDoc}
     />
-  </main></AdminLayout>;
+  </main>);
 }

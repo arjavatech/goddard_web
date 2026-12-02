@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Papa from 'papaparse';
-import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
@@ -34,10 +33,11 @@ export function AdminRequests() {
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   
   // States
-  const [activeTab, setActiveTab] = useState<'all' | 'employee' | 'admin' | 'mine'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'superadmin' | 'owner' | 'admin' | 'employee' | 'mine'>('all');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [deleteProductImage, setDeleteProductImage] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [scopeFilter, setScopeFilter] = useState<string>('all');
@@ -224,7 +224,7 @@ export function AdminRequests() {
     const errors: Record<string, string> = {};
     if (!formData.item.trim()) errors.item = 'Request item name is required';
 
-    if (!formData.category) errors.category = 'Please select a category';
+    if (categories.length > 0 && !formData.category) errors.category = 'Please select a category';
     
     if (formData.scope === 'classroom' && !formData.classroomId) {
       errors.classroomId = 'Please select a classroom';
@@ -240,7 +240,7 @@ export function AdminRequests() {
     setFormData({
       item: '',
       quantity: 1,
-      category: categories[0] || 'Classroom Supplies',
+      category: categories[0] || '',
       scope: 'school',
       classroomId: '',
       classroomName: '',
@@ -256,6 +256,7 @@ export function AdminRequests() {
       paymentNotes: '',
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setEditBillFiles([]);
     setFormErrors({});
     setIsModalOpen(true);
@@ -266,13 +267,17 @@ export function AdminRequests() {
     setFormData({
       item: request.item,
       quantity: request.quantity,
-      category: request.category || '',
+      category: (categories.length === 0 || categories.includes(request.category ?? ''))
+        ? (request.category ?? '')
+        : categories[0] ?? '',
       scope: request.scope,
       classroomId: request.classroomId || '',
       classroomName: request.classroomName || '',
       teacherId: request.teacherId || '',
       teacherName: request.teacherName || '',
-      location: request.location || '',
+      location: (locationOptions.length === 0 || locationOptions.includes(request.location ?? ''))
+        ? (request.location ?? '')
+        : locationOptions[0] ?? '',
       productLink: request.productLink || '',
       notes: request.notes || '',
       expectedCompletionDate: request.expectedCompletionDate || '',
@@ -282,6 +287,7 @@ export function AdminRequests() {
       paymentNotes: request.paymentNotes || '',
     });
     setImageFile(null);
+    setDeleteProductImage(false);
     setEditBillFiles([]);
     setFormErrors({});
     setEditTab('details');
@@ -401,7 +407,7 @@ export function AdminRequests() {
         notes: formData.notes || undefined,
       };
       if (editingRequest) {
-        await RequestService.updateRequest(editingRequest.id, requestPayload, imageFile || undefined);
+        await RequestService.updateRequest(editingRequest.id, { ...requestPayload, ...(deleteProductImage && !imageFile ? { deleteProductImage: true } : {}) }, imageFile || undefined);
         // Update processing info for In Progress requests
         if (editingRequest.status === 'In Progress' && formData.expectedCompletionDate) {
           await RequestService.updateExpectedCompletionDate(editingRequest.id, formData.expectedCompletionDate);
@@ -434,9 +440,11 @@ export function AdminRequests() {
 
   const searchedAndFiltered = requests.filter(req => {
     const matchesTab =
-      activeTab === 'all' ? true :
-      activeTab === 'employee' ? req.requesterRole === 'employee' :
-      activeTab === 'admin' ? (req.requesterRole === 'admin' || req.requesterRole === 'superadmin' || req.requesterRole === 'owner') :
+      activeTab === 'all'        ? true :
+      activeTab === 'superadmin' ? req.requesterRole === 'superadmin' :
+      activeTab === 'owner'      ? req.requesterRole === 'owner' :
+      activeTab === 'admin'      ? req.requesterRole === 'admin' :
+      activeTab === 'employee'   ? req.requesterRole === 'employee' :
       req.requesterId === user?.id;
     const matchesSearch = req.item.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           req.requesterName.toLowerCase().includes(searchTerm.toLowerCase());
@@ -605,7 +613,7 @@ export function AdminRequests() {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-5 sm:space-y-6 mx-auto px-4 sm:px-6 py-6 overflow-x-hidden">
 
         {/* Header */}
@@ -633,10 +641,12 @@ export function AdminRequests() {
         <div className="-mx-4 px-4 overflow-x-auto border-b border-slate-200">
           <div className="flex min-w-max">
             {([
-              { key: 'all' as const,      label: 'All',              count: requests.length },
-              { key: 'employee' as const, label: 'Employee request',  count: requests.filter(r => r.requesterRole === 'employee').length },
-              { key: 'admin' as const,    label: 'Admin request',     count: requests.filter(r => r.requesterRole === 'admin' || r.requesterRole === 'superadmin' || r.requesterRole === 'owner').length },
-              { key: 'mine' as const,     label: 'My Requests',       count: requests.filter(r => r.requesterId === user?.id).length },
+              { key: 'all' as const,        label: 'All',          count: requests.length },
+              { key: 'superadmin' as const, label: 'SuperAdmin',   count: requests.filter(r => r.requesterRole === 'superadmin').length },
+              { key: 'owner' as const,      label: 'Owner',        count: requests.filter(r => r.requesterRole === 'owner').length },
+              { key: 'admin' as const,      label: 'Admin',        count: requests.filter(r => r.requesterRole === 'admin').length },
+              { key: 'employee' as const,   label: 'Employee',     count: requests.filter(r => r.requesterRole === 'employee').length },
+              { key: 'mine' as const,       label: 'My Requests',  count: requests.filter(r => r.requesterId === user?.id).length },
             ]).map(tab => (
               <button
                 key={tab.key}
@@ -1376,7 +1386,7 @@ export function AdminRequests() {
                     </button>
                   </div>
                 </div>
-              ) : editingRequest?.productImage ? (
+              ) : editingRequest?.productImage && !deleteProductImage ? (
                 <div className="flex items-center gap-3">
                   <div className="w-20 h-20 rounded-xl overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
                     <img
@@ -1385,10 +1395,9 @@ export function AdminRequests() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="min-w-0">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <p className="text-xs font-semibold text-slate-700">Current product image</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">This image is already attached to the request.</p>
-                    <label className="inline-flex mt-2 cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
+                    <label className="cursor-pointer text-[10px] font-semibold text-[#1a6fc4] hover:text-[#0F2D52]">
                       Replace image
                       <input
                         type="file"
@@ -1397,6 +1406,10 @@ export function AdminRequests() {
                         className="hidden"
                       />
                     </label>
+                    <button type="button" onClick={() => setDeleteProductImage(true)}
+                      className="text-[10px] text-red-500 hover:text-red-700 font-semibold text-left">
+                      Remove image
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -1732,7 +1745,6 @@ export function AdminRequests() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-    </AdminLayout>
+    </>
   );
 }

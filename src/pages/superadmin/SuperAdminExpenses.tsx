@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { MultiFileUpload } from '../../components/admin/MultiFileUpload';
 import { SuperAdminLayout } from './SuperAdminLayout';
-import { AdminLayout } from '../admin/AdminLayout';
 
 const COLORS = ['#0F2D52', '#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
 
@@ -389,7 +388,7 @@ export function SuperAdminExpenses() {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="mx-auto px-4 sm:px-6 py-8 space-y-8">
 
         {/* ── Header ── */}
@@ -499,6 +498,7 @@ export function SuperAdminExpenses() {
                 data={[
                   { name: 'Employee', value: requests.filter(r => r.requesterRole === 'employee').length },
                   { name: 'Admin', value: requests.filter(r => r.requesterRole === 'admin').length },
+                  { name: 'Owner', value: requests.filter(r => r.requesterRole === 'owner').length },
                   { name: 'Super Admin', value: requests.filter(r => r.requesterRole === 'superadmin').length }
                 ].filter(i => i.value > 0)}
                 isCurrency={false}
@@ -1156,7 +1156,7 @@ export function SuperAdminExpenses() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 }
 
@@ -1367,7 +1367,7 @@ function LollipopChartCard({
   colorOffset?: number;
   tooltipLabel?: string;
 }) {
-  const roleOrder = ['Employee', 'Admin', 'Super Admin'];
+  const roleOrder = ['Employee', 'Admin', 'Owner', 'Super Admin'];
   const sortedData = [...data].sort((a, b) => {
     const idxA = roleOrder.indexOf(a.name);
     const idxB = roleOrder.indexOf(b.name);
@@ -1377,6 +1377,7 @@ function LollipopChartCard({
   const getSeriesColor = (name: string, index: number) => {
     if (name === 'Employee') return '#3B82F6'; // Blue
     if (name === 'Admin') return '#8B5CF6'; // Purple
+    if (name === 'Owner') return '#F59E0B'; // Amber
     if (name === 'Super Admin') return '#0D9488'; // Teal
     return COLORS[(index + colorOffset) % COLORS.length];
   };

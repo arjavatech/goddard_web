@@ -1,5 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
-import { AdminLayout } from '../admin/AdminLayout';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -93,6 +92,37 @@ export function EmployeeDetails() {
   const [offerReviewDialog, setOfferReviewDialog] = useState<{ action: 'approve' | 'reject' } | null>(null);
   const [offerRejectionReason, setOfferRejectionReason] = useState('');
   const [isProcessingOfferReview, setIsProcessingOfferReview] = useState(false);
+  const [isUploadingOfferPdf, setIsUploadingOfferPdf] = useState(false);
+  const offerPdfInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadOfferPdf = async (file: File) => {
+    if (!employeeId || !schoolId) return;
+    setIsUploadingOfferPdf(true);
+    try {
+      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+        employeeId, schoolId, file.type, file.size
+      );
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      const updated = await OfferLetterService.uploadOfferLetterComplete(employeeId, schoolId, storageKey, file.size);
+      setOfferLetter(updated);
+      showToast('success', 'PDF uploaded successfully');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to upload PDF');
+    } finally {
+      setIsUploadingOfferPdf(false);
+      if (offerPdfInputRef.current) offerPdfInputRef.current.value = '';
+    }
+  };
+
+  const handleViewOfferPdf = async () => {
+    if (!employeeId || !schoolId) return;
+    try {
+      const url = await OfferLetterService.getOfferLetterManualPdfUrl(employeeId, schoolId);
+      window.open(url, '_blank');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to load PDF');
+    }
+  };
 
   // Fetch employee + form assignments + document assignments concurrently
   useEffect(() => {
@@ -407,20 +437,20 @@ export function EmployeeDetails() {
 
   if (isLoading) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
           <div className="text-center animate-pulse">
             <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
             <p className="text-slate-500 text-sm font-semibold">Loading employee details...</p>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   if (!employee) {
     return (
-      <AdminLayout>
+      
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
@@ -430,12 +460,12 @@ export function EmployeeDetails() {
             </Link>
           </div>
         </div>
-      </AdminLayout>
+      
     );
   }
 
   return (
-    <AdminLayout>
+    
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -620,35 +650,6 @@ export function EmployeeDetails() {
                             </div>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <StatusBadge status={normalizeFormStatus(form.status)} />
-                              <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                                Assigned {form.assignedOn ? new Date(form.assignedOn).toLocaleDateString() : '—'}
-                              </span>
-                              {form.approvedOn && (() => {
-                                try {
-                                  const date = new Date(form.approvedOn);
-                                  if (!isNaN(date.getTime())) {
-                                    return (
-                                      <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                        Approved {date.toLocaleDateString()}
-                                      </span>
-                                    );
-                                  }
-                                } catch (e) {}
-                                return null;
-                              })()}
-                              {form.manualPdfUploadedAt && (() => {
-                                try {
-                                  const date = new Date(form.manualPdfUploadedAt!);
-                                  if (!isNaN(date.getTime())) {
-                                    return (
-                                      <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                        Admin Uploaded {date.toLocaleDateString()}
-                                      </span>
-                                    );
-                                  }
-                                } catch (e) {}
-                                return null;
-                              })()}
                               {normalizeFormStatus(form.status) === 'Approved' && form.approvedFormName && (
                                 <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full truncate max-w-[180px]" title={form.approvedFormName}>
                                   {form.approvedFormName}
@@ -899,14 +900,28 @@ export function EmployeeDetails() {
                         </span>
                       )}
                     </div>
+                    <input
+                      ref={offerPdfInputRef}
+                      type="file"
+                      accept=".pdf"
+                      className="hidden"
+                      onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
+                    />
                     {!offerLetter ? (
                       <div className="flex items-center justify-between py-2">
                         <p className="text-xs text-slate-400">No offer letter yet.</p>
                         {isAdminOrSuperAdmin && (
-                          <Button size="sm" onClick={() => setIsCreatingOffer(true)}
-                            className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">
-                            Create Offer Letter
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()}
+                              disabled={isUploadingOfferPdf}
+                              className="h-7 rounded-lg text-xs px-3">
+                              {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
+                            </Button>
+                            <Button size="sm" onClick={() => setIsCreatingOffer(true)}
+                              className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">
+                              Create Offer Letter
+                            </Button>
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -959,6 +974,19 @@ export function EmployeeDetails() {
                                 </Button>
                               </>
                             )}
+                            <Button size="sm" variant="outline"
+                              onClick={() => offerPdfInputRef.current?.click()}
+                              disabled={isUploadingOfferPdf}
+                              className="h-7 rounded-lg text-xs px-3">
+                              {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
+                            </Button>
+                            {offerLetter.isManuallyUploaded && (
+                              <Button size="sm" variant="outline"
+                                onClick={handleViewOfferPdf}
+                                className="h-7 rounded-lg text-xs px-3">
+                                View PDF
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -980,7 +1008,7 @@ export function EmployeeDetails() {
               schoolId={schoolId}
               schoolFormId={userData?.schoolData?.offerLetterFilloutFormId}
               offerLetterFields={offerLetterFields}
-              prefill={{ firstName: employee?.firstName, lastName: employee?.lastName, email: employee?.email }}
+              prefill={{ firstName: employee?.firstName, lastName: employee?.lastName, email: employee?.email, address: employee?.address }}
               existingOffer={offerEditOpen ? offerLetter : null}
               onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
             />
@@ -1015,7 +1043,7 @@ export function EmployeeDetails() {
                 </DialogTitle>
                 <p className="text-xs text-slate-500 mb-3">
                   {offerReviewDialog?.action === 'approve'
-                    ? `Approving will activate ${employee?.firstName} ${employee?.lastName}'s account.`
+                    ? `Approving will activate ${employee?.firstName ?? ''} ${employee?.lastName ?? ''}'s account.`
                     : 'Rejecting will notify the employee.'}
                 </p>
                 {offerReviewDialog?.action === 'reject' && (
@@ -1313,6 +1341,6 @@ export function EmployeeDetails() {
         </Dialog>
 
       </motion.div>
-    </AdminLayout>
+    
   );
 }

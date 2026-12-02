@@ -191,7 +191,6 @@ export const EmployeeService = {
     employeeType?: string;
     joinedOn?: string;
     schoolId: string;
-    customFields?: Record<string, string>;
   }): Promise<{ employeeId: string; userId: string; inviteId: string; emailSent: boolean; message: string; offerLetterRequired?: boolean; offerLetterSent?: boolean }> {
     const data = await authedFetch(
       {
@@ -207,8 +206,6 @@ export const EmployeeService = {
           address: employeeData.address,
           employee_type: employeeData.employeeType,
           joined_on: employeeData.joinedOn,
-          custom_fields: employeeData.customFields && Object.keys(employeeData.customFields).length > 0
-            ? employeeData.customFields : undefined,
         },
       },
       z.any(),
