@@ -4,6 +4,7 @@ import {
   FolderInput, FolderOpen, FolderPlus, Grid, Image, Info, List, MoreVertical, Music, Pencil,
   Search, Trash2, Upload, Video, X, Download, Eye,
 } from 'lucide-react';
+import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { useUserContext } from '../../contexts/UserContext';
 import {
   DriveItem,
@@ -964,15 +965,15 @@ export function AdminDrive() {
 
   // ── Sort ──────────────────────────────────────────────────────────────────────
 
-  const sortOptions: { label: string; by: SortBy; order: SortOrder }[] = [
-    { label: 'Name', by: 'name', order: 'asc' },
-    { label: 'Name Z–A', by: 'name', order: 'desc' },
-    { label: 'Newest', by: 'created_at', order: 'desc' },
-    { label: 'Oldest', by: 'created_at', order: 'asc' },
-    { label: 'Largest', by: 'file_size', order: 'desc' },
-    { label: 'Smallest', by: 'file_size', order: 'asc' },
+  const driveSortOptions: SortOption[] = [
+    { label: 'Name A–Z', sortBy: 'name', sortOrder: 'asc' },
+    { label: 'Name Z–A', sortBy: 'name', sortOrder: 'desc' },
+    { label: 'Newest', sortBy: 'created_at', sortOrder: 'desc' },
+    { label: 'Oldest', sortBy: 'created_at', sortOrder: 'asc' },
+    { label: 'Largest', sortBy: 'file_size', sortOrder: 'desc' },
+    { label: 'Smallest', sortBy: 'file_size', sortOrder: 'asc' },
   ];
-  const currentSort = sortOptions.find(o => o.by === sortBy && o.order === sortOrder) ?? sortOptions[0];
+  const driveSortLabels: Record<string, string> = { name: 'Name', created_at: 'Date', file_size: 'Size' };
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
@@ -1080,24 +1081,13 @@ export function AdminDrive() {
 
           {/* View + Sort */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-xs text-slate-500 gap-1 h-7 px-2">
-                  {currentSort.label} <ChevronDown className="w-3 h-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {sortOptions.map(opt => (
-                  <DropdownMenuItem
-                    key={`${opt.by}-${opt.order}`}
-                    onClick={() => { setSortBy(opt.by); setSortOrder(opt.order); }}
-                    className={cn(opt.by === sortBy && opt.order === sortOrder && 'font-semibold text-[#0F2D52]')}
-                  >
-                    {opt.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <SortDropdown
+              currentSortBy={sortBy}
+              currentSortOrder={sortOrder}
+              options={driveSortOptions}
+              labels={driveSortLabels}
+              onSort={(by, order) => { setSortBy(by as SortBy); setSortOrder(order); }}
+            />
             <div className="flex rounded-md border border-slate-200 overflow-hidden">
               <button onClick={() => setViewMode('grid')} className={cn('p-1.5', viewMode === 'grid' ? 'bg-[#0F2D52] text-white' : 'bg-white text-slate-400 hover:bg-slate-50')}>
                 <Grid className="w-3.5 h-3.5" />

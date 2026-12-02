@@ -6,7 +6,8 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { Search, Mail, Calendar, AlertTriangle, Clock, Filter, ArrowUp, ArrowDown, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
+import { Search, Mail, Calendar, AlertTriangle, Clock, Filter, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
+import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { useToast } from '../../contexts/ToastContext';
 import { apiBaseUrl } from '../../config/env';
 import { Pagination, MobilePagination } from '../../components/ui/pagination';
@@ -286,16 +287,17 @@ export function EmployeeDueForms() {
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
-  const getSortLabel = () => {
-    const labels: Record<string, string> = {
-      formName: 'Form',
-      employeeName: 'Employee',
-      employeeType: 'Role',
-      dueDate: 'Due Date',
-      status: 'Status',
-    };
-    return labels[sortBy] || 'Sort';
-  };
+  const sortOptions: SortOption[] = [
+    { label: 'Form A→Z', sortBy: 'formName', sortOrder: 'asc' },
+    { label: 'Form Z→A', sortBy: 'formName', sortOrder: 'desc' },
+    { label: 'Employee A→Z', sortBy: 'employeeName', sortOrder: 'asc' },
+    { label: 'Employee Z→A', sortBy: 'employeeName', sortOrder: 'desc' },
+    { label: 'Role A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
+    { label: 'Role Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
+    { label: 'Due Date Soonest', sortBy: 'dueDate', sortOrder: 'asc' },
+    { label: 'Due Date Latest', sortBy: 'dueDate', sortOrder: 'desc' },
+  ];
+  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Employee', employeeType: 'Role', dueDate: 'Due Date' };
 
   useEffect(() => {
     const sorted = [...filteredFormsData].sort((a, b) => {
@@ -305,7 +307,6 @@ export function EmployeeDueForms() {
         case 'employeeName': aVal = a.employeeName; bVal = b.employeeName; break;
         case 'employeeType': aVal = a.employeeType; bVal = b.employeeType; break;
         case 'dueDate': aVal = a.dueDate || ''; bVal = b.dueDate || ''; break;
-        case 'status': aVal = a.status; bVal = b.status; break;
         default: aVal = a.formName; bVal = b.formName;
       }
       if (typeof aVal === 'string') aVal = aVal.toLowerCase();
@@ -583,24 +584,13 @@ export function EmployeeDueForms() {
                     </span>
                   )}
                 </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-10 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-all">
-                      {sortOrder === 'asc' ? <ArrowUp className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" /> : <ArrowDown className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" />}
-                      <span className="hidden sm:inline">{getSortLabel()}</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('formName'); setSortOrder('asc'); }}>Form A-Z</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('formName'); setSortOrder('desc'); }}>Form Z-A</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('employeeName'); setSortOrder('asc'); }}>Employee A-Z</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('employeeName'); setSortOrder('desc'); }}>Employee Z-A</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('employeeType'); setSortOrder('asc'); }}>Role A-Z</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('employeeType'); setSortOrder('desc'); }}>Role Z-A</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('dueDate'); setSortOrder('asc'); }}>Due Date</DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('status'); setSortOrder('asc'); }}>Status</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={sortOptions}
+                  labels={sortLabels}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
+                />
               </div>
             </div>
 

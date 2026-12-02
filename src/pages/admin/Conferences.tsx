@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   CalendarDays, Plus, Eye, Pencil, Trash2, ChevronRight, ChevronLeft, ChevronDown,
   Search, Calendar, Users, LayoutGrid, List, Clock, AlertCircle, Image as ImageIcon, X,
   Copy, Check,
 } from 'lucide-react';
+import { SortDropdown, SortOption, sortItems } from '../../components/ui/sort-dropdown';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useUserContext } from '../../contexts/UserContext';
@@ -656,6 +657,18 @@ export function AdminConferences() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confSortBy, setConfSortBy] = useState('conference_date');
+  const [confSortOrder, setConfSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const conferenceSortOptions: SortOption[] = [
+    { label: 'Title A→Z', sortBy: 'title', sortOrder: 'asc' },
+    { label: 'Title Z→A', sortBy: 'title', sortOrder: 'desc' },
+    { label: 'Date Soonest', sortBy: 'conference_date', sortOrder: 'asc' },
+    { label: 'Date Latest', sortBy: 'conference_date', sortOrder: 'desc' },
+    { label: 'Slots High-Low', sortBy: 'total_slots', sortOrder: 'desc' },
+    { label: 'Slots Low-High', sortBy: 'total_slots', sortOrder: 'asc' },
+  ];
+  const conferenceSortLabels: Record<string, string> = { title: 'Title', conference_date: 'Date', total_slots: 'Slots' };
 
   const conferenceBookingUrl = `${window.location.origin}/${schoolSubdomain || schoolSlug}/dashboard/conferences`;
 
@@ -683,8 +696,18 @@ export function AdminConferences() {
     if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
-  const totalPages = Math.ceil(filtered.length / PER_PAGE);
-  const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const sortedFiltered = useMemo(() =>
+    sortItems(filtered, confSortBy, confSortOrder, (c, key) => {
+      if (key === 'conference_date') return c.conference_date || '';
+      if (key === 'title') return c.title || '';
+      if (key === 'total_slots') return c.total_slots ?? 0;
+      return '';
+    }),
+  [filtered, confSortBy, confSortOrder]);
+
+  const totalPages = Math.ceil(sortedFiltered.length / PER_PAGE);
+  const paged = sortedFiltered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   async function handleDelete() {
     if (!deleteId) return;
@@ -749,6 +772,13 @@ export function AdminConferences() {
                 </button>
               ))}
             </div>
+            <SortDropdown
+              currentSortBy={confSortBy}
+              currentSortOrder={confSortOrder}
+              options={conferenceSortOptions}
+              labels={conferenceSortLabels}
+              onSort={(by, order) => { setConfSortBy(by); setConfSortOrder(order); setPage(1); }}
+            />
             <div className="flex items-center gap-1">
               <button onClick={() => setViewMode('table')}
                 className={cn('p-2 rounded-lg', viewMode === 'table' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600')}>

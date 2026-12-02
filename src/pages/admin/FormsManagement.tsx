@@ -4,8 +4,9 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, ArrowUp, ArrowDown, Settings, Copy, Check, LayoutGrid, List, Download, Printer } from 'lucide-react';
+import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer } from 'lucide-react';
 import { Input } from '../../components/ui/input';
+import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter } from '../../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -145,21 +146,19 @@ export function FormsManagement() {
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
-  const getSortLabel = () => {
-    const labels: Record<string, string> = {
-      name: 'Name',
-      status: 'Status',
-      dueDate: 'Due Date',
-    };
-    return labels[sortBy] || 'Sort';
-  };
+  const sortOptions: SortOption[] = [
+    { label: 'Name A→Z', sortBy: 'name', sortOrder: 'asc' },
+    { label: 'Name Z→A', sortBy: 'name', sortOrder: 'desc' },
+    { label: 'Due Date Soonest', sortBy: 'dueDate', sortOrder: 'asc' },
+    { label: 'Due Date Latest', sortBy: 'dueDate', sortOrder: 'desc' },
+  ];
+  const sortLabels: Record<string, string> = { name: 'Name', dueDate: 'Due Date' };
 
   const sortedForms = useMemo(() => {
     return [...filteredForms].sort((a, b) => {
       let aVal: any, bVal: any;
       switch (sortBy) {
         case 'name': aVal = a.name; bVal = b.name; break;
-        case 'status': aVal = a.status; bVal = b.status; break;
         case 'dueDate': aVal = a.dueDate || ''; bVal = b.dueDate || ''; break;
         default: aVal = a.name; bVal = b.name;
       }
@@ -637,53 +636,38 @@ export function FormsManagement() {
                     </TabsList>
                   </Tabs>
                   
-                  <div className="relative mb-3">
-                    <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
-                    <Input 
-                      placeholder="Search forms..." 
-                      className="pl-9 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all" 
-                      value={searchQuery} 
-                      onChange={e => setSearchQuery(e.target.value)} 
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
+                      <Input
+                        placeholder="Search forms..."
+                        className="pl-9 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    <SortDropdown
+                      currentSortBy={sortBy}
+                      currentSortOrder={sortOrder}
+                      options={sortOptions}
+                      labels={sortLabels}
+                      onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status Filter</label>
-                      <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                          <SelectValue placeholder="Filter by status" />
-                        </SelectTrigger>
-                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                          <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
-                          {statuses.map(status => (
-                            <SelectItem key={status} value={status} className="cursor-pointer text-xs">
-                              {getStatusDisplayName(status)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Sort By</label>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" className="w-full h-10 justify-between rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-semibold transition-all">
-                            <span className="flex items-center gap-1.5">
-                              {sortOrder === 'asc' ? <ArrowUp className="h-3.5 w-3.5 text-slate-400" /> : <ArrowDown className="h-3.5 w-3.5 text-slate-400" />}
-                              <span>{getSortLabel()}</span>
-                            </span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('name'); setSortOrder('asc'); }}>Name A-Z</DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('name'); setSortOrder('desc'); }}>Name Z-A</DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('status'); setSortOrder('asc'); }}>Status</DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSortBy('dueDate'); setSortOrder('asc'); }}>Due Date</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </div>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                      <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                      <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
+                      {statuses.map(status => (
+                        <SelectItem key={status} value={status} className="cursor-pointer text-xs">
+                          {getStatusDisplayName(status)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {/* Data Grid */}

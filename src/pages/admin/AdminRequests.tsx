@@ -20,6 +20,7 @@ import {
   ExternalLink, Link2, ImageIcon, RefreshCw, ArrowRight, User, School, GraduationCap, CreditCard,
   LayoutGrid, TableProperties, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, X, Pencil, Trash2, AlertCircle, Download, Receipt, Package, MoreHorizontal
 } from 'lucide-react';
+import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { MultiFileUpload } from '../../components/admin/MultiFileUpload';
 
 export function AdminRequests() {
@@ -78,7 +79,17 @@ export function AdminRequests() {
   const [dateError, setDateError] = useState<string | null>(null);
   const [validatingId, setValidatingId] = useState<string | null>(null);
 
-  const activeFilterCount = (sortConfig ? 1 : 0) + (scopeFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+  const activeFilterCount = (scopeFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+
+  const requestSortOptions: SortOption[] = [
+    { label: 'Item A→Z', sortBy: 'item', sortOrder: 'asc' },
+    { label: 'Item Z→A', sortBy: 'item', sortOrder: 'desc' },
+    { label: 'Category A→Z', sortBy: 'category', sortOrder: 'asc' },
+    { label: 'Category Z→A', sortBy: 'category', sortOrder: 'desc' },
+    { label: 'Date Newest', sortBy: 'createdAt', sortOrder: 'desc' },
+    { label: 'Date Oldest', sortBy: 'createdAt', sortOrder: 'asc' },
+  ];
+  const requestSortLabels: Record<string, string> = { item: 'Item', category: 'Category', createdAt: 'Date' };
 
   const clearAllFilters = () => {
     setSortConfig(null);
@@ -701,6 +712,14 @@ export function AdminRequests() {
                   </span>
                 )}
               </Button>
+
+              <SortDropdown
+                currentSortBy={sortConfig?.key ?? ''}
+                currentSortOrder={sortConfig?.direction ?? 'asc'}
+                options={requestSortOptions}
+                labels={requestSortLabels}
+                onSort={(by, order) => setSortConfig({ key: by as keyof Request, direction: order })}
+              />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
