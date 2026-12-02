@@ -232,12 +232,12 @@ export function OfferLetterReview() {
 
     const offerItems: TableItem[] = offers
       .filter(o => {
-        const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
+        const matchesStatus = statusFilter === 'all' || statusLabel(o.status) === statusFilter;
         return matchesStatus && matchName(o.firstName, o.lastName, o.email);
       })
       .map(o => ({ type: 'offer', data: o }));
 
-    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'no_offer_letter')
+    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'No Offer Letter')
       ? untrackedRows
           .filter(r => matchName(r.firstName, r.lastName, r.email))
           .map(r => ({ type: 'untracked', data: r }))
@@ -245,6 +245,14 @@ export function OfferLetterReview() {
 
     return [...offerItems, ...untrackedItems];
   }, [offers, untrackedRows, searchTerm, statusFilter]);
+
+  const statusFilterOptions = useMemo(() => {
+    const seenLabels = new Set<string>();
+    if (untrackedRows.length > 0) seenLabels.add(statusLabel('no_offer_letter'));
+    offers.forEach(o => seenLabels.add(statusLabel(o.status)));
+    const order = ['No Offer Letter', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Admin Approval', 'Rejected', 'Active', 'Uploaded'];
+    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
+  }, [offers, untrackedRows]);
 
   const OFFER_SORT_OPTIONS: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
@@ -338,13 +346,9 @@ export function OfferLetterReview() {
                   onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
                   className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 appearance-none cursor-pointer font-medium">
                   <option value="all">All Statuses</option>
-                  <option value="no_offer_letter">No Offer Letter</option>
-                  <option value="draft">Draft</option>
-                  <option value="pending_offer">Offer Sent</option>
-                  <option value="offer_sent">Sent (Opened)</option>
-                  <option value="offer_accepted">Accepted — Review Needed</option>
-                  <option value="offer_rejected">Rejected</option>
-                  <option value="approved">Approved</option>
+                  {statusFilterOptions.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
                   <Filter className="h-3.5 w-3.5" />

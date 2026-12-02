@@ -22,6 +22,25 @@ import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLette
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 
+const OFFER_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  pending_offer: 'Offer Sent',
+  offer_sent: 'Offer Sent',
+  viewed: 'Viewed',
+  employee_signed: 'Awaiting Approval',
+  offer_accepted: 'Awaiting Approval',
+  offer_rejected: 'Offer Rejected',
+  rejected: 'Offer Rejected',
+  manually_uploaded: 'Uploaded',
+};
+
+function getEmployeeStatusLabel(emp: { status: string; offerStatus?: string | null }): string {
+  if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
+    return OFFER_STATUS_LABELS[emp.offerStatus];
+  }
+  return emp.status === 'active' ? 'Active' : 'Inactive';
+}
+
 const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
   { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
   { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
@@ -29,13 +48,9 @@ const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
   { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
   { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
   { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
-  { label: 'Join Date Newest', sortBy: 'joinedOn', sortOrder: 'desc' },
-  { label: 'Join Date Oldest', sortBy: 'joinedOn', sortOrder: 'asc' },
-  { label: 'Type A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
-  { label: 'Type Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
 ];
 const EMPLOYEE_SORT_LABELS: Record<string, string> = {
-  firstName: 'First Name', lastName: 'Last Name', email: 'Email', joinedOn: 'Join Date', employeeType: 'Type',
+  firstName: 'First Name', lastName: 'Last Name', email: 'Email',
 };
 
 export function EmployeeManagement() {
@@ -203,12 +218,15 @@ export function EmployeeManagement() {
   const filteredEmployees = employees.filter(emp => {
     const matchesSearch = `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' ||
-      (statusFilter === 'active' && emp.status === 'active' && !emp.offerStatus) ||
-      (statusFilter === 'inactive' && emp.status === 'inactive' && !emp.offerStatus) ||
-      (emp.offerStatus && statusFilter === emp.offerStatus);
+    const matchesStatus = statusFilter === 'all' || getEmployeeStatusLabel(emp) === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  const statusFilterOptions = useMemo(() => {
+    const seenLabels = new Set(employees.map(getEmployeeStatusLabel));
+    const order = ['Active', 'Inactive', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Approval', 'Offer Rejected', 'Uploaded'];
+    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
+  }, [employees]);
 
   const sortedEmployees = useMemo(
     () => sortItems(filteredEmployees, sortBy, sortOrder, (emp, key) => (emp as any)[key] ?? ''),
@@ -385,6 +403,13 @@ export function EmployeeManagement() {
   };
 
   function renderStatusBadge(emp: Employee) {
+    if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
+      return (
+        <Badge variant="outline" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+          {OFFER_STATUS_LABELS[emp.offerStatus]}
+        </Badge>
+      );
+    }
     return (
       <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
         {emp.status === 'active' ? 'Active' : 'Inactive'}
@@ -579,14 +604,9 @@ export function EmployeeManagement() {
                     className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all appearance-none cursor-pointer font-medium"
                   >
                     <option value="all">All Statuses</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    {isOfferLetterEnabled && <>
-                      <option value="pending_offer">Offer Sent</option>
-                      <option value="offer_sent">Offer Sent</option>
-                      <option value="offer_accepted">Awaiting Approval</option>
-                      <option value="offer_rejected">Offer Rejected</option>
-                    </>}
+                    {statusFilterOptions.map(o => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
                   </select>
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
                     <Filter className="h-3.5 w-3.5" />

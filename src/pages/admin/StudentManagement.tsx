@@ -489,7 +489,7 @@ export function StudentManagement() {
   const [sortBy, setSortBy] = useState('firstName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
-  const sortLabels: Record<string, string> = { firstName: 'First Name', lastName: 'Last Name', email: 'Email', classroom: 'Classroom', parent: 'Parent', progress: 'Progress', status: 'Status' };
+  const sortLabels: Record<string, string> = { firstName: 'First Name', lastName: 'Last Name', email: 'Email', classroom: 'Classroom', parent: 'Parent', progress: 'Progress' };
   const sortOptions: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
     { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
@@ -502,7 +502,6 @@ export function StudentManagement() {
     { label: 'Parent A-Z', sortBy: 'parent', sortOrder: 'asc' },
     { label: 'Parent Z-A', sortBy: 'parent', sortOrder: 'desc' },
     { label: 'Progress High-Low', sortBy: 'progress', sortOrder: 'desc' },
-    { label: 'Status', sortBy: 'status', sortOrder: 'asc' },
   ];
 
   const filteredAndSortedStudents = useMemo(() =>
@@ -512,7 +511,6 @@ export function StudentManagement() {
       if (key === 'email') return s.parent?.email ?? '';
       if (key === 'classroom') return s.classroom.name;
       if (key === 'parent') return s.parent.name;
-      if (key === 'status') return s.enrollmentStatus;
       if (key === 'progress') return s.enrollmentProgress;
       return s.firstName ?? '';
     }),

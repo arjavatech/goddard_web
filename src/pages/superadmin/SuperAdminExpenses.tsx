@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { MultiFileUpload } from '../../components/admin/MultiFileUpload';
 import { SuperAdminLayout } from './SuperAdminLayout';
+import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 
 const COLORS = ['#0F2D52', '#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
 
@@ -146,7 +147,17 @@ export function SuperAdminExpenses() {
   const [deletedBillUrls, setDeletedBillUrls] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const activeFilterCount = (ledgerSortConfig ? 1 : 0) + (ledgerScopeFilter !== 'all' ? 1 : 0) + (ledgerCategoryFilter !== 'all' ? 1 : 0);
+  const activeFilterCount = (ledgerScopeFilter !== 'all' ? 1 : 0) + (ledgerCategoryFilter !== 'all' ? 1 : 0);
+
+  const expenseSortOptions: SortOption[] = [
+    { label: 'Date Newest', sortBy: 'purchaseDate', sortOrder: 'desc' },
+    { label: 'Date Oldest', sortBy: 'purchaseDate', sortOrder: 'asc' },
+    { label: 'Amount High-Low', sortBy: 'amountSpent', sortOrder: 'desc' },
+    { label: 'Amount Low-High', sortBy: 'amountSpent', sortOrder: 'asc' },
+    { label: 'Item A→Z', sortBy: 'item', sortOrder: 'asc' },
+    { label: 'Item Z→A', sortBy: 'item', sortOrder: 'desc' },
+  ];
+  const expenseSortLabels: Record<string, string> = { purchaseDate: 'Date', amountSpent: 'Amount', item: 'Item' };
 
   const loadData = async () => {
     if (!userData?.schoolId) return;
@@ -536,6 +547,13 @@ export function SuperAdminExpenses() {
                   )}
                 </div>
                 <div className="flex items-center gap-2 w-full md:w-auto">
+                  <SortDropdown
+                    currentSortBy={ledgerSortConfig?.key ?? ''}
+                    currentSortOrder={ledgerSortConfig?.direction ?? 'asc'}
+                    options={expenseSortOptions}
+                    labels={expenseSortLabels}
+                    onSort={(by, order) => { setLedgerSortConfig({ key: by, direction: order }); setLedgerPage(1); }}
+                  />
                   <Button
                     variant="outline"
                     onClick={() => setShowFilters(prev => !prev)}
@@ -578,30 +596,7 @@ export function SuperAdminExpenses() {
                     </div>
                   )}
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-xs sm:text-sm font-medium text-slate-500">Sort By</label>
-                      <select
-                        value={ledgerSortConfig ? `${ledgerSortConfig.key}-${ledgerSortConfig.direction}` : 'default'}
-                        onChange={e => {
-                          if (e.target.value === 'default') {
-                            setLedgerSortConfig(null);
-                          } else {
-                            const [key, direction] = e.target.value.split('-');
-                            setLedgerSortConfig({ key, direction: direction as 'asc' | 'desc' });
-                          }
-                          setLedgerPage(1);
-                        }}
-                        className="w-full px-3 py-2.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-[#0F2D52]"
-                      >
-                        <option value="default">Default Sort</option>
-                        <option value="purchaseDate-desc">Date (Newest)</option>
-                        <option value="purchaseDate-asc">Date (Oldest)</option>
-                        <option value="amountSpent-desc">Amount (High-Low)</option>
-                        <option value="amountSpent-asc">Amount (Low-High)</option>
-                      </select>
-                    </div>
-
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label className="text-xs sm:text-sm font-medium text-slate-500">Scope</label>
                       <select
