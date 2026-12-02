@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { CalendarDays, Clock3, Download, FileText, Grid2X2, List, Loader2, Users } from 'lucide-react';
 import { TapTimeService } from '../../services/api/tapTime';
+import { SortDropdown, SortOption, sortItems } from '../../components/ui/sort-dropdown';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
 import { useUserContext } from '../../contexts/UserContext';
@@ -41,6 +42,23 @@ export function SalaryReport() {
   // Pagination state
   const [currentItemsPerPage, setCurrentItemsPerPage] = usePageSize('salary-report-current', 10);
   const [historyItemsPerPage, setHistoryItemsPerPage] = usePageSize('salary-report-history', 10);
+
+  const [sortBy, setSortBy] = useState('last_name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const sortOptions: SortOption[] = [
+    { label: 'Last Name A→Z',        sortBy: 'last_name',  sortOrder: 'asc'  },
+    { label: 'Last Name Z→A',        sortBy: 'last_name',  sortOrder: 'desc' },
+    { label: 'First Name A→Z',       sortBy: 'first_name', sortOrder: 'asc'  },
+    { label: 'First Name Z→A',       sortBy: 'first_name', sortOrder: 'desc' },
+    { label: 'Days High→Low',        sortBy: 'days',       sortOrder: 'desc' },
+    { label: 'Days Low→High',        sortBy: 'days',       sortOrder: 'asc'  },
+    { label: 'Time Worked High→Low', sortBy: 'worked',     sortOrder: 'desc' },
+    { label: 'Time Worked Low→High', sortBy: 'worked',     sortOrder: 'asc'  },
+  ];
+  const sortLabels: Record<string, string> = {
+    last_name: 'Last Name', first_name: 'First Name', days: 'Days', worked: 'Time Worked',
+  };
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
@@ -132,13 +150,33 @@ export function SalaryReport() {
 
   const report = selected || current;
 
+  const sortedItems = useMemo(() =>
+    sortItems(report?.items ?? [], sortBy, sortOrder, (item, key) => {
+      if (key === 'first_name') return item.first_name || '';
+      if (key === 'last_name')  return item.last_name  || '';
+      if (key === 'days')       return item.days ?? 0;
+      if (key === 'worked')     return item.time_worked || '';
+      return item.name || '';
+    }),
+  [report?.items, sortBy, sortOrder]);
+
+  const sortedHistoryItems = useMemo(() =>
+    sortItems(selected?.items ?? [], sortBy, sortOrder, (item, key) => {
+      if (key === 'first_name') return item.first_name || '';
+      if (key === 'last_name')  return item.last_name  || '';
+      if (key === 'days')       return item.days ?? 0;
+      if (key === 'worked')     return item.time_worked || '';
+      return item.name || '';
+    }),
+  [selected?.items, sortBy, sortOrder]);
+
   // Current Period tab pagination
   const {
     currentPage,
     totalPages: currentTotalPages,
     paginatedData: paginatedItems,
     setCurrentPage: setCurrentPageItems,
-  } = usePagination({ data: report?.items ?? [], itemsPerPage: currentItemsPerPage });
+  } = usePagination({ data: sortedItems, itemsPerPage: currentItemsPerPage });
 
   // History tab pagination
   const {
@@ -172,7 +210,7 @@ export function SalaryReport() {
     totalPages: historyDetailTotalPages,
     paginatedData: paginatedHistoryDetailItems,
     setCurrentPage: setHistoryDetailPage,
-  } = usePagination({ data: selected?.items ?? [], itemsPerPage: currentItemsPerPage });
+  } = usePagination({ data: sortedHistoryItems, itemsPerPage: currentItemsPerPage });
 
   useEffect(() => { setHistoryDetailPage(1); }, [selected?.period?.start_date, setHistoryDetailPage]);
 
@@ -261,7 +299,10 @@ export function SalaryReport() {
                                   <button type="button" onClick={() => setView('table')} className={`flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${view === 'table' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}><List className="h-3.5 w-3.5" />Table</button>
                                   <button type="button" onClick={() => setView('grid')} className={`flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${view === 'grid' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}><Grid2X2 className="h-3.5 w-3.5" />Cards</button>
                                 </div>
-                                <PageSizeSelector pageSize={currentItemsPerPage} onPageSizeChange={handleCurrentPageSizeChangeView} />
+                                <div className="flex items-center gap-2">
+                                  <SortDropdown currentSortBy={sortBy} currentSortOrder={sortOrder} options={sortOptions} labels={sortLabels} onSort={(by, order) => { setSortBy(by); setSortOrder(order); }} />
+                                  <PageSizeSelector pageSize={currentItemsPerPage} onPageSizeChange={handleCurrentPageSizeChangeView} />
+                                </div>
                               </div>
                               {view === 'grid' ? (
                                 <>
@@ -341,7 +382,10 @@ export function SalaryReport() {
                               <button type="button" onClick={() => setHistoryView('table')} className={`flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${historyView === 'table' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}><List className="h-3.5 w-3.5" />Table</button>
                               <button type="button" onClick={() => setHistoryView('grid')} className={`flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${historyView === 'grid' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}><Grid2X2 className="h-3.5 w-3.5" />Cards</button>
                             </div>
-                            <PageSizeSelector pageSize={currentItemsPerPage} onPageSizeChange={handleCurrentPageSizeChange} />
+                            <div className="flex items-center gap-2">
+                              <SortDropdown currentSortBy={sortBy} currentSortOrder={sortOrder} options={sortOptions} labels={sortLabels} onSort={(by, order) => { setSortBy(by); setSortOrder(order); }} />
+                              <PageSizeSelector pageSize={currentItemsPerPage} onPageSizeChange={handleCurrentPageSizeChange} />
+                            </div>
                           </div>
                           {historyView === 'grid' ? (
                             <>
