@@ -975,43 +975,34 @@ export function ParentManagement() {
                 </TabsList>
               </Tabs>
               
-              {/* Search Bar */}
-              <div className="relative mb-3">
-                <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
-                <Input 
-                  placeholder="Search parents by name or email..." 
-                  className="pl-9 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all" 
-                  value={searchQuery} 
-                  onChange={e => setSearchQuery(e.target.value)} 
-                />
-              </div>
-
-              {/* Filters */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Signup Status</label>
-                  <Select value={signupFilter} onValueChange={setSignupFilter}>
-                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                      <SelectValue placeholder="Signup status" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                      <SelectItem value="all" className="cursor-pointer text-xs">All Signup Statuses</SelectItem>
-                      <SelectItem value="Signed" className="cursor-pointer text-xs">Signed</SelectItem>
-                      <SelectItem value="Not Signed" className="cursor-pointer text-xs">Not Signed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Sort By</label>
-                  <SortDropdown
-                    currentSortBy={sortBy}
-                    currentSortOrder={sortOrder}
-                    options={sortOptions}
-                    labels={sortLabels}
-                    onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
-                    className="w-full justify-between rounded-xl border-slate-200 text-xs font-semibold bg-white hover:bg-slate-50 focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]"
+              {/* Search + Status Filter + Sort */}
+              <div className="flex items-center gap-2 mb-3">
+                <div className="relative flex-1 min-w-0">
+                  <Search className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
+                  <Input
+                    placeholder="Search parents by name or email..."
+                    className="pl-9 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
                   />
                 </div>
+                <Select value={signupFilter} onValueChange={setSignupFilter}>
+                  <SelectTrigger className="w-44 h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                    <SelectValue placeholder="All Signup Statuses" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                    <SelectItem value="all" className="cursor-pointer text-xs">All Signup Statuses</SelectItem>
+                    <SelectItem value="Signed" className="cursor-pointer text-xs">Signed</SelectItem>
+                    <SelectItem value="Not Signed" className="cursor-pointer text-xs">Not Signed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={sortOptions}
+                  labels={sortLabels}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
+                />
               </div>
             </div>
 
