@@ -232,12 +232,12 @@ export function OfferLetterReview() {
 
     const offerItems: TableItem[] = offers
       .filter(o => {
-        const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
+        const matchesStatus = statusFilter === 'all' || statusLabel(o.status) === statusFilter;
         return matchesStatus && matchName(o.firstName, o.lastName, o.email);
       })
       .map(o => ({ type: 'offer', data: o }));
 
-    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'no_offer_letter')
+    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'No Offer Letter')
       ? untrackedRows
           .filter(r => matchName(r.firstName, r.lastName, r.email))
           .map(r => ({ type: 'untracked', data: r }))
@@ -247,19 +247,11 @@ export function OfferLetterReview() {
   }, [offers, untrackedRows, searchTerm, statusFilter]);
 
   const statusFilterOptions = useMemo(() => {
-    const statusLabels: Record<string, string> = {
-      no_offer_letter: 'No Offer Letter',
-      draft: 'Draft',
-      pending_offer: 'Offer Sent',
-      offer_sent: 'Sent (Opened)',
-      offer_accepted: 'Accepted — Review Needed',
-      offer_rejected: 'Rejected',
-      approved: 'Approved',
-    };
-    const seen = new Set<string>(offers.map(o => o.status).filter(Boolean));
-    if (untrackedRows.length > 0) seen.add('no_offer_letter');
-    const order = ['no_offer_letter', 'draft', 'pending_offer', 'offer_sent', 'offer_accepted', 'offer_rejected', 'approved'];
-    return order.filter(v => seen.has(v)).map(v => ({ value: v, label: statusLabels[v] }));
+    const seenLabels = new Set<string>();
+    if (untrackedRows.length > 0) seenLabels.add(statusLabel('no_offer_letter'));
+    offers.forEach(o => seenLabels.add(statusLabel(o.status)));
+    const order = ['No Offer Letter', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Admin Approval', 'Rejected', 'Active', 'Uploaded'];
+    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
   }, [offers, untrackedRows]);
 
   const OFFER_SORT_OPTIONS: SortOption[] = [

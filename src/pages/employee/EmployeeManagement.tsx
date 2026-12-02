@@ -22,6 +22,25 @@ import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLette
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 
+const OFFER_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  pending_offer: 'Offer Sent',
+  offer_sent: 'Offer Sent',
+  viewed: 'Viewed',
+  employee_signed: 'Awaiting Approval',
+  offer_accepted: 'Awaiting Approval',
+  offer_rejected: 'Offer Rejected',
+  rejected: 'Offer Rejected',
+  manually_uploaded: 'Uploaded',
+};
+
+function getEmployeeStatusLabel(emp: { status: string; offerStatus?: string | null }): string {
+  if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
+    return OFFER_STATUS_LABELS[emp.offerStatus];
+  }
+  return emp.status === 'active' ? 'Active' : 'Inactive';
+}
+
 const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
   { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
   { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
@@ -199,29 +218,14 @@ export function EmployeeManagement() {
   const filteredEmployees = employees.filter(emp => {
     const matchesSearch = `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' ||
-      (statusFilter === 'active' && emp.status === 'active' && !emp.offerStatus) ||
-      (statusFilter === 'inactive' && emp.status === 'inactive' && !emp.offerStatus) ||
-      (emp.offerStatus && statusFilter === emp.offerStatus);
+    const matchesStatus = statusFilter === 'all' || getEmployeeStatusLabel(emp) === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   const statusFilterOptions = useMemo(() => {
-    const statusLabels: Record<string, string> = {
-      active: 'Active',
-      inactive: 'Inactive',
-      pending_offer: 'Offer Sent',
-      offer_sent: 'Offer Sent',
-      offer_accepted: 'Awaiting Approval',
-      offer_rejected: 'Offer Rejected',
-    };
-    const seen = new Set<string>();
-    employees.forEach(emp => {
-      if (emp.offerStatus) seen.add(emp.offerStatus);
-      else if (emp.status) seen.add(emp.status);
-    });
-    const order = ['active', 'inactive', 'pending_offer', 'offer_sent', 'offer_accepted', 'offer_rejected'];
-    return order.filter(v => seen.has(v)).map(v => ({ value: v, label: statusLabels[v] }));
+    const seenLabels = new Set(employees.map(getEmployeeStatusLabel));
+    const order = ['Active', 'Inactive', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Approval', 'Offer Rejected', 'Uploaded'];
+    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
   }, [employees]);
 
   const sortedEmployees = useMemo(
@@ -399,16 +403,10 @@ export function EmployeeManagement() {
   };
 
   function renderStatusBadge(emp: Employee) {
-    const offerLabels: Record<string, string> = {
-      pending_offer: 'Offer Sent',
-      offer_sent: 'Offer Sent',
-      offer_accepted: 'Awaiting Approval',
-      offer_rejected: 'Offer Rejected',
-    };
-    if (emp.offerStatus && offerLabels[emp.offerStatus]) {
+    if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
       return (
         <Badge variant="outline" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
-          {offerLabels[emp.offerStatus]}
+          {OFFER_STATUS_LABELS[emp.offerStatus]}
         </Badge>
       );
     }
