@@ -97,7 +97,7 @@ export function WeeklyReport() {
       startY: 104,
       head: [['Employee', 'PIN', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Total Hours', 'Overtime']],
       body: reportData.items.map((item: any) => [
-        item.name || '—',
+        item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—',
         item.pin || '—',
         item.mon,
         item.tue,
@@ -341,7 +341,7 @@ export function WeeklyReport() {
                                               const hasOvertime = item.overtime_hours !== '00:00';
                                               return (
                                                 <tr key={idx} className="border-b border-slate-50 transition-colors hover:bg-[#F8FAFC]">
-                                                  <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.name || '—'}</td>
+                                                  <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</td>
                                                   <td className="px-4 py-4 text-slate-600">{item.pin || '—'}</td>
                                                   {DAY_KEYS.map((day, idx) => (
                                                     <td key={day} className={`px-4 py-4 ${idx >= completedWeekdays ? 'text-slate-300' : 'text-slate-600'}`}>
@@ -547,7 +547,7 @@ export function WeeklyReport() {
                                       const hasOvertime = item.overtime_hours !== '00:00';
                                       return (
                                         <tr key={idx} className="border-b border-slate-50 transition-colors hover:bg-[#F8FAFC]">
-                                          <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.name || '—'}</td>
+                                          <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</td>
                                           <td className="px-4 py-4 text-slate-600">{item.pin || '—'}</td>
                                           <td className="px-4 py-4 text-slate-600">{item.mon}</td>
                                           <td className="px-4 py-4 text-slate-600">{item.tue}</td>
@@ -616,7 +616,7 @@ function WeeklyCard({ item, completedWeekdays = 5 }: { item: any; completedWeekd
     <div className="rounded-2xl border border-slate-100 p-4 sm:p-5 shadow-xs transition-all hover:shadow-md bg-white overflow-hidden">
       {/* Section 1: Employee Name + PIN */}
       <div className="min-w-0 mb-4">
-        <p className="font-bold text-[#0F2D52] truncate text-sm">{item.name || '—'}</p>
+        <p className="font-bold text-[#0F2D52] truncate text-sm">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</p>
         <p className="text-xs text-slate-500 mt-1">PIN: {item.pin || '—'}</p>
       </div>
 

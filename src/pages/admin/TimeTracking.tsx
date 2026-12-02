@@ -126,8 +126,10 @@ export function TimeTracking() {
 
   // Sort options
   const sortOptions: SortOption[] = [
-    { label: 'Name A–Z',             sortBy: 'name',     sortOrder: 'asc' },
-    { label: 'Name Z–A',             sortBy: 'name',     sortOrder: 'desc' },
+    { label: 'Name A→Z',             sortBy: 'name',     sortOrder: 'asc' },
+    { label: 'Name Z→A',             sortBy: 'name',     sortOrder: 'desc' },
+    { label: 'Email A→Z',            sortBy: 'email',    sortOrder: 'asc' },
+    { label: 'Email Z→A',            sortBy: 'email',    sortOrder: 'desc' },
     { label: 'Date Newest',          sortBy: 'date',     sortOrder: 'desc' },
     { label: 'Date Oldest',          sortBy: 'date',     sortOrder: 'asc' },
     { label: 'Check In Earliest',    sortBy: 'check_in', sortOrder: 'asc' },
@@ -136,7 +138,7 @@ export function TimeTracking() {
     { label: 'Time Worked Low–High', sortBy: 'worked',   sortOrder: 'asc' },
   ];
   const sortLabels: Record<string, string> = {
-    name: 'Name', date: 'Date', check_in: 'Check In', worked: 'Time Worked',
+    name: 'Name', email: 'Email', date: 'Date', check_in: 'Check In', worked: 'Time Worked',
   };
 
   // Helper function for multi-select dropdown
@@ -231,6 +233,7 @@ export function TimeTracking() {
       if (key === 'date')     return item.date || '';
       if (key === 'check_in') return item.check_in_time || '';
       if (key === 'worked')   return item.time_worked || '';
+      if (key === 'email')    return item.email || '';
       return item.name || '';
     }),
   [filtered, sortBy, sortOrder]);

@@ -4,6 +4,7 @@ import { Link2, Loader2, RefreshCw, Search } from 'lucide-react';
 import { Loading } from '../../components/ui/loading';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useUserContext } from '../../contexts/UserContext';
 import { authedFetch, z } from '../../services/api/common';
@@ -32,6 +33,20 @@ type TapTimeUser = {
 
 const responseSchema = z.object({ items: z.array(z.any()) });
 
+const MAPPING_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'first_name',      sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'first_name',      sortOrder: 'desc' },
+  { label: 'Last Name A→Z',  sortBy: 'last_name',       sortOrder: 'asc' },
+  { label: 'Last Name Z→A',  sortBy: 'last_name',       sortOrder: 'desc' },
+  { label: 'Email A→Z',      sortBy: 'email',           sortOrder: 'asc' },
+  { label: 'Email Z→A',      sortBy: 'email',           sortOrder: 'desc' },
+  { label: 'Role A→Z',       sortBy: 'role',            sortOrder: 'asc' },
+  { label: 'Mapped First',   sortBy: 'mapping_status',  sortOrder: 'asc' },
+];
+const MAPPING_SORT_LABELS: Record<string, string> = {
+  first_name: 'First Name', last_name: 'Last Name', email: 'Email', role: 'Role', mapping_status: 'Status',
+};
+
 export function TapTimeUserMapping() {
   const { userData } = useUserContext();
   const schoolId = userData?.schoolId;
@@ -39,6 +54,8 @@ export function TapTimeUserMapping() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<string>('first_name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [selected, setSelected] = useState<GoddardUser | null>(null);
   const [tapTimeUsers, setTapTimeUsers] = useState<TapTimeUser[]>([]);
   const [loadingTapTimeUsers, setLoadingTapTimeUsers] = useState(false);
@@ -154,6 +171,11 @@ export function TapTimeUserMapping() {
     return items.filter((item) => `${item.first_name} ${item.last_name} ${item.email} ${item.role}`.toLowerCase().includes(needle));
   }, [items, query]);
 
+  const sortedRows = useMemo(
+    () => sortItems(rows, sortBy, sortOrder, (item, key) => (item as any)[key] ?? ''),
+    [rows, sortBy, sortOrder]
+  );
+
   const candidates = useMemo(() => {
     const needle = tapTimeQuery.trim().toLowerCase();
     if (!needle) return tapTimeUsers;
@@ -183,14 +205,23 @@ export function TapTimeUserMapping() {
 
           <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
             <div className="border-b border-slate-100 bg-slate-50/50 p-5">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-lg font-bold text-[#0F2D52]">Goddard users</h2>
                 <p className="text-sm text-slate-500">Employees and Admins eligible for manual mapping.</p>
               </div>
-              <div className="relative w-full sm:max-w-sm">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                <Input className="pl-9" placeholder="Search users..." value={query} onChange={(event) => setQuery(event.target.value)} />
+              <div className="flex items-center gap-2">
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={MAPPING_SORT_OPTIONS}
+                  labels={MAPPING_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
+                />
+                <div className="relative w-full sm:max-w-sm">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                  <Input className="pl-9" placeholder="Search users..." value={query} onChange={(event) => setQuery(event.target.value)} />
+                </div>
               </div>
             </div>
             </div>
@@ -199,7 +230,7 @@ export function TapTimeUserMapping() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-slate-50/80 text-left"><tr>{['User', 'Contact', 'Status', 'TapTime mapping', 'Action'].map(header => <th key={header} className="border-y border-slate-200/85 p-4 text-xs font-bold uppercase tracking-wider text-slate-500">{header}</th>)}</tr></thead>
-                  <tbody>{rows.map((item) => {
+                  <tbody>{sortedRows.map((item) => {
                     const mapped = item.mapping_status === 'mapped';
                     return <tr className="border-b border-slate-50 transition-colors hover:bg-[#F8FAFC]" key={item.user_id}>
                       <td className="p-4 font-bold text-[#0F2D52]">{item.first_name} {item.last_name}<div className="mt-1 text-xs font-medium text-slate-400">{item.role}</div></td>

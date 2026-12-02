@@ -486,13 +486,17 @@ export function StudentManagement() {
     });
   }, [activeTab, activeStudents, archivedStudents, searchQuery, formFilter, statusFilter, classroomFilter, yearFilter]);
 
-  const [sortBy, setSortBy] = useState('name');
+  const [sortBy, setSortBy] = useState('firstName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
-  const sortLabels: Record<string, string> = { name: 'Name', classroom: 'Classroom', parent: 'Parent', progress: 'Progress', status: 'Status' };
+  const sortLabels: Record<string, string> = { firstName: 'First Name', lastName: 'Last Name', email: 'Email', classroom: 'Classroom', parent: 'Parent', progress: 'Progress', status: 'Status' };
   const sortOptions: SortOption[] = [
-    { label: 'Name A-Z', sortBy: 'name', sortOrder: 'asc' },
-    { label: 'Name Z-A', sortBy: 'name', sortOrder: 'desc' },
+    { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
+    { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
+    { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' },
+    { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
+    { label: 'Parent Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+    { label: 'Parent Email Z→A', sortBy: 'email', sortOrder: 'desc' },
     { label: 'Classroom A-Z', sortBy: 'classroom', sortOrder: 'asc' },
     { label: 'Classroom Z-A', sortBy: 'classroom', sortOrder: 'desc' },
     { label: 'Parent A-Z', sortBy: 'parent', sortOrder: 'asc' },
@@ -503,11 +507,14 @@ export function StudentManagement() {
 
   const filteredAndSortedStudents = useMemo(() =>
     sortItems(filteredStudents, sortBy, sortOrder, (s, key) => {
+      if (key === 'firstName') return s.firstName ?? '';
+      if (key === 'lastName') return s.lastName ?? '';
+      if (key === 'email') return s.parent?.email ?? '';
       if (key === 'classroom') return s.classroom.name;
       if (key === 'parent') return s.parent.name;
       if (key === 'status') return s.enrollmentStatus;
       if (key === 'progress') return s.enrollmentProgress;
-      return `${s.firstName} ${s.lastName}`;
+      return s.firstName ?? '';
     }),
   [filteredStudents, sortBy, sortOrder]);
 
@@ -561,7 +568,7 @@ export function StudentManagement() {
           <AvatarInitials initials={`${student.firstName[0]}${student.lastName[0]}`} className="mr-3 bg-[#044ba0] text-white font-bold" />
           <div className="min-w-0">
             <Link to={`/admin/parents/${student.parent.id}?childId=${student.id}`} state={{ fromStudents: true, selectedChildId: student.id }} className="font-bold text-slate-900 hover:text-[#0F2D52] hover:underline transition-colors block truncate text-sm">
-              {student.firstName.charAt(0).toUpperCase() + student.firstName.slice(1)} {student.lastName.charAt(0).toUpperCase() + student.lastName.slice(1)}
+              {student.firstName} {student.lastName}
             </Link>
           </div>
         </div>
@@ -1174,7 +1181,7 @@ export function StudentManagement() {
                               state={{ fromStudents: true, selectedChildId: student.id }}
                               className="font-bold text-sm text-slate-900 hover:text-[#0F2D52] hover:underline block truncate leading-tight"
                             >
-                              {student.firstName.charAt(0).toUpperCase() + student.firstName.slice(1)} {student.lastName.charAt(0).toUpperCase() + student.lastName.slice(1)}
+                              {student.firstName} {student.lastName}
                             </Link>
                             <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{student.classroom.name}</p>
                           </div>

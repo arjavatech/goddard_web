@@ -205,7 +205,7 @@ export function Settings() {
   };
 
   return (
-    
+
       <div className="mx-auto mt-4 w-full max-w-7xl space-y-6 px-2 py-4 sm:mt-6 sm:px-4 sm:py-6">
         <div className="rounded-2xl border border-slate-100 bg-white px-6 py-5 shadow-sm">
           <div className="flex items-center gap-3">
@@ -244,6 +244,6 @@ export function Settings() {
           />
         </div>
       </div>
-    
+
   );
 }

@@ -102,7 +102,7 @@ export function SalaryReport() {
       startY: 104,
       head: [['Employee', 'PIN', 'Days', 'Time Worked', 'Total Hours']],
       body: reportData.items.map((item: any) => [
-        item.name || '—',
+        item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—',
         item.pin || '—',
         String(item.days),
         item.time_worked,
@@ -298,7 +298,7 @@ export function SalaryReport() {
                                       {paginatedItems.length ? (
                                         paginatedItems.map((item: any, idx: number) => (
                                           <tr key={idx} className="border-b border-slate-50 transition-colors hover:bg-[#F8FAFC]">
-                                            <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.name || '—'}</td>
+                                            <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</td>
                                             <td className="px-4 py-4 text-slate-600">{item.pin || '—'}</td>
                                             <td className="px-4 py-4 text-slate-600">{item.days}</td>
                                             <td className="px-4 py-4 font-semibold text-slate-700">{item.time_worked}</td>
@@ -378,7 +378,7 @@ export function SalaryReport() {
                                   {paginatedHistoryDetailItems.length ? (
                                     paginatedHistoryDetailItems.map((item: any, idx: number) => (
                                       <tr key={idx} className="border-b border-slate-50 transition-colors hover:bg-[#F8FAFC]">
-                                        <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.name || '—'}</td>
+                                        <td className="px-4 py-4 font-medium text-[#0F2D52]">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</td>
                                         <td className="px-4 py-4 text-slate-600">{item.pin || '—'}</td>
                                         <td className="px-4 py-4 text-slate-600">{item.days}</td>
                                         <td className="px-4 py-4 font-semibold text-slate-700">{item.time_worked}</td>
@@ -525,7 +525,7 @@ function SalaryCard({ item }: { item: any }) {
   return (
     <div className="rounded-2xl border border-slate-100 p-4 sm:p-5 shadow-xs transition-all hover:shadow-md bg-white overflow-hidden">
       <div className="min-w-0">
-        <p className="font-bold text-[#0F2D52] truncate">{item.name || '—'}</p>
+        <p className="font-bold text-[#0F2D52] truncate">{item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—'}</p>
       </div>
       <dl className="mt-4 grid gap-2 border-t border-slate-100 pt-3 text-xs sm:text-sm text-slate-600">
         <div className="flex justify-between gap-2 min-w-0">

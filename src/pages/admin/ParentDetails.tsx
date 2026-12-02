@@ -842,12 +842,12 @@ export function ParentDetails() {
                 const primaryEmail = parent.primaryParentEmail;
                 const isPrimaryParent = parent.email === primaryEmail;
                 
-                const primaryData = isPrimaryParent ? 
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } : 
+                const primaryData = isPrimaryParent ?
+                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
                   { name: parent.additionalParentName || 'Primary Parent', email: parent.additionalParentEmail || '' };
-                  
-                const secondaryData = !isPrimaryParent ? 
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } : 
+
+                const secondaryData = !isPrimaryParent ?
+                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
                   (parent.additionalParentEmail ? { name: parent.additionalParentName || 'Secondary Parent', email: parent.additionalParentEmail } : null);
 
                 return (

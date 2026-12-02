@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { DataTable } from '../../components/ui/data-table';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { StatCard } from '../../components/ui/stat-card';
 import { useToast } from '../../contexts/ToastContext';
@@ -81,6 +82,8 @@ export function OfferLetterReview() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('offerLetterReview', 10);
+  const [sortBy, setSortBy] = useState<string>('firstName');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // ── Upload PDF ────────────────────────────────────────────────────────────
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -243,8 +246,30 @@ export function OfferLetterReview() {
     return [...offerItems, ...untrackedItems];
   }, [offers, untrackedRows, searchTerm, statusFilter]);
 
-  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
-  const paginated = filteredItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const OFFER_SORT_OPTIONS: SortOption[] = [
+    { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
+    { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
+    { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' },
+    { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
+    { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+    { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+    { label: 'Date Newest', sortBy: 'createdAt', sortOrder: 'desc' },
+    { label: 'Date Oldest', sortBy: 'createdAt', sortOrder: 'asc' },
+  ];
+  const OFFER_SORT_LABELS: Record<string, string> = {
+    firstName: 'First Name', lastName: 'Last Name', email: 'Email', createdAt: 'Date',
+  };
+
+  const sortedItems = useMemo(
+    () => sortItems(filteredItems, sortBy, sortOrder, (item, key) => {
+      const d = item.data;
+      if (key === 'createdAt') return item.type === 'offer' ? (item.data as any).createdAt ?? '' : '';
+      return (d as any)[key] ?? '';
+    }),
+    [filteredItems, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sortedItems.length / itemsPerPage);
+  const paginated = sortedItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalOffers = offers.length;
   const sentPending = offers.filter(o => o.status === 'offer_sent' || o.status === 'pending_offer').length;
@@ -293,7 +318,7 @@ export function OfferLetterReview() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">All Offer Letters</h2>
-                <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {filteredItems.length} of {totalOffers + untrackedRows.length}</p>
+                <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {sortedItems.length} of {totalOffers + untrackedRows.length}</p>
               </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -325,6 +350,13 @@ export function OfferLetterReview() {
                   <Filter className="h-3.5 w-3.5" />
                 </div>
               </div>
+              <SortDropdown
+                currentSortBy={sortBy}
+                currentSortOrder={sortOrder}
+                options={OFFER_SORT_OPTIONS}
+                labels={OFFER_SORT_LABELS}
+                onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+              />
             </div>
           </div>
 
@@ -335,7 +367,7 @@ export function OfferLetterReview() {
             emptyMessage="No offer letters found."
             currentPage={currentPage}
             totalPages={totalPages}
-            totalItems={filteredItems.length}
+            totalItems={sortedItems.length}
             itemsPerPage={itemsPerPage}
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}

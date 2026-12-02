@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -13,6 +13,7 @@ import { EmployeeService, type Employee } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import { PhoneInput, validatePhoneNumber } from '../../components/ui/phone-input';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
 import { Search, Plus, Edit, Trash2, Eye, MoreHorizontal, Users, UserCheck, Clock, Filter, X, LayoutGrid, List, Upload, Download, AlertCircle, CheckCircle, RefreshCw, KeyRound, FileText, Send } from 'lucide-react';
@@ -20,6 +21,22 @@ import { useNavigate } from 'react-router-dom';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
+
+const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
+  { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' },
+  { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
+  { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+  { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+  { label: 'Join Date Newest', sortBy: 'joinedOn', sortOrder: 'desc' },
+  { label: 'Join Date Oldest', sortBy: 'joinedOn', sortOrder: 'asc' },
+  { label: 'Type A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
+  { label: 'Type Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
+];
+const EMPLOYEE_SORT_LABELS: Record<string, string> = {
+  firstName: 'First Name', lastName: 'Last Name', email: 'Email', joinedOn: 'Join Date', employeeType: 'Type',
+};
 
 export function EmployeeManagement() {
   const navigate = useNavigate();
@@ -63,6 +80,8 @@ export function EmployeeManagement() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem('employeeMgmtViewMode') as 'card' | 'table') || 'table');
+  const [sortBy, setSortBy] = useState<string>('firstName');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -191,8 +210,12 @@ export function EmployeeManagement() {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
-  const paginatedEmployees = filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const sortedEmployees = useMemo(
+    () => sortItems(filteredEmployees, sortBy, sortOrder, (emp, key) => (emp as any)[key] ?? ''),
+    [filteredEmployees, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sortedEmployees.length / itemsPerPage);
+  const paginatedEmployees = sortedEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalEmployees = employees.length;
   const activeEmployees = employees.filter(e => e.status === 'active').length;
@@ -569,6 +592,13 @@ export function EmployeeManagement() {
                     <Filter className="h-3.5 w-3.5" />
                   </div>
                 </div>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={EMPLOYEE_SORT_OPTIONS}
+                  labels={EMPLOYEE_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
               </div>
             </div>
           </div>
@@ -584,7 +614,7 @@ export function EmployeeManagement() {
               onPageChange={setCurrentPage}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
-              totalItems={filteredEmployees.length}
+              totalItems={sortedEmployees.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedEmployees.map((emp) => {
                 const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
@@ -666,7 +696,7 @@ export function EmployeeManagement() {
               emptyMessage="No employees found."
               currentPage={currentPage}
               totalPages={totalPages}
-              totalItems={filteredEmployees.length}
+              totalItems={sortedEmployees.length}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
               onPageChange={setCurrentPage}

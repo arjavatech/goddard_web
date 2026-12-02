@@ -207,9 +207,7 @@ export function SuperAdminLayout({ children }: SuperAdminLayoutProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-slate-900 truncate">
-                          {userData?.firstName && userData?.lastName
-                            ? `${userData.firstName} ${userData.lastName}`
-                            : 'Super Administrator'}
+                          {[userData?.firstName ?? '', userData?.lastName ?? ''].filter(Boolean).join(' ') || 'Super Administrator'}
                         </p>
                         <p className="text-xs text-slate-400 truncate">{userData?.email || 'System SuperAdmin'}</p>
                         <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-500">Super Admin</span>

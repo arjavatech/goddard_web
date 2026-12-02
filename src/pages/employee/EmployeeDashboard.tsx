@@ -144,7 +144,7 @@ export function EmployeeDashboard() {
   };
 
   const employeeName = userData
-    ? [userData.firstName, userData.lastName].filter(Boolean).join(' ') || userData.email || 'Employee'
+    ? `${userData.firstName} ${userData.lastName}` || userData.email || 'Employee'
     : 'Demo Employee';
 
   return (

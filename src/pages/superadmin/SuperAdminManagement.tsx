@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -19,6 +19,7 @@ import {
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
+import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
 import {
   Shield,
   Search,
@@ -47,11 +48,25 @@ interface NetworkError {
   };
 }
 
+const SA_SORT_OPTIONS: SortOption[] = [
+  { label: 'First Name A→Z', sortBy: 'first_name', sortOrder: 'asc' },
+  { label: 'First Name Z→A', sortBy: 'first_name', sortOrder: 'desc' },
+  { label: 'Last Name A→Z', sortBy: 'last_name', sortOrder: 'asc' },
+  { label: 'Last Name Z→A', sortBy: 'last_name', sortOrder: 'desc' },
+  { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
+  { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
+];
+const SA_SORT_LABELS: Record<string, string> = {
+  first_name: 'First Name', last_name: 'Last Name', email: 'Email',
+};
+
 export function SuperAdminManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('superadmin', 8);
+  const [sortBy, setSortBy] = useState<string>('first_name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -124,8 +139,12 @@ export function SuperAdminManagement() {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.ceil(filteredAdmins.length / itemsPerPage);
-  const paginatedAdmins = filteredAdmins.slice(
+  const sortedAdmins = useMemo(
+    () => sortItems(filteredAdmins, sortBy, sortOrder, (admin, key) => (admin as any)[key] ?? ''),
+    [filteredAdmins, sortBy, sortOrder]
+  );
+  const totalPages = Math.ceil(sortedAdmins.length / itemsPerPage);
+  const paginatedAdmins = sortedAdmins.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -430,6 +449,13 @@ export function SuperAdminManagement() {
                   </div>
                 </div>
 
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={SA_SORT_OPTIONS}
+                  labels={SA_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
                 {(searchTerm || statusFilter !== 'all') && (
                   <Button
                     variant="ghost"
@@ -456,7 +482,7 @@ export function SuperAdminManagement() {
               onPageChange={setCurrentPage}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
-              totalItems={filteredAdmins.length}
+              totalItems={sortedAdmins.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedAdmins.map((admin) => {
                 const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
@@ -534,7 +560,7 @@ export function SuperAdminManagement() {
               emptyMessage="No super admins found. Try adjusting your search or filters."
               currentPage={currentPage}
               totalPages={totalPages}
-              totalItems={filteredAdmins.length}
+              totalItems={sortedAdmins.length}
               itemsPerPage={itemsPerPage}
               onPageSizeChange={setItemsPerPage}
               onPageChange={setCurrentPage}

@@ -1043,7 +1043,7 @@ export function EmployeeDetails() {
                 </DialogTitle>
                 <p className="text-xs text-slate-500 mb-3">
                   {offerReviewDialog?.action === 'approve'
-                    ? `Approving will activate ${employee?.firstName} ${employee?.lastName}'s account.`
+                    ? `Approving will activate ${employee?.firstName ?? ''} ${employee?.lastName ?? ''}'s account.`
                     : 'Rejecting will notify the employee.'}
                 </p>
                 {offerReviewDialog?.action === 'reject' && (

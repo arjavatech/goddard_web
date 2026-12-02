@@ -218,18 +218,20 @@ export function ParentManagement() {
     };
   }, []);
   // Sort functionality
-  const [sortBy, setSortBy] = useState('name');
+  const [sortBy, setSortBy] = useState('firstName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const sortOptions = [
-    { label: 'Name (A–Z)', sortBy: 'name', sortOrder: 'asc' as const },
-    { label: 'Name (Z–A)', sortBy: 'name', sortOrder: 'desc' as const },
-    { label: 'Email (A–Z)', sortBy: 'email', sortOrder: 'asc' as const },
-    { label: 'Email (Z–A)', sortBy: 'email', sortOrder: 'desc' as const },
+    { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' as const },
+    { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' as const },
+    { label: 'Last Name A→Z', sortBy: 'lastName', sortOrder: 'asc' as const },
+    { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' as const },
+    { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' as const },
+    { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' as const },
     { label: 'Children (Most)', sortBy: 'children', sortOrder: 'desc' as const },
     { label: 'Children (Least)', sortBy: 'children', sortOrder: 'asc' as const },
   ];
-  const sortLabels: Record<string, string> = { name: 'Name', email: 'Email', children: 'Children' };
+  const sortLabels: Record<string, string> = { firstName: 'First Name', lastName: 'Last Name', email: 'Email', children: 'Children' };
 
   const filteredParents = useMemo(() => {
     const currentParents = activeTab === 'active' ? parents : deactivatedParents;
@@ -244,10 +246,12 @@ export function ParentManagement() {
 
   const sortedParents = useMemo(() =>
     sortItems(filteredParents, sortBy, sortOrder, (p, key) => {
+      if (key === 'firstName') return p.firstName ?? '';
+      if (key === 'lastName') return p.lastName ?? '';
       if (key === 'email') return p.email;
       if (key === 'status') return p.status;
       if (key === 'children') return p.children.length;
-      return `${p.firstName} ${p.lastName}`;
+      return p.firstName ?? '';
     }),
   [filteredParents, sortBy, sortOrder]);
 
@@ -270,11 +274,11 @@ export function ParentManagement() {
           <div className="min-w-0">
             {parent.signupStatus === 'Signed' ? (
               <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="font-bold text-[#0F2D52] hover:underline text-sm block truncate">
-                {parent.firstName.charAt(0).toUpperCase() + parent.firstName.slice(1)} {parent.lastName.charAt(0).toUpperCase() + parent.lastName.slice(1)}
+                {parent.firstName} {parent.lastName}
               </Link>
             ) : (
               <span className="font-bold text-slate-400 cursor-not-allowed text-sm block truncate">
-                {parent.firstName.charAt(0).toUpperCase() + parent.firstName.slice(1)} {parent.lastName.charAt(0).toUpperCase() + parent.lastName.slice(1)}
+                {parent.firstName} {parent.lastName}
               </span>
             )}
           </div>
@@ -1037,11 +1041,11 @@ export function ParentManagement() {
                         <div className="flex-1 overflow-hidden" style={{ minWidth: 'min-content' }}>
                           {parent.signupStatus === 'Signed' ? (
                             <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="font-bold text-sm text-slate-900 hover:text-[#0F2D52] hover:underline block truncate leading-tight">
-                              {parent.firstName.charAt(0).toUpperCase() + parent.firstName.slice(1)} {parent.lastName.charAt(0).toUpperCase() + parent.lastName.slice(1)}
+                              {parent.firstName} {parent.lastName}
                             </Link>
                           ) : (
                             <span className="font-bold text-sm text-slate-400 block truncate leading-tight">
-                              {parent.firstName.charAt(0).toUpperCase() + parent.firstName.slice(1)} {parent.lastName.charAt(0).toUpperCase() + parent.lastName.slice(1)}
+                              {parent.firstName} {parent.lastName}
                             </span>
                           )}
                           <div className="whitespace-nowrap text-[11px] text-slate-400 font-medium mt-0.5 inline-block">{parent.email}</div>

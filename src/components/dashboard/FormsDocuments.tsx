@@ -499,7 +499,7 @@ export function FormsDocuments({
         };
         const prefill: Record<string, string> = {};
         const dob = toYMD(selectedChildDob);
-        const parentName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ');
+        const parentName = `${userData?.firstName} ${userData?.lastName}`;
         const parentNameTitled = parentName.replace(/\b\w/g, c => c.toUpperCase());
         const parentNameUpper  = parentName.toUpperCase();
         if (form.childName)      prefill['child_name']   = form.childName;
