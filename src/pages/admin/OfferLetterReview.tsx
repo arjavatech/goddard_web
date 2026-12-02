@@ -246,6 +246,22 @@ export function OfferLetterReview() {
     return [...offerItems, ...untrackedItems];
   }, [offers, untrackedRows, searchTerm, statusFilter]);
 
+  const statusFilterOptions = useMemo(() => {
+    const statusLabels: Record<string, string> = {
+      no_offer_letter: 'No Offer Letter',
+      draft: 'Draft',
+      pending_offer: 'Offer Sent',
+      offer_sent: 'Sent (Opened)',
+      offer_accepted: 'Accepted — Review Needed',
+      offer_rejected: 'Rejected',
+      approved: 'Approved',
+    };
+    const seen = new Set<string>(offers.map(o => o.status).filter(Boolean));
+    if (untrackedRows.length > 0) seen.add('no_offer_letter');
+    const order = ['no_offer_letter', 'draft', 'pending_offer', 'offer_sent', 'offer_accepted', 'offer_rejected', 'approved'];
+    return order.filter(v => seen.has(v)).map(v => ({ value: v, label: statusLabels[v] }));
+  }, [offers, untrackedRows]);
+
   const OFFER_SORT_OPTIONS: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
     { label: 'First Name Z→A', sortBy: 'firstName', sortOrder: 'desc' },
@@ -338,13 +354,9 @@ export function OfferLetterReview() {
                   onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
                   className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 appearance-none cursor-pointer font-medium">
                   <option value="all">All Statuses</option>
-                  <option value="no_offer_letter">No Offer Letter</option>
-                  <option value="draft">Draft</option>
-                  <option value="pending_offer">Offer Sent</option>
-                  <option value="offer_sent">Sent (Opened)</option>
-                  <option value="offer_accepted">Accepted — Review Needed</option>
-                  <option value="offer_rejected">Rejected</option>
-                  <option value="approved">Approved</option>
+                  {statusFilterOptions.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
                   <Filter className="h-3.5 w-3.5" />

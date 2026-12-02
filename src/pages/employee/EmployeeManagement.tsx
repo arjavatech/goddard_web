@@ -206,6 +206,24 @@ export function EmployeeManagement() {
     return matchesSearch && matchesStatus;
   });
 
+  const statusFilterOptions = useMemo(() => {
+    const statusLabels: Record<string, string> = {
+      active: 'Active',
+      inactive: 'Inactive',
+      pending_offer: 'Offer Sent',
+      offer_sent: 'Offer Sent',
+      offer_accepted: 'Awaiting Approval',
+      offer_rejected: 'Offer Rejected',
+    };
+    const seen = new Set<string>();
+    employees.forEach(emp => {
+      if (emp.offerStatus) seen.add(emp.offerStatus);
+      else if (emp.status) seen.add(emp.status);
+    });
+    const order = ['active', 'inactive', 'pending_offer', 'offer_sent', 'offer_accepted', 'offer_rejected'];
+    return order.filter(v => seen.has(v)).map(v => ({ value: v, label: statusLabels[v] }));
+  }, [employees]);
+
   const sortedEmployees = useMemo(
     () => sortItems(filteredEmployees, sortBy, sortOrder, (emp, key) => (emp as any)[key] ?? ''),
     [filteredEmployees, sortBy, sortOrder]
@@ -381,6 +399,19 @@ export function EmployeeManagement() {
   };
 
   function renderStatusBadge(emp: Employee) {
+    const offerLabels: Record<string, string> = {
+      pending_offer: 'Offer Sent',
+      offer_sent: 'Offer Sent',
+      offer_accepted: 'Awaiting Approval',
+      offer_rejected: 'Offer Rejected',
+    };
+    if (emp.offerStatus && offerLabels[emp.offerStatus]) {
+      return (
+        <Badge variant="outline" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+          {offerLabels[emp.offerStatus]}
+        </Badge>
+      );
+    }
     return (
       <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
         {emp.status === 'active' ? 'Active' : 'Inactive'}
@@ -575,14 +606,9 @@ export function EmployeeManagement() {
                     className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all appearance-none cursor-pointer font-medium"
                   >
                     <option value="all">All Statuses</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    {isOfferLetterEnabled && <>
-                      <option value="pending_offer">Offer Sent</option>
-                      <option value="offer_sent">Offer Sent</option>
-                      <option value="offer_accepted">Awaiting Approval</option>
-                      <option value="offer_rejected">Offer Rejected</option>
-                    </>}
+                    {statusFilterOptions.map(o => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
                   </select>
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
                     <Filter className="h-3.5 w-3.5" />
