@@ -294,10 +294,8 @@ export function EmployeeDueForms() {
     { label: 'Employee Z→A', sortBy: 'employeeName', sortOrder: 'desc' },
     { label: 'Role A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
     { label: 'Role Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
-    { label: 'Due Date Soonest', sortBy: 'dueDate', sortOrder: 'asc' },
-    { label: 'Due Date Latest', sortBy: 'dueDate', sortOrder: 'desc' },
   ];
-  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Employee', employeeType: 'Role', dueDate: 'Due Date' };
+  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Employee', employeeType: 'Role' };
 
   useEffect(() => {
     const sorted = [...filteredFormsData].sort((a, b) => {
@@ -306,7 +304,6 @@ export function EmployeeDueForms() {
         case 'formName': aVal = a.formName; bVal = b.formName; break;
         case 'employeeName': aVal = a.employeeName; bVal = b.employeeName; break;
         case 'employeeType': aVal = a.employeeType; bVal = b.employeeType; break;
-        case 'dueDate': aVal = a.dueDate || ''; bVal = b.dueDate || ''; break;
         default: aVal = a.formName; bVal = b.formName;
       }
       if (typeof aVal === 'string') aVal = aVal.toLowerCase();

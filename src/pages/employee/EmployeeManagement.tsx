@@ -29,13 +29,9 @@ const EMPLOYEE_SORT_OPTIONS: SortOption[] = [
   { label: 'Last Name Z→A', sortBy: 'lastName', sortOrder: 'desc' },
   { label: 'Email A→Z', sortBy: 'email', sortOrder: 'asc' },
   { label: 'Email Z→A', sortBy: 'email', sortOrder: 'desc' },
-  { label: 'Join Date Newest', sortBy: 'joinedOn', sortOrder: 'desc' },
-  { label: 'Join Date Oldest', sortBy: 'joinedOn', sortOrder: 'asc' },
-  { label: 'Type A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
-  { label: 'Type Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
 ];
 const EMPLOYEE_SORT_LABELS: Record<string, string> = {
-  firstName: 'First Name', lastName: 'Last Name', email: 'Email', joinedOn: 'Join Date', employeeType: 'Type',
+  firstName: 'First Name', lastName: 'Last Name', email: 'Email',
 };
 
 export function EmployeeManagement() {
