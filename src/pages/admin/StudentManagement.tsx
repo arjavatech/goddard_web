@@ -117,7 +117,6 @@ export function StudentManagement() {
   const [formFilter, setFormFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [classroomFilter, setClassroomFilter] = useState<string[]>([]);
-  const [yearFilter, setYearFilter] = useState<string[]>([]);
 
   const [showFilters, setShowFilters] = useState(false);
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
@@ -345,7 +344,7 @@ export function StudentManagement() {
         // Calculate progress based on completed forms
         const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
         
-        const computedFormStatus = (total > 0 && approved === total) ? 'complete' : 'incomplete';
+        const computedFormStatus = (total > 0 && approved === total) ? 'completed' : 'incomplete';
 
         const classroomName = enrollment.class_name || 'Unassigned';
         const classroomId = classroomName;
@@ -463,28 +462,9 @@ export function StudentManagement() {
       // Filter by classroom
       const matchesClassroom = classroomFilter.length === 0 || classroomFilter.includes(student.classroom.name);
 
-      // Filter by year
-      const matchesYear = yearFilter.length === 0 || yearFilter.some(year => {
-        return student.assignedForms.some(form => {
-          if (!form.assignedAt) return false;
-          try {
-            const date = new Date(form.assignedAt);
-            if (!isNaN(date.getTime())) {
-              return date.getFullYear().toString() === year;
-            } else {
-              const parts = form.assignedAt.split('-');
-              return parts.length === 3 && parts[2] === year;
-            }
-          } catch (e) {
-            const parts = form.assignedAt.split('-');
-            return parts.length === 3 && parts[2] === year;
-          }
-        });
-      });
-
-      return matchesSearch && matchesForm && matchesStatus && matchesClassroom && matchesYear;
+      return matchesSearch && matchesForm && matchesStatus && matchesClassroom;
     });
-  }, [activeTab, activeStudents, archivedStudents, searchQuery, formFilter, statusFilter, classroomFilter, yearFilter]);
+  }, [activeTab, activeStudents, archivedStudents, searchQuery, formFilter, statusFilter, classroomFilter]);
 
   const [sortBy, setSortBy] = useState('firstName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -635,9 +615,9 @@ export function StudentManagement() {
       hideInCardBody: true,
       cell: (student) => {
         const apiFormStatus = student.formStatus || 'incomplete';
-        const displayStatus = apiFormStatus === 'incomplete' ? 'Incomplete' : apiFormStatus === 'complete' ? 'Completed' : apiFormStatus;
-        const statusVariant = apiFormStatus === 'complete' ? 'success' : apiFormStatus === 'incomplete' ? 'secondary' : 'outline';
-        const statusIcon = apiFormStatus === 'complete' ? <CheckCircle className="h-3.5 w-3.5 mr-1" /> : <Clock className="h-3.5 w-3.5 mr-1" />;
+        const displayStatus = apiFormStatus === 'incomplete' ? 'Incomplete' : apiFormStatus === 'completed' ? 'Completed' : apiFormStatus;
+        const statusVariant = apiFormStatus === 'completed' ? 'success' : apiFormStatus === 'incomplete' ? 'secondary' : 'outline';
+        const statusIcon = apiFormStatus === 'completed' ? <CheckCircle className="h-3.5 w-3.5 mr-1" /> : <Clock className="h-3.5 w-3.5 mr-1" />;
         return (
           <Badge variant={statusVariant as any} className="flex items-center justify-center w-fit mx-auto text-[10px] rounded-full px-2.5 py-0.5 font-bold">
             {statusIcon}
@@ -756,15 +736,14 @@ export function StudentManagement() {
   const toggleFilters = () => setShowFilters(prev => !prev);
 
   const activeFilterCount = useMemo(() => {
-    return [formFilter, statusFilter, classroomFilter, yearFilter]
+    return [formFilter, statusFilter, classroomFilter]
       .filter(arr => arr.length > 0).length;
-  }, [formFilter, statusFilter, classroomFilter, yearFilter]);
+  }, [formFilter, statusFilter, classroomFilter]);
 
   const clearAllFilters = () => {
     setFormFilter([]);
     setStatusFilter([]);
     setClassroomFilter([]);
-    setYearFilter([]);
     setCurrentPage(1);
   };
 
@@ -1122,17 +1101,6 @@ export function StudentManagement() {
                     />
                   </div>
                   
-                  <div className="space-y-2">
-                    <label className="text-xs sm:text-sm font-medium text-muted-foreground">Year</label>
-                    <MultiSelectDropdown
-                      value={yearFilter}
-                      onValueChange={setYearFilter}
-                      options={Array.from({ length: new Date().getFullYear() - 2020 + 1 }, (_, i) => 
-                        (new Date().getFullYear() - i).toString()
-                      )}
-                      placeholder="Select years"
-                    />
-                  </div>
                   </div>
                 </div>
               )}
@@ -1217,9 +1185,9 @@ export function StudentManagement() {
 
                       {/* Status row */}
                       <div className="py-2 flex items-center justify-between">
-                        <Badge variant={apiFormStatus === 'complete' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5 flex items-center gap-1">
-                          {apiFormStatus === 'complete' ? <CheckCircle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                          {apiFormStatus === 'complete' ? 'Complete' : 'Incomplete'}
+                        <Badge variant={apiFormStatus === 'completed' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5 flex items-center gap-1">
+                          {apiFormStatus === 'completed' ? <CheckCircle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                          {apiFormStatus === 'completed' ? 'Completed' : 'Incomplete'}
                         </Badge>
                         <button
                           onClick={() => {
