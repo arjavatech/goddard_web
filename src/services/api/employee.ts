@@ -65,6 +65,7 @@ export type EmployeeFormAssignment = {
   // Joined from users:
   employeeFirstName?: string;
   employeeLastName?: string;
+  employeeEmail?: string;
 };
 
 export type AssignEmployeeFormToSchoolResponse = {
@@ -142,6 +143,7 @@ function mapAssignment(raw: any): EmployeeFormAssignment {
     dueDate: raw.due_date ?? undefined,
     employeeFirstName: raw.employee_first_name ?? undefined,
     employeeLastName: raw.employee_last_name ?? undefined,
+    employeeEmail: raw.employee_email ?? undefined,
   };
 }
 

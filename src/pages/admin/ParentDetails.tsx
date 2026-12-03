@@ -1122,6 +1122,9 @@ export function ParentDetails() {
                                       </span>
                                     </div>
                                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                                      {form.manualPdfUploadedAt && (
+                                        <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700">Admin Uploaded</span>
+                                      )}
                                       {form.status === 'Approved' && form.formAcademicYear && (
                                         <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                                           {form.formAcademicYear}

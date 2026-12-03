@@ -508,6 +508,10 @@ export function SurveyCreate() {
   };
 
   const handleSaveDraft = () => {
+    if (questions.length === 0) {
+      showToast('error', 'Please add at least one question before saving.');
+      return;
+    }
     if (editId) {
       updateSurvey(editId, buildUpdatePayload()).then(() => {
         showToast('success', 'Survey updated successfully!');
