@@ -232,7 +232,9 @@ function useAuthState(): UseAuth {
         // Password login — use Supabase user directly
         setUser(session.user);
         setLoading(false);
-        setAuthGeneration(g => g + 1);
+        if (!previousToken) {
+          setAuthGeneration(g => g + 1);
+        }
         return;
       }
 

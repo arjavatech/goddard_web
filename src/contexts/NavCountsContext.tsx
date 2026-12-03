@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAdminNavCounts,
   fetchMyNavCounts,
@@ -89,7 +89,7 @@ export function NavCountsProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [refresh]);
 
-  const value: NavCountsContextValue = {
+  const value = useMemo((): NavCountsContextValue => ({
     studentFormsDue: adminCounts.student_forms_due,
     studentFormsReview: adminCounts.student_forms_review,
     employeeFormsDue: adminCounts.employee_forms_due,
@@ -108,7 +108,8 @@ export function NavCountsProvider({ children }: { children: React.ReactNode }) {
     formsNeedingRevision: overrideFormsNeedingRevision,
     refreshCounts: refresh,
     setFormsNeedingRevision: setOverrideFormsNeedingRevision,
-  };
+  }), [adminCounts, myCounts, isAdmin, schoolFeatures.conferenceEnabled,
+       overrideFormsNeedingRevision, refresh, setOverrideFormsNeedingRevision]);
 
   return <NavCountsContext.Provider value={value}>{children}</NavCountsContext.Provider>;
 }
