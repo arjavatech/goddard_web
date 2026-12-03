@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchUserContext, type SchoolFeatures, type UserContext as UserData } from '../services/api/user';
 import { useAuth } from '../services/auth/useAuth';
 import { clearSession } from '../services/auth/session';
@@ -263,8 +263,28 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const visibleSchoolAddress = profileIsCurrent ? schoolAddress : '';
   const visibleSchoolWebsiteUrl = profileIsCurrent ? schoolWebsiteUrl : 'https://goddardschool.com';
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const contextValue = useMemo(() => ({
+    userData: visibleUserData,
+    schoolName: visibleSchoolName,
+    schoolSubdomain: visibleSchoolSubdomain,
+    schoolPhone: visibleSchoolPhone,
+    schoolEmail: visibleSchoolEmail,
+    schoolAddress: visibleSchoolAddress,
+    schoolWebsiteUrl: visibleSchoolWebsiteUrl,
+    loading,
+    error,
+    refreshUserData: () => loadUserData(true),
+    seedUserData,
+    isReady,
+    schoolFeatures,
+    adminPermissions: visibleUserData?.adminPermissions ?? [],
+  }), [visibleUserData, visibleSchoolName, visibleSchoolSubdomain, visibleSchoolPhone,
+       visibleSchoolEmail, visibleSchoolAddress, visibleSchoolWebsiteUrl,
+       loading, error, seedUserData, isReady, schoolFeatures]);
+
   return (
-    <UserContext.Provider value={{ userData: visibleUserData, schoolName: visibleSchoolName, schoolSubdomain: visibleSchoolSubdomain, schoolPhone: visibleSchoolPhone, schoolEmail: visibleSchoolEmail, schoolAddress: visibleSchoolAddress, schoolWebsiteUrl: visibleSchoolWebsiteUrl, loading, error, refreshUserData: () => loadUserData(true), seedUserData, isReady, schoolFeatures, adminPermissions: visibleUserData?.adminPermissions ?? [] }}>
+    <UserContext.Provider value={contextValue}>
       {children}
     </UserContext.Provider>
   );
