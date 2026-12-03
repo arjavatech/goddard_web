@@ -31,6 +31,7 @@ interface LocalDueForm {
   employeeId: string;
   employeeName: string;
   employeeType: string;
+  assigneeRole: 'Employee' | 'Admin';
   employeeEmail: string;
   dueDate: string | null;
   status: DueFormStatus;
@@ -213,6 +214,7 @@ export function EmployeeDueForms() {
           }
 
           if (status === 'in_progress') return;
+          if (status === 'submitted') return;
 
           mappedForms.push({
             id: assignment.id,
@@ -223,7 +225,8 @@ export function EmployeeDueForms() {
               ? `${employee.firstName} ${employee.lastName}`
               : `${assignment.employeeFirstName ?? ''} ${assignment.employeeLastName ?? ''}`.trim(),
             employeeType: employee?.employeeType || 'Employee',
-            employeeEmail: employee?.email || '',
+            assigneeRole: assignment.employeeId ? 'Employee' : 'Admin',
+            employeeEmail: employee?.email || assignment.employeeEmail || '',
             dueDate,
             status,
             assignedDate: assignment.assignedOn ?? ''
@@ -249,7 +252,7 @@ export function EmployeeDueForms() {
 
   const allRoles = useMemo(() => {
     const set = new Set<string>();
-    dueForms.forEach(f => { if (f.employeeType) set.add(f.employeeType); });
+    dueForms.forEach(f => set.add(f.assigneeRole));
     return Array.from(set).sort();
   }, [dueForms]);
 
@@ -276,7 +279,7 @@ export function EmployeeDueForms() {
         form.employeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         form.employeeEmail.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchesRole = roleFilter.length === 0 || roleFilter.includes(form.employeeType);
+      const matchesRole = roleFilter.length === 0 || roleFilter.includes(form.assigneeRole);
       const matchesForm = formFilter.length === 0 || formFilter.includes(form.formName);
       const matchesStatus = statusFilter.length === 0 || statusFilter.includes(form.status);
 
@@ -630,7 +633,7 @@ export function EmployeeDueForms() {
                     <MultiSelectDropdown
                       value={statusFilter}
                       onValueChange={setStatusFilter}
-                      options={['pending', 'submitted', 'overdue']}
+                      options={['pending', 'overdue']}
                       placeholder="Select statuses"
                       label="Status"
                     />
