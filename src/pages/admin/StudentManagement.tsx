@@ -20,7 +20,7 @@ import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 
 import { Checkbox } from '../../components/ui/checkbox';
-import { fetchStudentEnrollments, updateChildStatus, fetchClassrooms, assignFormsToStudent, promoteStudent, bulkPromoteStudents } from '@/services/api/admin';
+import { fetchStudentEnrollments, updateChildStatus, fetchClassrooms, assignFormsToStudent, promoteStudent, bulkPromoteStudents, addSecondaryParent, updateChildInfo } from '@/services/api/admin';
 import { fetchFormTemplates } from '../../services/api/dashboard';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -33,6 +33,8 @@ interface EnrollmentData {
   child_id: string;
   child_first_name: string;
   child_last_name: string;
+  child_gender?: string | null;
+  child_dob?: string | null;
   class_name: string;
   primary_email: string;
   form_status: string;
@@ -90,6 +92,8 @@ interface Student {
   childStatus: 'active' | 'archive';
   enrollmentId?: string;
   formStatus?: string;
+  childGender?: string | null;
+  childDob?: string | null;
 }
 export function StudentManagement() {
   const { showToast } = useToast();
@@ -143,6 +147,21 @@ export function StudentManagement() {
   const [newClassroomId, setNewClassroomId] = useState('');
   const [isTransferring, setIsTransferring] = useState(false);
   const [downloadingEnrollmentId, setDownloadingEnrollmentId] = useState<string | null>(null);
+  const [addSecondaryForStudent, setAddSecondaryForStudent] = useState<Student | null>(null);
+  const [secEmail, setSecEmail] = useState('');
+  const [secFirstName, setSecFirstName] = useState('');
+  const [secLastName, setSecLastName] = useState('');
+  const [secPhone, setSecPhone] = useState('');
+  const [secRelationType, setSecRelationType] = useState('');
+  const [isAddingSecondary, setIsAddingSecondary] = useState(false);
+  const [editingChild, setEditingChild] = useState<Student | null>(null);
+  const [editChildFirstName, setEditChildFirstName] = useState('');
+  const [editChildLastName, setEditChildLastName] = useState('');
+  const [editChildGender, setEditChildGender] = useState('');
+  const [editChildDob, setEditChildDob] = useState('');
+  const [editChildClassroomId, setEditChildClassroomId] = useState('');
+  const [isSavingChild, setIsSavingChild] = useState(false);
+  const [isLoadingClassrooms, setIsLoadingClassrooms] = useState(false);
 
 
   const schoolId = localStorage.getItem('schoolId');
@@ -392,7 +411,9 @@ export function StudentManagement() {
           assignedForms: formsArray,
           childStatus: (enrollment.child_status || 'active') as 'active' | 'archive',
           enrollmentId: enrollment.enrollment_id,
-          formStatus: computedFormStatus
+          formStatus: computedFormStatus,
+          childGender: enrollment.child_gender || null,
+          childDob: enrollment.child_dob ? enrollment.child_dob.substring(0, 10) : null,
         };
         return student;
       });
@@ -662,6 +683,10 @@ export function StudentManagement() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => openEditChild(student)}>
+              <Edit className="h-4 w-4 mr-2" />
+              Edit Child Info
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
               setSelectedStudentForForms(student);
               loadFormsIfNeeded();
@@ -678,6 +703,15 @@ export function StudentManagement() {
               <School className="h-4 w-4 mr-2" />
               Transfer Class
             </DropdownMenuItem>
+            {!student.secondaryParent && student.enrollmentId && (
+              <DropdownMenuItem onClick={() => {
+                setAddSecondaryForStudent(student);
+                setSecEmail(''); setSecFirstName(''); setSecLastName(''); setSecPhone(''); setSecRelationType('');
+              }}>
+                <UserPlus className="h-4 w-4 mr-2" />
+                Add Secondary Parent
+              </DropdownMenuItem>
+            )}
             {student.enrollmentId && (
               <DropdownMenuItem
                 disabled={downloadingEnrollmentId === student.enrollmentId}
@@ -745,6 +779,86 @@ export function StudentManagement() {
     setStatusFilter([]);
     setClassroomFilter([]);
     setCurrentPage(1);
+  };
+
+  const openEditChild = (student: Student) => {
+    // Open dialog immediately — no waiting
+    setEditChildFirstName(student.firstName);
+    setEditChildLastName(student.lastName);
+    setEditChildGender(student.childGender || '');
+    setEditChildDob(student.childDob || '');
+    setEditChildClassroomId('');
+    setEditingChild(student);
+
+    // Load classrooms in background, then pre-select the matched one
+    if (availableClassrooms.length > 0) {
+      const matched = availableClassrooms.find(c => c.name === student.classroom.name);
+      setEditChildClassroomId(matched?.id || '');
+    } else if (schoolId) {
+      setIsLoadingClassrooms(true);
+      fetchClassrooms(schoolId)
+        .then(list => {
+          setAvailableClassrooms(list);
+          const matched = list.find(c => c.name === student.classroom.name);
+          setEditChildClassroomId(matched?.id || '');
+        })
+        .catch(() => {})
+        .finally(() => setIsLoadingClassrooms(false));
+    }
+  };
+
+  const handleSaveChild = async () => {
+    if (!editingChild || !editChildFirstName.trim() || !editChildLastName.trim()) return;
+    const schoolId = localStorage.getItem('schoolId') ?? '';
+    setIsSavingChild(true);
+    try {
+      const originalClassroomId = editingChild.classroom.id;
+      await updateChildInfo(editingChild.id, {
+        schoolId,
+        firstName: editChildFirstName.trim(),
+        lastName: editChildLastName.trim(),
+        gender: editChildGender || undefined,
+        birthDate: editChildDob || undefined,
+        enrollmentId: editChildClassroomId !== originalClassroomId ? editingChild.enrollmentId : undefined,
+        classroomId: editChildClassroomId !== originalClassroomId ? editChildClassroomId : undefined,
+      });
+      showToast('success', 'Child info updated');
+      setEditingChild(null);
+      await loadStudentData();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to update child info');
+    } finally {
+      setIsSavingChild(false);
+    }
+  };
+
+  const handleAddSecondaryParent = async () => {
+    if (!addSecondaryForStudent?.enrollmentId || !secEmail.trim() || !secFirstName.trim() || !secLastName.trim()) return;
+    const schoolId = localStorage.getItem('schoolId') ?? '';
+    setIsAddingSecondary(true);
+    try {
+      const result = await addSecondaryParent(addSecondaryForStudent.enrollmentId, {
+        schoolId,
+        firstName: secFirstName.trim(),
+        lastName: secLastName.trim(),
+        email: secEmail.trim(),
+        phoneNumber: secPhone.trim() || undefined,
+        relationType: secRelationType || undefined,
+      });
+      const toastMsg = result.alreadyExisted
+        ? `Secondary parent linked — ${secEmail} already has an account`
+        : result.inviteSent
+          ? `Secondary parent added — invite sent to ${secEmail}`
+          : `Secondary parent added for ${secEmail}`;
+      showToast('success', toastMsg);
+      setAddSecondaryForStudent(null);
+      setSecEmail(''); setSecFirstName(''); setSecLastName(''); setSecPhone(''); setSecRelationType('');
+      await loadStudentData();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to add secondary parent');
+    } finally {
+      setIsAddingSecondary(false);
+    }
   };
 
   const handleStatusChange = async () => {
@@ -1160,12 +1274,20 @@ export function StudentManagement() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                            <DropdownMenuItem className="cursor-pointer font-semibold text-xs text-slate-700" onClick={() => openEditChild(student)}>
+                              <Edit className="h-4 w-4 mr-2 text-slate-400" />Edit Child Info
+                            </DropdownMenuItem>
                             <DropdownMenuItem className="cursor-pointer font-semibold text-xs text-slate-700" onClick={() => { setSelectedStudentForForms(student); loadFormsIfNeeded(); setIsStudentFormDialogOpen(true); }}>
                               <FileText className="h-4 w-4 mr-2 text-slate-400" />Manage Forms
                             </DropdownMenuItem>
                             <DropdownMenuItem className="cursor-pointer font-semibold text-xs text-slate-700" onClick={() => { setSelectedStudentForTransfer(student); setNewClassroomId(''); setIsTransferDialogOpen(true); }}>
                               <School className="h-4 w-4 mr-2 text-slate-400" />Transfer Classroom
                             </DropdownMenuItem>
+                            {!student.secondaryParent && student.enrollmentId && (
+                              <DropdownMenuItem className="cursor-pointer font-semibold text-xs text-slate-700" onClick={() => { setAddSecondaryForStudent(student); setSecEmail(''); setSecFirstName(''); setSecLastName(''); setSecPhone(''); setSecRelationType(''); }}>
+                                <UserPlus className="h-4 w-4 mr-2 text-slate-400" />Add Secondary Parent
+                              </DropdownMenuItem>
+                            )}
                             {student.enrollmentId && (
                               <DropdownMenuItem className="cursor-pointer font-semibold text-xs text-[#0F2D52]" disabled={downloadingEnrollmentId === student.enrollmentId} onClick={(e) => handleDownloadAllForms(student.enrollmentId!, e as any)} style={{opacity: downloadingEnrollmentId === student.enrollmentId ? 0.7 : 1}}>
                                 {downloadingEnrollmentId === student.enrollmentId
@@ -1896,6 +2018,188 @@ export function StudentManagement() {
               disabled={!bulkTransferToGrade || selectedStudentsForTransfer.length === 0}
             >
               Transfer {selectedStudentsForTransfer.length} Students
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Child Info Dialog */}
+      <Dialog open={editingChild !== null} onOpenChange={(open) => { if (!open) setEditingChild(null); }}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900">Edit Child Info</DialogTitle>
+            {editingChild && (
+              <p className="text-sm text-slate-500 mt-1">Editing <strong>{editingChild.firstName} {editingChild.lastName}</strong></p>
+            )}
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">First Name *</label>
+                <input
+                  value={editChildFirstName}
+                  onChange={(e) => setEditChildFirstName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="First name"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Last Name *</label>
+                <input
+                  value={editChildLastName}
+                  onChange={(e) => setEditChildLastName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="Last name"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Gender</label>
+                <Select value={editChildGender} onValueChange={setEditChildGender}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm">
+                    <SelectValue placeholder="Select..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Date of Birth</label>
+                <input
+                  type="date"
+                  value={editChildDob}
+                  onChange={(e) => setEditChildDob(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Classroom</label>
+              <Select value={editChildClassroomId} onValueChange={setEditChildClassroomId} disabled={isLoadingClassrooms}>
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm">
+                  <SelectValue placeholder={isLoadingClassrooms ? 'Loading...' : 'Select classroom...'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableClassrooms.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-slate-400">Changing classroom here directly corrects the enrollment — no transition record is created.</p>
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2 mt-2">
+            <Button variant="outline" onClick={() => setEditingChild(null)} disabled={isSavingChild} className="w-full sm:w-auto h-10 rounded-xl border-slate-200">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveChild}
+              disabled={!editChildFirstName.trim() || !editChildLastName.trim() || isSavingChild}
+              className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold"
+            >
+              {isSavingChild ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Saving...
+                </>
+              ) : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Secondary Parent Dialog */}
+      <Dialog open={addSecondaryForStudent !== null} onOpenChange={(open) => { if (!open) setAddSecondaryForStudent(null); }}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900">Add Secondary Parent</DialogTitle>
+            {addSecondaryForStudent && (
+              <p className="text-sm text-slate-500 mt-1">
+                Adding secondary parent for <strong>{addSecondaryForStudent.firstName} {addSecondaryForStudent.lastName}</strong>
+              </p>
+            )}
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Email *</label>
+              <input
+                value={secEmail}
+                onChange={(e) => setSecEmail(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                placeholder="parent@example.com"
+                type="email"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">First Name *</label>
+                <input
+                  value={secFirstName}
+                  onChange={(e) => setSecFirstName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="First name"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Last Name *</label>
+                <input
+                  value={secLastName}
+                  onChange={(e) => setSecLastName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="Last name"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Phone</label>
+                <input
+                  value={secPhone}
+                  onChange={(e) => setSecPhone(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="Phone number"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Relation Type</label>
+                <Select value={secRelationType} onValueChange={setSecRelationType}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm">
+                    <SelectValue placeholder="Select..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FATHER">Father</SelectItem>
+                    <SelectItem value="MOTHER">Mother</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">If this email already exists in your school, the parent will be linked without a new invite.</p>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2 mt-2">
+            <Button variant="outline" onClick={() => setAddSecondaryForStudent(null)} disabled={isAddingSecondary} className="w-full sm:w-auto h-10 rounded-xl border-slate-200">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAddSecondaryParent}
+              disabled={!secEmail.trim() || !secFirstName.trim() || !secLastName.trim() || isAddingSecondary}
+              className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold"
+            >
+              {isAddingSecondary ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Adding...
+                </>
+              ) : 'Add Secondary Parent'}
             </Button>
           </DialogFooter>
         </DialogContent>
