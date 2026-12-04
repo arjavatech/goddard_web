@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { Mail as MailIcon, Calendar, School, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Users, Download, Printer, ChevronDown, ChevronUp, Phone, MapPin, Upload, Pencil } from 'lucide-react';
+import { Mail as MailIcon, Calendar, School, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Users, Download, Printer, ChevronDown, ChevronUp, Phone, MapPin, Upload, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -11,8 +11,8 @@ import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata } from '../../services/api/admin';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment } from '../../services/api/documentRequests';
+import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment } from '../../services/api/admin';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment } from '../../services/api/documentRequests';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 import { fetchFormTemplates } from '../../services/api/dashboard';
@@ -160,6 +160,9 @@ export function ParentDetails() {
   const [isChangingDocStatus, setIsChangingDocStatus] = useState(false);
   const [docChangeStatusReason, setDocChangeStatusReason] = useState('');
   const [docTargetStatus, setDocTargetStatus] = useState<'pending' | 'rejected'>('pending');
+  const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
+  const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
+  const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const { user } = useAuth();
@@ -720,6 +723,27 @@ export function ParentDetails() {
     finally { setIsChangingDocStatus(false); }
   };
 
+  const handleRevokeAssignment = async () => {
+    if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
+    setIsRevokingAssignment(true);
+    try {
+      if (assignmentToRevoke.type === 'form') {
+        await hardDeleteStudentFormAssignment(assignmentToRevoke.id, schoolId!, revokeAssignmentReason.trim());
+        setParent(p => !p ? p : ({ ...p, children: p.children.map(c => ({ ...c, forms: c.forms.filter(f => f.studentFormAssignmentId !== assignmentToRevoke.id) })) }));
+      } else {
+        await revokeDocumentAssignment(assignmentToRevoke.id, revokeAssignmentReason.trim());
+        setChildDocuments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { next[k] = next[k].filter(d => d.id !== assignmentToRevoke.id); }); return next; });
+      }
+      setAssignmentToRevoke(null);
+      setRevokeAssignmentReason('');
+      showToast('success', 'Assignment removed successfully');
+    } catch {
+      showToast('error', 'Failed to remove assignment');
+    } finally {
+      setIsRevokingAssignment(false);
+    }
+  };
+
   const handleRevoke = async () => {
     if (!revokeFormData || !user?.id) {
       showToast('error', 'User information missing');
@@ -1237,6 +1261,14 @@ export function ParentDetails() {
                                         Change Status
                                       </Button>
                                     )}
+                                    {form.studentFormAssignmentId && isAdminOrSuperAdmin && (
+                                      <Button size="sm" variant="outline"
+                                        className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
+                                        onClick={() => setAssignmentToRevoke({ id: form.studentFormAssignmentId!, name: form.title, type: 'form' })}>
+                                        <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                        Remove Form
+                                      </Button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1385,6 +1417,14 @@ export function ParentDetails() {
                                           disabled={isChangingDocStatus}
                                         >
                                           Change Status
+                                        </Button>
+                                      )}
+                                      {isAdminOrSuperAdmin && (
+                                        <Button size="sm" variant="outline"
+                                          className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
+                                          onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}>
+                                          <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                          Remove Document
                                         </Button>
                                       )}
                                     </div>
@@ -1721,6 +1761,39 @@ export function ParentDetails() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {assignmentToRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              This permanently removes <span className="font-semibold">{assignmentToRevoke.name}</span> and cannot be undone.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea
+                className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={3}
+                placeholder="Explain why this assignment is being removed..."
+                value={revokeAssignmentReason}
+                onChange={e => setRevokeAssignmentReason(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl"
+                onClick={() => { setAssignmentToRevoke(null); setRevokeAssignmentReason(''); }}
+                disabled={isRevokingAssignment}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"
+                onClick={handleRevokeAssignment}
+                disabled={!revokeAssignmentReason.trim() || isRevokingAssignment}>
+                {isRevokingAssignment ? 'Removing...' : assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

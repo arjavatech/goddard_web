@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -11,9 +11,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
+import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, type FormAssignmentDetailItem } from '../../services/api/admin';
-import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
+import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
 
@@ -28,6 +29,7 @@ type RowItem = {
   parentId: string | null;
   childId: string | null;
   employeeId: string | null;
+  assigneeType?: string;
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -39,6 +41,14 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: 'bg-rose-50 text-rose-700',
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  incomplete: 'Incomplete',
+  in_progress: 'In Progress',
+  manually_uploaded: 'Admin Uploaded',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
 const SORT_OPTIONS: SortOption[] = [
   { label: 'Name A–Z', sortBy: 'name', sortOrder: 'asc' },
   { label: 'Name Z–A', sortBy: 'name', sortOrder: 'desc' },
@@ -47,8 +57,8 @@ const SORT_OPTIONS: SortOption[] = [
 ];
 const SORT_LABELS: Record<string, string> = { name: 'Name', status: 'Status' };
 
-const STATUS_OPTIONS_STUDENT = ['incomplete', 'in_progress', 'completed', 'manually_uploaded', 'approved', 'rejected'];
-const STATUS_OPTIONS_EMPLOYEE = ['incomplete', 'in_progress', 'completed', 'manually_uploaded', 'approved', 'rejected'];
+const STATUS_OPTIONS_STUDENT  = ['incomplete', 'in_progress', 'manually_uploaded', 'approved', 'rejected'];
+const STATUS_OPTIONS_EMPLOYEE = ['incomplete', 'in_progress', 'manually_uploaded', 'approved', 'rejected'];
 
 function initials(name: string) {
   return name.split(' ').map(n => n[0] ?? '').slice(0, 2).join('').toUpperCase();
@@ -81,25 +91,39 @@ function mapEmployeeItem(item: EmployeeFormAssignmentDetailItem): RowItem {
     parentId: null,
     childId: null,
     employeeId: item.employee_id,
+    assigneeType: item.assignee_type ?? undefined,
   };
 }
 
 export function FormAssignmentsDetail({ audience }: Props) {
   const { schoolSlug, formId } = useParams<{ schoolSlug: string; formId: string }>();
   const navigate = useNavigate();
-  const { userData } = useUserContext();
+  const { userData, adminPermissions } = useUserContext();
+  const { showToast } = useToast();
   const schoolId = userData?.schoolId;
+
+  const role = userData?.role?.toLowerCase();
+  const isSuperAdminOrOwner = role === 'superadmin' || role === 'owner';
+  const canRevoke = isSuperAdminOrOwner || (
+    audience === 'student'
+      ? (adminPermissions.includes('student_forms') || adminPermissions.includes('manage_parents'))
+      : (adminPermissions.includes('employee_forms') || adminPermissions.includes('manage_employees'))
+  );
 
   const [formName, setFormName] = useState<string | null>(null);
   const [rows, setRows] = useState<RowItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [itemsPerPage, setItemsPerPage] = usePageSize(`form-assignments-${audience}`, 25);
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem(`formAssignmentsViewMode-${audience}`) as 'card' | 'table') || 'table');
+  const [assignmentToRevoke, setAssignmentToRevoke] = useState<RowItem | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [isRevoking, setIsRevoking] = useState(false);
   
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -142,8 +166,9 @@ export function FormAssignmentsDetail({ audience }: Props) {
       );
     }
     if (statusFilter) result = result.filter(r => r.status === statusFilter);
+    if (typeFilter && audience === 'employee') result = result.filter(r => r.assigneeType === typeFilter);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
-  }, [rows, search, statusFilter, sortBy, sortOrder]);
+  }, [rows, search, statusFilter, typeFilter, sortBy, sortOrder, audience]);
 
   const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({ data: filtered, itemsPerPage });
 
@@ -163,12 +188,66 @@ export function FormAssignmentsDetail({ audience }: Props) {
     }
   };
 
+  const handleRevokeConfirm = async () => {
+    if (!assignmentToRevoke || !revokeReason.trim() || !schoolId) return;
+    setIsRevoking(true);
+    try {
+      if (audience === 'student') {
+        await hardDeleteStudentFormAssignment(assignmentToRevoke.id, schoolId, revokeReason.trim());
+      } else {
+        await hardDeleteEmployeeFormAssignment(assignmentToRevoke.id, schoolId, revokeReason.trim());
+      }
+      setRows(prev => prev.filter(r => r.id !== assignmentToRevoke.id));
+      setAssignmentToRevoke(null);
+      setRevokeReason('');
+      showToast('success', 'Assignment removed successfully');
+    } catch {
+      showToast('error', 'Failed to remove assignment');
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'employee-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
-  const colSpan = audience === 'student' ? 6 : 4;
+  const colSpan = audience === 'student' ? 6 : 5;
+  const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
-    
+    <>
+      {assignmentToRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Remove Assignment</h2>
+            <p className="text-sm text-slate-600">
+              This permanently removes <span className="font-semibold">{assignmentToRevoke.name}</span>'s assignment and cannot be undone.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea
+                className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={3}
+                placeholder="Explain why this assignment is being removed..."
+                value={revokeReason}
+                onChange={e => setRevokeReason(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setAssignmentToRevoke(null); setRevokeReason(''); }} disabled={isRevoking}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"
+                onClick={handleRevokeConfirm}
+                disabled={!revokeReason.trim() || isRevoking}
+              >
+                {isRevoking ? 'Removing...' : 'Remove Assignment'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Header */}
@@ -225,9 +304,9 @@ export function FormAssignmentsDetail({ audience }: Props) {
                   ) : (
                     <><Filter className="h-4 w-4 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline"> Filters</span></>
                   )}
-                  {!showFilters && statusFilter && (
+                  {!showFilters && activeFilterCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white animate-pulse">
-                      1
+                      {activeFilterCount}
                     </span>
                   )}
                 </Button>
@@ -252,16 +331,16 @@ export function FormAssignmentsDetail({ audience }: Props) {
 
             {/* Filter panel - matching Student Due Forms */}
             {showFilters && (
-              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mt-4">
-                {statusFilter && (
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl mt-4">
+                {activeFilterCount > 0 && (
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
                     <span className="text-xs text-slate-500 font-bold">
-                      1 filter applied
+                      {activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''} applied
                     </span>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      onClick={() => setStatusFilter('')} 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setStatusFilter(''); setTypeFilter(''); }}
                       className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
@@ -269,21 +348,38 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
-                  <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
-                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                      <SelectValue placeholder="All statuses" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                      <SelectItem value="all" className="cursor-pointer text-xs">All statuses</SelectItem>
-                      {statusOptions.map(s => (
-                        <SelectItem key={s} value={s} className="cursor-pointer text-xs">
-                          {s.replace('_', ' ')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                    <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All statuses</SelectItem>
+                        {statusOptions.map(s => (
+                          <SelectItem key={s} value={s} className="cursor-pointer text-xs">
+                            {STATUS_LABELS[s] ?? s.replace('_', ' ')}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {audience === 'employee' && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Type</label>
+                      <Select value={typeFilter || 'all'} onValueChange={(v) => setTypeFilter(v === 'all' ? '' : v)}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All types" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All types</SelectItem>
+                          <SelectItem value="employee" className="cursor-pointer text-xs">Employee</SelectItem>
+                          <SelectItem value="admin" className="cursor-pointer text-xs">Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -339,6 +435,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       <>
                         <th className="p-4 font-bold">Employee</th>
                         <th className="p-4 font-bold">Email</th>
+                        <th className="p-4 font-bold">Type</th>
                       </>
                     )}
                     <th className="p-4 font-bold">Status</th>
@@ -379,15 +476,34 @@ export function FormAssignmentsDetail({ audience }: Props) {
                             <td className="p-4 text-slate-600">{item.classroom ?? '—'}</td>
                           </>
                         ) : (
-                          <td className="p-4 text-slate-500 text-xs">{item.email ?? '—'}</td>
+                          <>
+                            <td className="p-4 text-slate-500 text-xs">{item.email ?? '—'}</td>
+                            <td className="p-4">
+                              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                                {item.assigneeType === 'admin' ? 'Admin' : 'Employee'}
+                              </span>
+                            </td>
+                          </>
                         )}
                         <td className="p-4">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.status ?? ''] ?? 'bg-slate-100 text-slate-600'}`}>
-                            {item.status ? item.status.replace('_', ' ') : '—'}
+                            {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                           </span>
                         </td>
                         <td className="p-4 text-right">
-                          {isNavigable && <ChevronRight className="h-4 w-4 text-slate-300 inline-block" />}
+                          <div className="flex items-center justify-end gap-2">
+                            {canRevoke && (
+                              <button
+                                type="button"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
+                                title="Remove assignment"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                            <ChevronRight className={`h-4 w-4 ${isNavigable ? 'text-slate-300' : 'invisible'}`} />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -424,7 +540,19 @@ export function FormAssignmentsDetail({ audience }: Props) {
                           <p className="text-xs text-slate-500">{item.email ?? item.parentEmail ?? '—'}</p>
                         </div>
                       </div>
-                      {isNavigable && <ChevronRight className="h-4 w-4 text-slate-300 mt-1" />}
+                      <div className="flex items-center gap-1">
+                        {canRevoke && (
+                          <button
+                            type="button"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
+                            title="Remove assignment"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                        <ChevronRight className={`h-4 w-4 mt-1 ${isNavigable ? 'text-slate-300' : 'invisible'}`} />
+                      </div>
                     </div>
                     {audience === 'student' && item.parentName && (
                       <div className="mb-3 text-xs">
@@ -434,8 +562,13 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     )}
                     <div className="flex items-center justify-between">
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_COLORS[item.status ?? ''] ?? 'bg-slate-100 text-slate-600'}`}>
-                        {item.status ? item.status.replace('_', ' ') : '—'}
+                        {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                       </span>
+                      {audience === 'employee' && (
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                          {item.assigneeType === 'admin' ? 'Admin' : 'Employee'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -458,6 +591,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
           )}
         </div>
       </div>
-    
+    </>
   );
 }

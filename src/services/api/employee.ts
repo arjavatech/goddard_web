@@ -71,8 +71,8 @@ export type EmployeeFormAssignment = {
 export type AssignEmployeeFormToSchoolResponse = {
   schoolId: string;
   employeeFormTemplateId: string;
-  totalActiveEmployees: number;
-  employeesAlreadyAssigned: number;
+  totalActiveStaff: number;
+  alreadyAssigned: number;
   newlyAssigned: number;
 };
 
@@ -432,8 +432,8 @@ export const EmployeeService = {
     return {
       schoolId: data.school_id,
       employeeFormTemplateId: data.employee_form_template_id,
-      totalActiveEmployees: data.total_active_employees,
-      employeesAlreadyAssigned: data.employees_already_assigned,
+      totalActiveStaff: data.total_active_staff,
+      alreadyAssigned: data.already_assigned,
       newlyAssigned: data.newly_assigned,
     };
   },
@@ -544,6 +544,7 @@ export type EmployeeFormAssignmentDetailItem = {
   employee_name: string;
   employee_email: string | null;
   assigned_at: string | null;
+  assignee_type?: string;
 };
 
 export async function fetchEmployeeFormAssignmentsByTemplate(
@@ -605,4 +606,13 @@ export async function assignFormToAdmin(
     z.any(),
   );
   return mapAssignment(data);
+}
+
+
+export async function hardDeleteEmployeeFormAssignment(assignmentId: string, schoolId: string, reason: string): Promise<void> {
+  await authedFetch({
+    method: 'DELETE',
+    url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
+    body: { school_id: schoolId, reason },
+  }, z.any());
 }
