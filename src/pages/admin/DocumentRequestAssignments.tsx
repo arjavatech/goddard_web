@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -11,9 +11,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
+import { useToast } from '../../contexts/ToastContext';
 import {
   fetchDocumentAssignments,
   fetchDocumentRequests,
+  revokeDocumentAssignment,
   type DocumentAssignment,
   type DocumentRequest,
 } from '../../services/api/documentRequests';
@@ -49,8 +51,17 @@ function initials(name: string) {
 export function DocumentRequestAssignments({ audience }: Props) {
   const { schoolSlug, requestId } = useParams<{ schoolSlug: string; requestId: string }>();
   const navigate = useNavigate();
-  const { userData } = useUserContext();
+  const { userData, adminPermissions } = useUserContext();
+  const { showToast } = useToast();
   const schoolId = userData?.schoolId;
+
+  const role = userData?.role?.toLowerCase();
+  const isSuperAdminOrOwner = role === 'superadmin' || role === 'owner';
+  const canRevoke = isSuperAdminOrOwner || (
+    audience === 'student'
+      ? (adminPermissions.includes('student_documents') || adminPermissions.includes('manage_parents'))
+      : (adminPermissions.includes('employee_documents') || adminPermissions.includes('manage_employees'))
+  );
 
   const [requestInfo, setRequestInfo] = useState<DocumentRequest | null>(null);
   const [assignments, setAssignments] = useState<DocumentAssignment[]>([]);
@@ -62,6 +73,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [itemsPerPage, setItemsPerPage] = usePageSize(`doc-assignments-${audience}`, 25);
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem(`docAssignmentsViewMode-${audience}`) as 'card' | 'table') || 'table');
+  const [assignmentToRevoke, setAssignmentToRevoke] = useState<DocumentAssignment | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [isRevoking, setIsRevoking] = useState(false);
   
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -113,11 +127,60 @@ export function DocumentRequestAssignments({ audience }: Props) {
     }
   };
 
+  const handleRevokeConfirm = async () => {
+    if (!assignmentToRevoke || !revokeReason.trim()) return;
+    setIsRevoking(true);
+    try {
+      await revokeDocumentAssignment(assignmentToRevoke.id, revokeReason.trim());
+      setAssignments(prev => prev.filter(a => a.id !== assignmentToRevoke.id));
+      setAssignmentToRevoke(null);
+      setRevokeReason('');
+      showToast('success', 'Assignment removed successfully');
+    } catch {
+      showToast('error', 'Failed to remove assignment');
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
   const colSpan = audience === 'student' ? 6 : 4;
 
   return (
-    
+    <>
+      {assignmentToRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Remove Assignment</h2>
+            <p className="text-sm text-slate-600">
+              This permanently removes <span className="font-semibold">{assignmentToRevoke.subject_name}</span>'s assignment and cannot be undone.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea
+                className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={3}
+                placeholder="Explain why this assignment is being removed..."
+                value={revokeReason}
+                onChange={e => setRevokeReason(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setAssignmentToRevoke(null); setRevokeReason(''); }} disabled={isRevoking}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"
+                onClick={handleRevokeConfirm}
+                disabled={!revokeReason.trim() || isRevoking}
+              >
+                {isRevoking ? 'Removing...' : 'Remove Assignment'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
 
         {/* Header */}
@@ -339,7 +402,19 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         </span>
                       </td>
                       <td className="p-4 text-right">
-                        {isNavigable && <ChevronRight className="h-4 w-4 text-slate-300 inline-block" />}
+                        <div className="flex items-center justify-end gap-2">
+                          {canRevoke && (
+                            <button
+                              type="button"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                              onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
+                              title="Remove assignment"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                          <ChevronRight className={`h-4 w-4 ${isNavigable ? 'text-slate-300' : 'invisible'}`} />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -376,7 +451,19 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           <p className="text-xs text-slate-500">{item.employee_email ?? item.parent_email ?? '—'}</p>
                         </div>
                       </div>
-                      {isNavigable && <ChevronRight className="h-4 w-4 text-slate-300 mt-1" />}
+                      <div className="flex items-center gap-1">
+                        {canRevoke && (
+                          <button
+                            type="button"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
+                            title="Remove assignment"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                        <ChevronRight className={`h-4 w-4 mt-1 ${isNavigable ? 'text-slate-300' : 'invisible'}`} />
+                      </div>
                     </div>
                     {audience === 'student' && item.parent_name && (
                       <div className="mb-3 text-xs">
@@ -410,6 +497,6 @@ export function DocumentRequestAssignments({ audience }: Props) {
           )}
         </div>
       </div>
-    
+    </>
   );
 }

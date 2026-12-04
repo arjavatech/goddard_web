@@ -60,3 +60,6 @@ export const fetchRecipientsForRequest = async (schoolId:string, audience:'stude
     is_assigned: r.is_assigned ?? false,
   }));
 };
+
+export const revokeDocumentAssignment = (assignmentId: string, reason: string): Promise<void> =>
+  authedFetch({ method: 'DELETE', url: `/document-assignments/${encodeURIComponent(assignmentId)}/revoke`, body: { reason } }, z.any()) as Promise<void>;

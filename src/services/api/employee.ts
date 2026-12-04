@@ -606,3 +606,12 @@ export async function assignFormToAdmin(
   );
   return mapAssignment(data);
 }
+
+
+export async function hardDeleteEmployeeFormAssignment(assignmentId: string, schoolId: string, reason: string): Promise<void> {
+  await authedFetch({
+    method: 'DELETE',
+    url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
+    body: { school_id: schoolId, reason },
+  }, z.any());
+}

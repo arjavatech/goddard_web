@@ -2,14 +2,14 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Briefcase, Eye, Upload, Pencil } from 'lucide-react';
+import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Briefcase, Eye, Upload, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { EmployeeService, type Employee, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata } from '../../services/api/employee';
+import { EmployeeService, type Employee, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { normalizeFormStatus } from '../../lib/formStatus';
@@ -18,7 +18,7 @@ import { Calendar } from 'lucide-react';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment } from '../../services/api/documentRequests';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment } from '../../services/api/documentRequests';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
@@ -94,6 +94,31 @@ export function EmployeeDetails() {
   const [isProcessingOfferReview, setIsProcessingOfferReview] = useState(false);
   const [isUploadingOfferPdf, setIsUploadingOfferPdf] = useState(false);
   const offerPdfInputRef = useRef<HTMLInputElement>(null);
+
+  const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
+  const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
+  const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
+
+  const handleRevokeAssignment = async () => {
+    if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
+    setIsRevokingAssignment(true);
+    try {
+      if (assignmentToRevoke.type === 'form') {
+        await hardDeleteEmployeeFormAssignment(assignmentToRevoke.id, schoolId, revokeAssignmentReason.trim());
+        setAssignments(prev => prev.filter(f => f.id !== assignmentToRevoke.id));
+      } else {
+        await revokeDocumentAssignment(assignmentToRevoke.id, revokeAssignmentReason.trim());
+        setEmployeeDocs(prev => prev.filter(d => d.id !== assignmentToRevoke.id));
+      }
+      setAssignmentToRevoke(null);
+      setRevokeAssignmentReason('');
+      showToast('success', 'Assignment removed successfully');
+    } catch {
+      showToast('error', 'Failed to remove assignment');
+    } finally {
+      setIsRevokingAssignment(false);
+    }
+  };
 
   const handleUploadOfferPdf = async (file: File) => {
     if (!employeeId || !schoolId) return;
@@ -465,7 +490,7 @@ export function EmployeeDetails() {
   }
 
   return (
-    
+    <>
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -746,6 +771,14 @@ export function EmployeeDetails() {
                                 Change Status
                               </Button>
                             )}
+                            {isAdminOrSuperAdmin && (
+                              <Button size="sm" variant="outline"
+                                className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
+                                onClick={() => setAssignmentToRevoke({ id: form.id, name: form.formTitle, type: 'form' })}>
+                                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                Remove Form
+                              </Button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -873,6 +906,14 @@ export function EmployeeDetails() {
                               onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }}
                               disabled={isChangingDocStatus}>
                               Change Status
+                            </Button>
+                          )}
+                          {isAdminOrSuperAdmin && (
+                            <Button size="sm" variant="outline"
+                              className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
+                              onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}>
+                              <Trash2 className="h-3.5 w-3.5 mr-1" />
+                              Remove Document
                             </Button>
                           )}
                         </div>
@@ -1344,6 +1385,39 @@ export function EmployeeDetails() {
         </Dialog>
 
       </motion.div>
-    
+
+      {assignmentToRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              This permanently removes <span className="font-semibold">{assignmentToRevoke.name}</span> and cannot be undone.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea
+                className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={3}
+                placeholder="Explain why this assignment is being removed..."
+                value={revokeAssignmentReason}
+                onChange={e => setRevokeAssignmentReason(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl"
+                onClick={() => { setAssignmentToRevoke(null); setRevokeAssignmentReason(''); }}
+                disabled={isRevokingAssignment}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"
+                onClick={handleRevokeAssignment}
+                disabled={!revokeAssignmentReason.trim() || isRevokingAssignment}>
+                {isRevokingAssignment ? 'Removing...' : assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

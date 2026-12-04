@@ -1639,3 +1639,12 @@ export async function fetchFormAssignmentsByTemplate(
   if (search) params.set('search', search);
   return authedFetch({ method: 'GET', url: `/student-form-assignments/list?${params}` }, z.any());
 }
+
+
+export async function hardDeleteStudentFormAssignment(assignmentId: string, schoolId: string, reason: string): Promise<void> {
+  await authedFetch({
+    method: 'DELETE',
+    url: `/student-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
+    body: { school_id: schoolId, reason },
+  }, z.any());
+}
