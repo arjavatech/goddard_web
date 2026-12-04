@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer } from 'lucide-react';
+import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer, UserPlus, ChevronsUpDown } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Badge } from '../../components/ui/badge';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { createFormTemplate, updateFormTemplate, assignFormToAllStudents, uploadFormTemplatePdf, getFormTemplatePdfUrl, removeFormTemplatePdf } from '../../services/api/admin';
+import { createFormTemplate, updateFormTemplate, assignFormToAllStudents, uploadFormTemplatePdf, getFormTemplatePdfUrl, removeFormTemplatePdf, fetchChildrenForms, fetchStudentFormAssignments, assignFormsToStudent, type ChildEnrollment } from '../../services/api/admin';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
@@ -73,6 +73,13 @@ export function FormsManagement() {
   const [hasTriedAddFormSubmit, setHasTriedAddFormSubmit] = useState(false);
   const [isAssignToAllDialogOpen, setIsAssignToAllDialogOpen] = useState(false);
   const [selectedFormForAssign, setSelectedFormForAssign] = useState<Form | null>(null);
+  const [isAssignToStudentDialogOpen, setIsAssignToStudentDialogOpen] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('');
+  const [studentSearchOpen, setStudentSearchOpen] = useState(false);
+  const [studentSearchQuery, setStudentSearchQuery] = useState('');
+  const [assignedChildIds, setAssignedChildIds] = useState<Set<string>>(new Set());
+  const [enrollments, setEnrollments] = useState<ChildEnrollment[]>([]);
   const { showToast } = useToast();
 
   const schoolId = localStorage.getItem('schoolId');
@@ -291,11 +298,20 @@ export function FormsManagement() {
               disabled={form.status === 'inactive'}
               onClick={() => {
                 setSelectedFormForAssign(form);
+                setFormDueDate(form.dueDate || '');
                 setIsAssignToAllDialogOpen(true);
               }}
             >
               <School className="h-4 w-4 mr-2 text-slate-400" />
-              Assign to Students
+              Assign to All Students
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer"
+              disabled={form.status === 'inactive'}
+              onClick={() => openAssignToStudentDialog(form)}
+            >
+              <UserPlus className="h-4 w-4 mr-2 text-slate-400" />
+              Assign to Student
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -415,14 +431,57 @@ export function FormsManagement() {
       // const user = await fetchUserContext();
       if (!schoolId) return;
       
-      await assignFormToAllStudents(schoolId, selectedFormForAssign.id, true, formDueDate);
-      showToast('success', `Form "${selectedFormForAssign.name}" assigned to all students successfully!`);
+      const response = await assignFormToAllStudents(schoolId, selectedFormForAssign.id, true, formDueDate);
+      if (response.newly_assigned === 0) {
+        showToast('success', 'All students already have this form assigned');
+      } else {
+        showToast('success', `Form assigned to ${response.newly_assigned} student${response.newly_assigned !== 1 ? 's' : ''} (${response.students_already_assigned} already assigned)`);
+      }
       setIsAssignToAllDialogOpen(false);
       setFormDueDate('');
     } catch (error) {
       showToast('error', 'Failed to assign form to all students. Please try again.');
     }
   };
+  const openAssignToStudentDialog = async (form: Form) => {
+    setSelectedFormForAssign(form);
+    setSelectedStudentId('');
+    setSelectedEnrollmentId('');
+    setAssignedChildIds(new Set());
+    setIsAssignToStudentDialogOpen(true);
+    if (schoolId) {
+      try {
+        const [allEnrollments, assignments] = await Promise.all([
+          fetchChildrenForms(schoolId),
+          fetchStudentFormAssignments(schoolId),
+        ]);
+        setEnrollments(allEnrollments);
+        const ids = new Set<string>(
+          assignments.filter(a => a.formTemplateId === form.id).map(a => a.childId)
+        );
+        setAssignedChildIds(ids);
+      } catch {
+        // non-fatal
+      }
+    }
+  };
+
+  const handleAssignToStudent = async () => {
+    if (!selectedFormForAssign || !selectedStudentId || !selectedEnrollmentId || !schoolId) return;
+    try {
+      await assignFormsToStudent(schoolId, [{
+        enrollment_id: selectedEnrollmentId,
+        child_id: selectedStudentId,
+        form_template_id: selectedFormForAssign.id,
+        is_required: true,
+      }]);
+      showToast('success', 'Form assigned successfully');
+      setIsAssignToStudentDialogOpen(false);
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to assign form');
+    }
+  };
+
   const getStatusBadgeVariant = (status: FormStatus): 'success' | 'default' | 'secondary' | 'outline' | 'info' | 'warning' => {
     switch (status) {
       case 'active':
@@ -714,8 +773,11 @@ export function FormsManagement() {
                             <DropdownMenuItem className="cursor-pointer" onClick={() => openEditDialog(form)}>
                               <Edit className="h-4 w-4 mr-2 text-slate-400" />Edit
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer" disabled={form.status === 'inactive'} onClick={() => { setSelectedFormForAssign(form); setIsAssignToAllDialogOpen(true); }}>
+                            <DropdownMenuItem className="cursor-pointer" disabled={form.status === 'inactive'} onClick={() => { setSelectedFormForAssign(form); setFormDueDate(form.dueDate || ''); setIsAssignToAllDialogOpen(true); }}>
                               <School className="h-4 w-4 mr-2 text-slate-400" />Assign to All Students
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="cursor-pointer" disabled={form.status === 'inactive'} onClick={() => openAssignToStudentDialog(form)}>
+                              <UserPlus className="h-4 w-4 mr-2 text-slate-400" />Assign to Student
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -834,7 +896,7 @@ export function FormsManagement() {
                 min={new Date().toISOString().split('T')[0]}
               />
               <p className="text-[10px] text-slate-400 font-semibold mt-1.5">
-                Leave empty to use default 30-day due date
+                {formDueDate ? 'Pre-filled from the form\'s due date — you can change it' : 'Leave empty to use default 30-day due date'}
               </p>
             </div>
           </div>
@@ -845,6 +907,122 @@ export function FormsManagement() {
             <AsyncButton onClick={handleAssignToAllStudents} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white transition-all duration-200">
               Assign to All Students
             </AsyncButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign to Student Dialog */}
+      <Dialog open={isAssignToStudentDialogOpen} onOpenChange={(open) => {
+        if (!open) { setSelectedStudentId(''); setSelectedEnrollmentId(''); setStudentSearchOpen(false); setStudentSearchQuery(''); }
+        setIsAssignToStudentDialogOpen(open);
+      }}>
+        <DialogContent
+          className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6 overflow-visible"
+          onInteractOutside={() => { setStudentSearchOpen(false); setStudentSearchQuery(''); }}
+        >
+          <DialogHeader className="mb-4">
+            <DialogTitle className="text-lg font-bold text-slate-900">Assign Form to Student</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 space-y-4 overflow-visible">
+            <p className="text-sm text-slate-600">
+              Assigning form: <strong className="text-[#0F2D52]">{selectedFormForAssign?.name}</strong>
+            </p>
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Select Student</label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setStudentSearchOpen(!studentSearchOpen); setStudentSearchQuery(''); }}
+                  className="w-full h-10 flex items-center justify-between px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
+                >
+                  <span className={selectedStudentId ? 'text-slate-900' : 'text-slate-400'}>
+                    {selectedStudentId
+                      ? (enrollments.find(e => e.childId === selectedStudentId)?.childFullName ?? 'Choose...')
+                      : 'Choose a student...'}
+                  </span>
+                  <ChevronsUpDown className="h-4 w-4 text-slate-400 flex-shrink-0" />
+                </button>
+
+                {studentSearchOpen && (
+                  <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+                    <div className="p-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="Search student..."
+                        value={studentSearchQuery}
+                        onChange={e => setStudentSearchQuery(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white"
+                      />
+                    </div>
+                    <div className="max-h-64 overflow-y-auto pb-1">
+                      {(() => {
+                        const q = studentSearchQuery.toLowerCase();
+                        const filtered = enrollments.filter(e =>
+                          !q || e.childFullName.toLowerCase().includes(q)
+                        );
+                        const classrooms = Array.from(new Set(filtered.map(e => e.classroomName ?? 'Unassigned')));
+                        if (filtered.length === 0) {
+                          return <p className="text-sm text-slate-400 text-center py-4">No students found</p>;
+                        }
+                        return classrooms.map(classroom => (
+                          <div key={classroom}>
+                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50">
+                              {classroom}
+                            </div>
+                            {filtered.filter(e => (e.classroomName ?? 'Unassigned') === classroom).map(enrollment => {
+                              const isAssigned = assignedChildIds.has(enrollment.childId);
+                              const isSelected = selectedStudentId === enrollment.childId;
+                              return (
+                                <button
+                                  key={enrollment.enrollmentId}
+                                  type="button"
+                                  disabled={isAssigned}
+                                  onClick={() => {
+                                    setSelectedStudentId(enrollment.childId);
+                                    setSelectedEnrollmentId(enrollment.enrollmentId);
+                                    setStudentSearchOpen(false);
+                                  }}
+                                  className={`w-full flex items-center justify-between px-3 py-2 text-sm text-left transition-colors
+                                    ${isAssigned ? 'opacity-50 cursor-not-allowed bg-white' : 'hover:bg-slate-50 cursor-pointer'}
+                                    ${isSelected ? 'bg-blue-50' : ''}`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Check className={`h-4 w-4 flex-shrink-0 text-[#0F2D52] ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
+                                    <span className="truncate text-slate-800">{enrollment.childFullName}</span>
+                                  </div>
+                                  {isAssigned && (
+                                    <span className="ml-2 flex-shrink-0 text-[10px] font-semibold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                                      Assigned
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="mt-6 flex-col sm:flex-row gap-2">
+            <Button
+              variant="outline"
+              onClick={() => { setIsAssignToStudentDialogOpen(false); setSelectedStudentId(''); setSelectedEnrollmentId(''); }}
+              className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAssignToStudent}
+              disabled={!selectedStudentId}
+              className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all"
+            >
+              Assign Form
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

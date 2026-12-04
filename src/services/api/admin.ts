@@ -763,33 +763,43 @@ export type ChildEnrollment = {
 export async function fetchChildrenForms(schoolId: string): Promise<ChildEnrollment[]> {
   try {
     // console.log('Fetching children forms for school ID:', schoolId);
-    const data = await authedFetch({
+    const rawData = await authedFetch({
       method: 'GET',
       url: `/enrollments?school_id=${encodeURIComponent(schoolId)}`
     }, z.any());
-    // console.log('Raw children forms response:', data);
-    if (typeof data === 'string') {
-      console.warn('API returned string for children forms:', data);
-      return [];
-    }
-    if (!Array.isArray(data)) {
-      console.warn('Children forms response is not an array:', data);
-      return [];
-    }
-    return data.map(item => ({
+
+    const items: any[] = Array.isArray(rawData)
+      ? rawData
+      : Array.isArray(rawData?.enrollments)
+      ? rawData.enrollments
+      : [];
+
+    return items.map(item => ({
       childId: item.child_id || '',
-      childFullName: item.child_full_name || '',
+      childFullName: item.child_full_name
+        || `${item.child_first_name || ''} ${item.child_last_name || ''}`.trim(),
       childDob: item.child_dob,
       classroomId: item.classroom_id,
-      classroomName: item.classroom_name,
+      classroomName: item.classroom_name ?? item.class_name,
       enrollmentId: item.enrollment_id || '',
-      forms: (item.forms || []).map((form: any) => ({
-        formId: form.form_id || '',
-        formName: form.form_name || '',
-        status: form.status || 'Not Started',
-        isRequired: form.is_required || false,
-        filloutFormId: form.fillout_form_id || form.filloutFormId || ''
-      }))
+      forms: item.forms
+        ? (Array.isArray(item.forms)
+            ? item.forms.map((f: any) => ({
+                formId: f.form_id || '',
+                formName: f.form_name || '',
+                status: f.status || 'Not Started',
+                isRequired: f.is_required || false,
+                filloutFormId: f.fillout_form_id || f.filloutFormId || ''
+              }))
+            : Object.entries(item.forms as Record<string, any>).map(([name, details]) => ({
+                formId: '',
+                formName: name,
+                status: (details as any)?.status || 'Not Started',
+                isRequired: false,
+                filloutFormId: ''
+              }))
+          )
+        : []
     }));
   } catch (error) {
     console.error('fetchChildrenForms error:', error);
@@ -1027,13 +1037,22 @@ export async function assignFormsToStudent(
   }, z.object({}));
 }
 
+export type AssignFormToAllStudentsResponse = {
+  school_id: string;
+  form_template_id: string;
+  total_active_students: number;
+  students_already_assigned: number;
+  newly_assigned: number;
+  failed_assignments: number;
+};
+
 export async function assignFormToAllStudents(
   schoolId: string,
   formTemplateId: string,
   isRequired = true,
   dueDate?: string
-): Promise<void> {
-  await authedFetch({
+): Promise<AssignFormToAllStudentsResponse> {
+  return authedFetch({
     method: 'POST',
     url: '/student-form-assignments/assign-to-school',
     headers: {
@@ -1045,7 +1064,7 @@ export async function assignFormToAllStudents(
       is_required: isRequired,
       due_date: dueDate
     }
-  }, z.object({}));
+  }, z.any()) as Promise<AssignFormToAllStudentsResponse>;
 }
 
 export type AdminUser = {
