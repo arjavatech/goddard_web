@@ -11,6 +11,7 @@ import { PageSizeSelector } from '../../components/ui/page-size-selector';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
+import { useToast } from '../../contexts/ToastContext';
 import { createDocumentRequest, documentFileUrl, documentUploadIntent, completeDocumentUpload, sendDocumentReminders, fetchDocumentAssignments, fetchDocumentRecipients, fetchDocumentRequests, fetchRecipientsForRequest, publishDocumentRequest, reviewDocument, updateDocumentRequest, assignDocumentRecipients, type DocumentAssignment, type DocumentRecipient, type DocumentRequest } from '../../services/api/documentRequests';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
@@ -22,6 +23,7 @@ const displayDate = (value?:string) => value || '—';
 
 export function DocumentWorkspace({ audience, mode }:Props) {
   const { userData } = useUserContext();
+  const { showToast } = useToast();
   const schoolId = userData?.schoolId;
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
@@ -169,7 +171,24 @@ export function DocumentWorkspace({ audience, mode }:Props) {
     finally { setRemindingIds(prev => { const s = new Set(prev); s.delete(assignmentId); return s; }); }
   };
   const saveEdit = async () => { if (!editTarget||!schoolId||!editForm.document_name.trim()||isSavingEdit) return; const _today=new Date().toISOString().split('T')[0]; if(editForm.due_date&&editForm.due_date<_today){setEditDueDateError('Due date cannot be in the past.');return;} setEditDueDateError(''); setIsSavingEdit(true); try { await updateDocumentRequest(editTarget.id,{school_id:schoolId,document_name:editForm.document_name,instructions:editForm.instructions||null,due_date:editForm.due_date||null}); setEditTarget(null); await load(); } finally { setIsSavingEdit(false); } };
-  const confirmAssign = async () => { if (!assignTarget||!schoolId||isAssigning) return; setIsAssigning(true); try { await assignDocumentRecipients(assignTarget.id,{school_id:schoolId,target:assignMode==='all'?'all':'selected',...(audience==='student'?{child_ids:assignSelectedIds}:{employee_ids:assignSelectedIds.length?assignSelectedIds:undefined})}); setAssignTarget(null); setAssignMode(null); setAssignSelectedIds([]); await load(); } finally { setIsAssigning(false); } };
+  const confirmAssign = async () => {
+    if (!assignTarget||!schoolId||isAssigning) return;
+    setIsAssigning(true);
+    try {
+      const result = await assignDocumentRecipients(assignTarget.id,{school_id:schoolId,target:assignMode==='all'?'all':'selected',...(audience==='student'?{child_ids:assignSelectedIds}:{employee_ids:assignSelectedIds.length?assignSelectedIds:undefined})});
+      setAssignTarget(null); setAssignMode(null); setAssignSelectedIds([]);
+      await load();
+      if (result.newly_assigned > 0) {
+        showToast('success', `Document assigned to ${result.newly_assigned} recipient${result.newly_assigned === 1 ? '' : 's'} successfully`);
+      } else {
+        showToast('success', 'All selected recipients were already assigned');
+      }
+    } catch {
+      showToast('error', 'Failed to assign document');
+    } finally {
+      setIsAssigning(false);
+    }
+  };
   const openFile = async (item:DocumentAssignment, download=false) => { if (!item.latest_submission_id) return; const {url}=await documentFileUrl(item.latest_submission_id,download); window.open(url,'_blank','noopener,noreferrer'); };
   return (<main className="container mx-auto px-2 sm:px-4 pb-12 pt-0 sm:pt-12 space-y-6">
     <section className="mt-16 sm:mt-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-xs flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-xl sm:text-2xl font-extrabold text-slate-950">{title}</h1><p className="mt-1 text-sm font-medium text-slate-500">{subtitle}</p></div>{mode==='manage' && <Button onClick={()=>setCreateOpen(true)} className="rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white"><Plus className="mr-2 h-4 w-4"/>New document request</Button>}</section>
@@ -249,7 +268,7 @@ export function DocumentWorkspace({ audience, mode }:Props) {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={()=>setEditTarget(item)}><Pencil className="mr-2 h-4 w-4"/>Edit</DropdownMenuItem>
                       <DropdownMenuSeparator/>
-                      <DropdownMenuItem onClick={()=>{setAssignTarget(item);setAssignMode('all');}}>Assign to all {audience==='student'?'students':'employees'}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={()=>{setAssignTarget(item);setAssignMode('all');}}>Assign to all {audience==='student'?'students':'staff'}</DropdownMenuItem>
                       <DropdownMenuItem onClick={()=>{setAssignTarget(item);setAssignMode('selected');setAssignSelectedIds([]);}}>Assign to selected</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -287,9 +306,9 @@ export function DocumentWorkspace({ audience, mode }:Props) {
     </Dialog>
     {/* Assign recipients */}
     <Dialog open={!!assignTarget&&!!assignMode} onOpenChange={open=>{if(!isAssigning&&!open){setAssignTarget(null);setAssignMode(null);setAssignSelectedIds([]);}}}>
-      <DialogContent><DialogHeader><DialogTitle>{assignMode==='all'?`Assign to all ${audience==='student'?'students':'employees'}`:`Assign to selected ${audience==='student'?'students':'employees'}`}</DialogTitle></DialogHeader>
+      <DialogContent><DialogHeader><DialogTitle>{assignMode==='all'?`Assign to all ${audience==='student'?'students':'staff'}`:`Assign to selected ${audience==='student'?'students':'staff'}`}</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          {assignMode==='all'&&<p className="text-sm text-slate-600">This will assign <b>{assignTarget?.document_name}</b> to all active {audience==='student'?'students':'employees'} who are not yet assigned. Already assigned recipients will be skipped.</p>}
+          {assignMode==='all'&&<p className="text-sm text-slate-600">This will assign <b>{assignTarget?.document_name}</b> to all active {audience==='student'?'students':'staff'} who are not yet assigned. Already assigned recipients will be skipped.</p>}
           {assignMode==='selected'&&<div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
             {assignRecipients.length===0&&<p className="p-4 text-center text-sm text-slate-400">Loading...</p>}
             {assignRecipients.map(person=><label key={person.id} className={`flex items-center gap-2 rounded-lg p-2 ${person.is_assigned?'opacity-60':'cursor-pointer hover:bg-slate-50'}`}>

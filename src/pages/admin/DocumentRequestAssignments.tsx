@@ -68,6 +68,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [sortBy, setSortBy] = useState('subject_name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [itemsPerPage, setItemsPerPage] = usePageSize(`doc-assignments-${audience}`, 25);
@@ -106,8 +107,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
       );
     }
     if (statusFilter) result = result.filter(a => a.derived_status === statusFilter);
+    if (typeFilter && audience === 'employee') result = result.filter(a => a.assignee_type === typeFilter);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
-  }, [assignments, search, statusFilter, sortBy, sortOrder]);
+  }, [assignments, search, statusFilter, typeFilter, sortBy, sortOrder, audience]);
 
   const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({ data: filtered, itemsPerPage });
 
@@ -144,7 +146,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
   };
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
-  const colSpan = audience === 'student' ? 6 : 4;
+  const colSpan = audience === 'student' ? 6 : 5;
+  const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
     <>
@@ -240,9 +243,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
                   ) : (
                     <><Filter className="h-4 w-4 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline"> Filters</span></>
                   )}
-                  {!showFilters && statusFilter && (
+                  {!showFilters && activeFilterCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white animate-pulse">
-                      1
+                      {activeFilterCount}
                     </span>
                   )}
                 </Button>
@@ -267,16 +270,16 @@ export function DocumentRequestAssignments({ audience }: Props) {
 
             {/* Filter panel - matching Student Form Details */}
             {showFilters && (
-              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mt-4">
-                {statusFilter && (
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl mt-4">
+                {activeFilterCount > 0 && (
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
                     <span className="text-xs text-slate-500 font-bold">
-                      1 filter applied
+                      {activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''} applied
                     </span>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      onClick={() => setStatusFilter('')} 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setStatusFilter(''); setTypeFilter(''); }}
                       className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
@@ -284,6 +287,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     </Button>
                   </div>
                 )}
+                <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                   <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
@@ -299,6 +303,22 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       <SelectItem value="overdue" className="cursor-pointer text-xs">Overdue</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+                {audience === 'employee' && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Type</label>
+                    <Select value={typeFilter || 'all'} onValueChange={(v) => setTypeFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="All types" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All types</SelectItem>
+                        <SelectItem value="employee" className="cursor-pointer text-xs">Employee</SelectItem>
+                        <SelectItem value="admin" className="cursor-pointer text-xs">Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 </div>
               </div>
             )}
@@ -354,6 +374,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     <>
                       <th className="p-4 font-bold">Employee</th>
                       <th className="p-4 font-bold">Email</th>
+                      <th className="p-4 font-bold">Type</th>
                     </>
                   )}
                   <th className="p-4 font-bold">Status</th>
@@ -394,7 +415,14 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           <td className="p-4 text-slate-600">{item.classroom_name ?? '—'}</td>
                         </>
                       ) : (
-                        <td className="p-4 text-slate-500 text-xs">{item.employee_email ?? '—'}</td>
+                        <>
+                          <td className="p-4 text-slate-500 text-xs">{item.employee_email ?? '—'}</td>
+                          <td className="p-4">
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                              {item.assignee_type === 'admin' ? 'Admin' : 'Employee'}
+                            </span>
+                          </td>
+                        </>
                       )}
                       <td className="p-4">
                         <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
@@ -475,6 +503,11 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
                         {item.derived_status}
                       </span>
+                      {audience === 'employee' && (
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                          {item.assignee_type === 'admin' ? 'Admin' : 'Employee'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

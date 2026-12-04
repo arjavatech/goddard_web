@@ -83,6 +83,7 @@ export function EmployeeFormsManagement() {
 
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isAssignToAllDialogOpen, setIsAssignToAllDialogOpen] = useState(false);
+  const [isAssigningToAll, setIsAssigningToAll] = useState(false);
   const [selectedFormForAssign, setSelectedFormForAssign] = useState<Form | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [selectedRecipientIsAdmin, setSelectedRecipientIsAdmin] = useState(false);
@@ -251,17 +252,19 @@ export function EmployeeFormsManagement() {
 
   const handleAssignToAllEmployees = async () => {
     if (!selectedFormForAssign || !schoolId) return;
+    setIsAssigningToAll(true);
     try {
-      const [response] = await Promise.all([
-        EmployeeService.assignFormToAllEmployees(schoolId, selectedFormForAssign.id, true),
-        adminUsers.length
-          ? Promise.allSettled(adminUsers.map(a => assignFormToAdmin(a.id, selectedFormForAssign!.id, schoolId)))
-          : Promise.resolve(),
-      ]);
-      showToast('success', `Form assigned to ${response.newlyAssigned} employee${response.newlyAssigned === 1 ? '' : 's'} successfully!`);
+      const response = await EmployeeService.assignFormToAllEmployees(schoolId, selectedFormForAssign.id, true);
+      if (response.newlyAssigned === 0) {
+        showToast('success', 'All staff already have this form assigned');
+      } else {
+        showToast('success', `Form assigned to ${response.newlyAssigned} staff member${response.newlyAssigned === 1 ? '' : 's'} successfully!`);
+      }
       setIsAssignToAllDialogOpen(false);
     } catch (error: any) {
-      showToast('error', error.message || 'Failed to assign form to all employees');
+      showToast('error', error.message || 'Failed to assign form to all staff');
+    } finally {
+      setIsAssigningToAll(false);
     }
   };
 
@@ -369,7 +372,7 @@ export function EmployeeFormsManagement() {
             </DropdownMenuItem>
             {form.status !== 'inactive' && (
               <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSelectedFormForAssign(form); setIsAssignToAllDialogOpen(true); }}>
-                <School className="h-4 w-4 mr-2 text-slate-400" /> Assign to All Employees
+                <School className="h-4 w-4 mr-2 text-slate-400" /> Assign to All Staff
               </DropdownMenuItem>
             )}
             {form.status !== 'inactive' && (
@@ -573,7 +576,7 @@ export function EmployeeFormsManagement() {
                         </DropdownMenuItem>
                         {form.status !== 'inactive' && (
                           <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => { setSelectedFormForAssign(form); setIsAssignToAllDialogOpen(true); }}>
-                            <School className="h-4 w-4 mr-2 text-slate-400" /> Assign to All Employees
+                            <School className="h-4 w-4 mr-2 text-slate-400" /> Assign to All Staff
                           </DropdownMenuItem>
                         )}
                         {form.status !== 'inactive' && (
@@ -767,15 +770,17 @@ export function EmployeeFormsManagement() {
           </DialogHeader>
           <div className="py-2">
             <p className="text-sm text-slate-600 leading-relaxed">
-              Assign <strong className="text-[#0F2D52]">{selectedFormForAssign?.name}</strong> to all active employees{adminUsers.length > 0 ? ` and ${adminUsers.length} admin${adminUsers.length === 1 ? '' : 's'}` : ''} in this school? Anyone who already has this form will be skipped.
+              Assign <strong className="text-[#0F2D52]">{selectedFormForAssign?.name}</strong> to all active staff{adminUsers.length > 0 ? ` and ${adminUsers.length} admin${adminUsers.length === 1 ? '' : 's'}` : ''} in this school? Anyone who already has this form will be skipped.
             </p>
           </div>
           <DialogFooter className="mt-6 flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => setIsAssignToAllDialogOpen(false)} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
+            <Button variant="outline" onClick={() => setIsAssignToAllDialogOpen(false)} disabled={isAssigningToAll} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
               Cancel
             </Button>
-            <Button onClick={handleAssignToAllEmployees} className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all">
-              Assign to All
+            <Button onClick={handleAssignToAllEmployees} disabled={isAssigningToAll} className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all">
+              {isAssigningToAll
+                ? <><span className="animate-spin h-4 w-4 mr-2 border-2 border-white border-t-transparent rounded-full inline-block" />Assigning...</>
+                : 'Assign to All'}
             </Button>
           </DialogFooter>
         </DialogContent>
