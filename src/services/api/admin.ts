@@ -661,6 +661,90 @@ export async function activateParent(parentId: string): Promise<void> {
     url: `/parent/${parentId}/activate`
   }, z.any());
 }
+
+export async function updateChildInfo(childId: string, data: {
+  schoolId: string;
+  firstName?: string;
+  lastName?: string;
+  gender?: string;
+  birthDate?: string;
+  enrollmentId?: string;
+  classroomId?: string;
+}): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/children/${childId}/info`,
+    body: {
+      school_id: data.schoolId,
+      first_name: data.firstName || undefined,
+      last_name: data.lastName || undefined,
+      gender: data.gender || undefined,
+      birth_date: data.birthDate || undefined,
+      enrollment_id: data.enrollmentId || undefined,
+      classroom_id: data.classroomId || undefined,
+    }
+  }, z.any());
+}
+
+export async function updateParent(parentId: string, data: {
+  schoolId: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  address?: string;
+  relationType?: string;
+}): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/parent/${parentId}`,
+    body: {
+      school_id: data.schoolId,
+      first_name: data.firstName || undefined,
+      last_name: data.lastName || undefined,
+      phone_number: data.phoneNumber || undefined,
+      address: data.address || undefined,
+      relation_type: data.relationType || undefined,
+    }
+  }, z.any());
+}
+
+export interface AddSecondaryParentResponse {
+  secondaryParentId: string;
+  inviteSent: boolean;
+  alreadyExisted: boolean;
+  message: string;
+}
+
+export async function addSecondaryParent(enrollmentId: string, data: {
+  schoolId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber?: string;
+  address?: string;
+  relationType?: string;
+}): Promise<AddSecondaryParentResponse> {
+  const raw = await authedFetch({
+    method: 'POST',
+    url: `/enrollments/${enrollmentId}/secondary-parent`,
+    body: {
+      school_id: data.schoolId,
+      first_name: data.firstName,
+      last_name: data.lastName,
+      email: data.email,
+      phone_number: data.phoneNumber || undefined,
+      address: data.address || undefined,
+      relation_type: data.relationType || undefined,
+    }
+  }, z.any());
+  const d = (raw as any)?.data ?? raw;
+  return {
+    secondaryParentId: d.secondary_parent_id,
+    inviteSent: d.invite_sent,
+    alreadyExisted: d.already_existed,
+    message: d.message,
+  };
+}
 export async function addChild(schoolId: string, _enrollmentId: string, childData: {
   childFirstName: string;
   childLastName: string;

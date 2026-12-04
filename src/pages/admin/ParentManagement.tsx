@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Mail, UserCircle, Eye, MoreHorizontal, CheckCircle, XCircle, Users, Clock, RefreshCw, UserCheck, Download, GraduationCap, LayoutGrid, List, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Search, Mail, UserCircle, Eye, MoreHorizontal, CheckCircle, XCircle, Users, Clock, RefreshCw, UserCheck, Download, GraduationCap, LayoutGrid, List, ArrowUp, ArrowDown, Pencil } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -20,7 +20,7 @@ import { SortDropdown, sortItems } from '../../components/ui/sort-dropdown';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { PageLoader } from '../../components/ui/page-loader';
 
-import { fetchParentDetails, fetchClassrooms, inviteParent, addChild, resendParentConfirmation, deactivateParent, activateParent } from '../../services/api/admin';
+import { fetchParentDetails, fetchClassrooms, inviteParent, addChild, resendParentConfirmation, deactivateParent, activateParent, updateParent } from '../../services/api/admin';
 import { validateEmail } from '../../lib/emailValidation';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { InviteParentModal } from '../../components/admin/InviteParentModal';
@@ -126,6 +126,13 @@ export function ParentManagement() {
   const [deactivatedParents, setDeactivatedParents] = useState<Parent[]>([]);
   const [parentToActivate, setParentToActivate] = useState<Parent | null>(null);
   const [activatingParentId, setActivatingParentId] = useState<string | null>(null);
+  const [editingParent, setEditingParent] = useState<Parent | null>(null);
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editRelationType, setEditRelationType] = useState('');
+  const [isSavingParent, setIsSavingParent] = useState(false);
   const { showToast } = useToast();
 
   const schoolId = localStorage.getItem('schoolId') ?? '';
@@ -394,6 +401,13 @@ export function ParentManagement() {
             </DropdownMenuItem>
             <DropdownMenuItem
               className="cursor-pointer"
+              onClick={() => openEditParent(parent)}
+            >
+              <Pencil className="h-4 w-4 mr-2 text-slate-400" />
+              Edit Details
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer"
               disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}
               onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}
             >
@@ -437,6 +451,40 @@ export function ParentManagement() {
 
   const [inviteFormErrors, setInviteFormErrors] = useState<{[key: string]: string}>({});
   const [isDialogClosing, setIsDialogClosing] = useState(false);
+
+  const openEditParent = (parent: Parent) => {
+    setEditingParent(parent);
+    setEditFirstName(parent.firstName);
+    setEditLastName(parent.lastName);
+    setEditPhone(parent.phoneNumber ?? '');
+    setEditAddress(parent.address ?? '');
+    setEditRelationType(parent.relationType ?? '');
+  };
+
+  const handleSaveParent = async () => {
+    if (!editingParent || !editFirstName.trim() || !editLastName.trim()) return;
+    setIsSavingParent(true);
+    try {
+      await updateParent(editingParent.id, {
+        schoolId,
+        firstName: editFirstName.trim(),
+        lastName: editLastName.trim(),
+        phoneNumber: editPhone.trim() || undefined,
+        address: editAddress.trim() || undefined,
+        relationType: editRelationType || undefined,
+      });
+      showToast('success', 'Parent details updated');
+      setEditingParent(null);
+      // Refresh parent list
+      const data = await fetchParentDetails(schoolId);
+      setParents(data.activeParents.map(mapParentDetails));
+      setDeactivatedParents(data.inactiveParents.map(mapParentDetails));
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to update parent');
+    } finally {
+      setIsSavingParent(false);
+    }
+  };
 
   const validateInviteForm = () => {
     const errors: {[key: string]: string} = {};
@@ -1055,6 +1103,9 @@ export function ParentManagement() {
                               <Eye className="h-4 w-4 mr-2 text-slate-400" />View Details
                             </Link>
                           </DropdownMenuItem>
+                          <DropdownMenuItem className="cursor-pointer" onClick={() => openEditParent(parent)}>
+                            <Pencil className="h-4 w-4 mr-2 text-slate-400" />Edit Details
+                          </DropdownMenuItem>
                           <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'} onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}>
                             <UserCircle className="h-4 w-4 mr-2 text-slate-400" />Add Child
                           </DropdownMenuItem>
@@ -1353,6 +1404,98 @@ export function ParentManagement() {
               )}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Parent Dialog */}
+      <Dialog open={editingParent !== null} onOpenChange={(open) => { if (!open) setEditingParent(null); }}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900">Edit Parent Details</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">First Name *</label>
+                <input
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="First name"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Last Name *</label>
+                <input
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="Last name"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Email</label>
+              <input
+                value={editingParent?.email ?? ''}
+                disabled
+                className="w-full h-10 px-3 rounded-xl border border-slate-100 text-sm bg-slate-50 text-slate-400 cursor-not-allowed"
+              />
+              <p className="text-[11px] text-slate-400">Email cannot be changed after account creation</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Phone</label>
+                <input
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                  placeholder="Phone number"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Relation Type</label>
+                <Select value={editRelationType} onValueChange={setEditRelationType}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm">
+                    <SelectValue placeholder="Select..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FATHER">Father</SelectItem>
+                    <SelectItem value="MOTHER">Mother</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Address</label>
+              <input
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/30"
+                placeholder="Address"
+              />
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2 mt-2">
+            <Button variant="outline" onClick={() => setEditingParent(null)} disabled={isSavingParent} className="w-full sm:w-auto h-10 rounded-xl border-slate-200">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveParent}
+              disabled={!editFirstName.trim() || !editLastName.trim() || isSavingParent}
+              className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold"
+            >
+              {isSavingParent ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Saving...
+                </>
+              ) : 'Save Changes'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
