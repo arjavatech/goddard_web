@@ -84,6 +84,7 @@ export function EmployeeFormsManagement() {
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isAssignToAllDialogOpen, setIsAssignToAllDialogOpen] = useState(false);
   const [isAssigningToAll, setIsAssigningToAll] = useState(false);
+  const [isAssigningToEmployee, setIsAssigningToEmployee] = useState(false);
   const [selectedFormForAssign, setSelectedFormForAssign] = useState<Form | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [selectedRecipientIsAdmin, setSelectedRecipientIsAdmin] = useState(false);
@@ -237,6 +238,7 @@ export function EmployeeFormsManagement() {
 
   const handleAssignToEmployee = async () => {
     if (!selectedFormForAssign || !selectedEmployeeId || !schoolId) return;
+    setIsAssigningToEmployee(true);
     try {
       if (selectedRecipientIsAdmin) {
         await assignFormToAdmin(selectedEmployeeId, selectedFormForAssign.id, schoolId);
@@ -247,6 +249,8 @@ export function EmployeeFormsManagement() {
       setIsAssignDialogOpen(false);
     } catch (error: any) {
       showToast('error', error.message || 'Failed to assign form');
+    } finally {
+      setIsAssigningToEmployee(false);
     }
   };
 
@@ -753,11 +757,19 @@ export function EmployeeFormsManagement() {
             </div>
           </div>
           <DialogFooter className="mt-6 flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => { setIsAssignDialogOpen(false); setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); }} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
+            <Button variant="outline" onClick={() => { setIsAssignDialogOpen(false); setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); }} disabled={isAssigningToEmployee} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
               Cancel
             </Button>
-            <Button onClick={handleAssignToEmployee} disabled={!selectedEmployeeId} className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all">
-              Assign Form
+            <Button onClick={handleAssignToEmployee} disabled={!selectedEmployeeId || isAssigningToEmployee} className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all">
+              {isAssigningToEmployee ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Assigning...
+                </>
+              ) : 'Assign Form'}
             </Button>
           </DialogFooter>
         </DialogContent>

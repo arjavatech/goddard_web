@@ -80,6 +80,7 @@ export function FormsManagement() {
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
   const [assignedChildIds, setAssignedChildIds] = useState<Set<string>>(new Set());
   const [enrollments, setEnrollments] = useState<ChildEnrollment[]>([]);
+  const [isAssigningToStudent, setIsAssigningToStudent] = useState(false);
   const { showToast } = useToast();
 
   const schoolId = localStorage.getItem('schoolId');
@@ -468,6 +469,7 @@ export function FormsManagement() {
 
   const handleAssignToStudent = async () => {
     if (!selectedFormForAssign || !selectedStudentId || !selectedEnrollmentId || !schoolId) return;
+    setIsAssigningToStudent(true);
     try {
       await assignFormsToStudent(schoolId, [{
         enrollment_id: selectedEnrollmentId,
@@ -479,6 +481,8 @@ export function FormsManagement() {
       setIsAssignToStudentDialogOpen(false);
     } catch (error: any) {
       showToast('error', error.message || 'Failed to assign form');
+    } finally {
+      setIsAssigningToStudent(false);
     }
   };
 
@@ -1012,16 +1016,25 @@ export function FormsManagement() {
             <Button
               variant="outline"
               onClick={() => { setIsAssignToStudentDialogOpen(false); setSelectedStudentId(''); setSelectedEnrollmentId(''); }}
+              disabled={isAssigningToStudent}
               className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all"
             >
               Cancel
             </Button>
             <Button
               onClick={handleAssignToStudent}
-              disabled={!selectedStudentId}
+              disabled={!selectedStudentId || isAssigningToStudent}
               className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all"
             >
-              Assign Form
+              {isAssigningToStudent ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Assigning...
+                </>
+              ) : 'Assign Form'}
             </Button>
           </DialogFooter>
         </DialogContent>
