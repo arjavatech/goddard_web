@@ -41,6 +41,14 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: 'bg-rose-50 text-rose-700',
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  incomplete: 'Incomplete',
+  in_progress: 'In Progress',
+  manually_uploaded: 'Admin Uploaded',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
 const SORT_OPTIONS: SortOption[] = [
   { label: 'Name A–Z', sortBy: 'name', sortOrder: 'asc' },
   { label: 'Name Z–A', sortBy: 'name', sortOrder: 'desc' },
@@ -49,8 +57,8 @@ const SORT_OPTIONS: SortOption[] = [
 ];
 const SORT_LABELS: Record<string, string> = { name: 'Name', status: 'Status' };
 
-const STATUS_OPTIONS_STUDENT = ['incomplete', 'in_progress', 'completed', 'manually_uploaded', 'approved', 'rejected'];
-const STATUS_OPTIONS_EMPLOYEE = ['incomplete', 'in_progress', 'completed', 'manually_uploaded', 'approved', 'rejected'];
+const STATUS_OPTIONS_STUDENT  = ['incomplete', 'in_progress', 'manually_uploaded', 'approved', 'rejected'];
+const STATUS_OPTIONS_EMPLOYEE = ['incomplete', 'in_progress', 'manually_uploaded', 'approved', 'rejected'];
 
 function initials(name: string) {
   return name.split(' ').map(n => n[0] ?? '').slice(0, 2).join('').toUpperCase();
@@ -351,7 +359,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         <SelectItem value="all" className="cursor-pointer text-xs">All statuses</SelectItem>
                         {statusOptions.map(s => (
                           <SelectItem key={s} value={s} className="cursor-pointer text-xs">
-                            {s.replace('_', ' ')}
+                            {STATUS_LABELS[s] ?? s.replace('_', ' ')}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -479,7 +487,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         )}
                         <td className="p-4">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.status ?? ''] ?? 'bg-slate-100 text-slate-600'}`}>
-                            {item.status ? item.status.replace('_', ' ') : '—'}
+                            {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                           </span>
                         </td>
                         <td className="p-4 text-right">
@@ -554,7 +562,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     )}
                     <div className="flex items-center justify-between">
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_COLORS[item.status ?? ''] ?? 'bg-slate-100 text-slate-600'}`}>
-                        {item.status ? item.status.replace('_', ' ') : '—'}
+                        {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                       </span>
                       {audience === 'employee' && (
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>

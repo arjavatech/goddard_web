@@ -169,9 +169,7 @@ export function AdminDetailPage() {
         if (refreshKey === 0) setIsLoadingDocuments(true);
 
         const [rawAssignments, docResult, offerLetterData] = await Promise.all([
-          employeeId
-            ? EmployeeService.fetchEmployeeFormAssignments(employeeId)
-            : EmployeeService.fetchFormAssignmentsByUserId(admin.id),
+          EmployeeService.fetchFormAssignmentsByUserId(admin.id),
           fetchDocumentAssignments({ school_id: schoolId, audience: 'employee', limit: 1000 }),
           offerLetterEnabled && employeeId ? OfferLetterService.getOfferLetter(employeeId, schoolId).catch(() => null) : Promise.resolve(null),
         ]);
