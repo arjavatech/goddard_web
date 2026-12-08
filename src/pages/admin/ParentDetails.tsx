@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment } from '../../services/api/admin';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment } from '../../services/api/documentRequests';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 import { fetchFormTemplates } from '../../services/api/dashboard';
@@ -668,13 +668,16 @@ export function ParentDetails() {
     }
   };
 
-  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string }) => {
+  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => {
     if (!docUploading) return;
     setIsUploadingDoc(true);
     try {
       const { storage_key, upload_url } = await documentUploadIntent(docUploading.doc.id, data.file);
       await fetch(upload_url, { method: 'PUT', body: data.file, headers: { 'Content-Type': data.file.type } });
       await completeDocumentUpload(docUploading.doc.id, { storage_key, file_name: data.file.name, content_type: data.file.type, file_size_bytes: data.file.size, auto_approve: true, approved_form_name: data.approvedFormName, form_academic_year: data.formAcademicYear });
+      if (data.issuedOn && schoolId) {
+        await setDocumentExpiry(docUploading.doc.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
+      }
       const result = await fetchDocumentAssignments({ school_id: schoolId!, audience: 'student', limit: 1000 });
       const grouped: Record<string, DocumentAssignment[]> = {};
       result.items.forEach(d => { if (!grouped[d.subject_name]) grouped[d.subject_name] = []; grouped[d.subject_name].push(d); });
@@ -1596,6 +1599,8 @@ export function ParentDetails() {
         personName={docUploading?.childName || ''}
         uploaderEmail={userData?.email}
         isSubmitting={isUploadingDoc}
+        validityPeriodValue={docUploading?.doc.validity_period_value}
+        validityPeriodUnit={docUploading?.doc.validity_period_unit}
       />
 
       {/* Reject Document Dialog */}

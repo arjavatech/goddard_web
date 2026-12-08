@@ -66,7 +66,6 @@ export function UploadDocumentModal({
   const [customInput, setCustomInput] = useState('');
   const [docName, setDocName] = useState('');
   const [issuedOn, setIssuedOn] = useState('');
-  const [expiresOnOverride, setExpiresOnOverride] = useState('');
 
   const effectiveYear = isCustom ? (isValidCustomYear(customInput) ? customInput : '') : academicYear;
   const isPdf = file?.type === 'application/pdf';
@@ -85,7 +84,6 @@ export function UploadDocumentModal({
       setAcademicYear(defaultYear);
       setDocName(buildDefaultDocName(documentName, personName, isStudent ? defaultYear : undefined));
       setIssuedOn('');
-      setExpiresOnOverride('');
     }
   }, [open, documentName, personName, isStudent]);
 
@@ -179,7 +177,6 @@ export function UploadDocumentModal({
       approvedFormName: docName.trim() || buildDefaultDocName(documentName, personName, isStudent ? effectiveYear : undefined),
       formAcademicYear: isStudent ? (effectiveYear || undefined) : undefined,
       issuedOn: issuedOn || undefined,
-      expiresOn: expiresOnOverride || undefined,
     });
   };
 
@@ -349,7 +346,7 @@ export function UploadDocumentModal({
                     />
                     <p className="text-xs text-slate-500">
                       When was this document issued or obtained?
-                      {issuedOn && !expiresOnOverride && (() => {
+                      {issuedOn && (() => {
                         const d = new Date(`${issuedOn}T00:00:00`);
                         const unit = validityPeriodUnit || 'months';
                         if (unit === 'days') d.setDate(d.getDate() + validityPeriodValue!);
@@ -358,18 +355,6 @@ export function UploadDocumentModal({
                         return ` Expires on ${d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}.`;
                       })()}
                     </p>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="upload-expires-on" className="text-sm font-medium leading-none">Expiry date override (optional)</label>
-                    <Input
-                      id="upload-expires-on"
-                      type="date"
-                      value={expiresOnOverride}
-                      onChange={e => setExpiresOnOverride(e.target.value)}
-                      className="w-full h-10 rounded-xl"
-                      disabled={isSubmitting}
-                    />
-                    <p className="text-xs text-slate-500">Leave blank to calculate from issue date.</p>
                   </div>
                 </>
               )}

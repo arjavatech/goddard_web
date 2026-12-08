@@ -176,7 +176,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
   };
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
-  const colSpan = audience === 'student' ? 6 : 5;
+  const colSpan = audience === 'student' ? 7 : 6;
   const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
@@ -446,6 +446,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     </>
                   )}
                   <th className="p-4 font-bold">Status</th>
+                  <th className="p-4 font-bold">Expiry</th>
                   <th className="p-4" />
                 </tr>
               </thead>
@@ -493,12 +494,14 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         </>
                       )}
                       <td className="p-4">
-                        <div className="flex flex-col gap-1">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
-                            {item.derived_status}
-                          </span>
-                          {item.document_expires_on && <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />}
-                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
+                          {item.derived_status}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        {item.document_expires_on
+                          ? <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />
+                          : <span className="text-slate-400 text-sm">—</span>}
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">

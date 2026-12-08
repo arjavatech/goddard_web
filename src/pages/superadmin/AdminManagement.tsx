@@ -105,6 +105,10 @@ export function AdminManagement() {
   const [tapTimePin, setTapTimePin] = useState('');
   const [isUpdatingTapTimePin, setIsUpdatingTapTimePin] = useState(false);
   const [isUpdatingAdmin, setIsUpdatingAdmin] = useState(false);
+  const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
+  const [permissionsModalAdmin, setPermissionsModalAdmin] = useState<AdminUser | null>(null);
+  const [quickEditPermissions, setQuickEditPermissions] = useState<string[]>([]);
+  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
@@ -359,6 +363,43 @@ export function AdminManagement() {
       showToast('error', 'Failed to update admin');
     } finally {
       setIsUpdatingAdmin(false);
+    }
+  };
+
+  const handleOpenPermissionsModal = (admin: AdminUser, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPermissionsModalAdmin(admin);
+    setQuickEditPermissions(
+      expandLegacyPermissions(admin.permissions ?? [])
+        .filter(perm => isPermissionEnabled(perm, schoolFeatures))
+    );
+    setIsPermissionsModalOpen(true);
+  };
+
+  const handleQuickSavePermissions = async () => {
+    if (!permissionsModalAdmin) return;
+    setIsSavingPermissions(true);
+    try {
+      await updateAdmin(
+        permissionsModalAdmin.id,
+        permissionsModalAdmin.first_name,
+        permissionsModalAdmin.last_name,
+        permissionsModalAdmin.phone_number ?? undefined,
+        quickEditPermissions,
+        permissionsModalAdmin.address ?? undefined,
+        permissionsModalAdmin.employee_type ?? undefined,
+        permissionsModalAdmin.joined_on ?? undefined
+      );
+      setAdmins(prev => prev.map(a =>
+        a.id === permissionsModalAdmin.id ? { ...a, permissions: quickEditPermissions } : a
+      ));
+      showToast('success', 'Permissions updated successfully');
+      setIsPermissionsModalOpen(false);
+      setPermissionsModalAdmin(null);
+    } catch {
+      showToast('error', 'Failed to update permissions');
+    } finally {
+      setIsSavingPermissions(false);
     }
   };
 
@@ -741,11 +782,15 @@ export function AdminManagement() {
                     {isTapTimeEnabled && <td className="py-4 px-4">
                       {admin.taptime_employee_id && <span className="font-mono text-sm font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>}
                     </td>}
-                    <td className="py-4 px-4">
+                    <td
+                      className="py-4 px-4 cursor-pointer group"
+                      onClick={(e) => handleOpenPermissionsModal(admin, e)}
+                      title="Click to edit permissions"
+                    >
                       {(() => {
                         const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
+                          <div className="flex flex-wrap gap-1 group-hover:opacity-80 transition-opacity">
                             {visiblePerms.slice(0, 3).map(perm => (
                               <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
                                 {getPermissionLabel(perm)}
@@ -756,9 +801,10 @@ export function AdminManagement() {
                                 +{visiblePerms.length - 3}
                               </span>
                             )}
+                            <Edit className="w-3 h-3 text-slate-300 group-hover:text-[#0F2D52] opacity-0 group-hover:opacity-100 transition-all ml-0.5 self-center" />
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-slate-400 group-hover:text-[#0F2D52] transition-colors">+ Add permissions</span>
                         );
                       })()}
                     </td>
@@ -1243,6 +1289,91 @@ export function AdminManagement() {
             </DialogFooter>
           </DialogContent>
         </Dialog>}
+
+        {/* Quick Permissions Edit Modal */}
+        <Dialog open={isPermissionsModalOpen} onOpenChange={(open) => {
+          if (!open) { setIsPermissionsModalOpen(false); setPermissionsModalAdmin(null); }
+        }}>
+          <DialogContent className="w-[95vw] max-w-lg max-h-[85vh] rounded-2xl shadow-lg border border-slate-100 bg-white p-0 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto p-6">
+              <DialogHeader className="mb-4">
+                <DialogTitle className="text-lg font-bold text-slate-900">Edit Permissions</DialogTitle>
+                {permissionsModalAdmin && (
+                  <p className="text-xs text-slate-500 font-medium">
+                    {permissionsModalAdmin.first_name} {permissionsModalAdmin.last_name} · {permissionsModalAdmin.email}
+                  </p>
+                )}
+              </DialogHeader>
+              <p className="text-xs text-slate-500 mb-3">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+              <div className="space-y-3">
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => quickEditPermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => quickEditPermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setQuickEditPermissions(prev =>
+                                e.target.checked ? [...new Set([...prev, ...keys])] : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
+                        </label>
+                      </div>
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={quickEditPermissions.includes(perm.key)}
+                              onChange={(e) => setQuickEditPermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <DialogFooter className="px-6 pb-6 flex flex-col sm:flex-row gap-2 sm:gap-3 border-t border-slate-100 pt-4 flex-shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => { setIsPermissionsModalOpen(false); setPermissionsModalAdmin(null); }}
+                className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleQuickSavePermissions}
+                disabled={isSavingPermissions}
+                className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white font-semibold disabled:opacity-50"
+              >
+                {isSavingPermissions ? 'Saving...' : 'Save Permissions'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* View Admin Details Dialog */}
         <Dialog open={isViewDialogOpen} onOpenChange={(open) => {

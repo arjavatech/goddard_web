@@ -18,7 +18,7 @@ import { Calendar } from 'lucide-react';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment } from '../../services/api/documentRequests';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
@@ -415,13 +415,16 @@ export function EmployeeDetails() {
     finally { setIsRejectingDoc(false); }
   };
 
-  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string }) => {
+  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => {
     if (!docUploading) return;
     setIsUploadingDoc(true);
     try {
       const { storage_key, upload_url } = await documentUploadIntent(docUploading.id, data.file);
       await fetch(upload_url, { method: 'PUT', body: data.file, headers: { 'Content-Type': data.file.type } });
       await completeDocumentUpload(docUploading.id, { storage_key, file_name: data.file.name, content_type: data.file.type, file_size_bytes: data.file.size, auto_approve: true, approved_form_name: data.approvedFormName });
+      if (data.issuedOn) {
+        await setDocumentExpiry(docUploading.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
+      }
       const result = await fetchDocumentAssignments({ school_id: schoolId, audience: 'employee', limit: 1000 });
       const employeeName = employee ? `${employee.firstName} ${employee.lastName}` : '';
       setEmployeeDocs(result.items.filter(d => d.subject_name === employeeName));
@@ -1289,6 +1292,8 @@ export function EmployeeDetails() {
           personName={employee ? `${employee.firstName} ${employee.lastName}` : ''}
           uploaderEmail={userData?.email}
           isSubmitting={isUploadingDoc}
+          validityPeriodValue={docUploading?.validity_period_value}
+          validityPeriodUnit={docUploading?.validity_period_unit}
         />
 
         {/* Doc: Reject Dialog */}
