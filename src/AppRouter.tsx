@@ -30,6 +30,7 @@ import { DocumentWorkspace } from './pages/admin/DocumentWorkspace';
 import { DocumentRequestAssignments } from './pages/admin/DocumentRequestAssignments';
 import { FormAssignmentsDetail } from './pages/admin/FormAssignmentsDetail';
 import { DocumentDueWorkspace } from './pages/admin/DocumentDueWorkspace';
+import { DocumentExpiryWorkspace } from './pages/admin/DocumentExpiryWorkspace';
 import { FormView } from './pages/admin/FormView';
 import { HelpCenter } from './pages/admin/HelpCenter';
 import { ParentHelpCenter } from './pages/ParentHelpCenter';
@@ -224,6 +225,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/forms/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_forms"><FormReviewQueue kind="student" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/documents" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="manage" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/documents/due" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentDueWorkspace audience="student" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/documents/expiry" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentExpiryWorkspace audience="student" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/documents/review" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/documents/review/:documentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentWorkspace audience="student" mode="review" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/documents/:requestId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_documents"><DocumentRequestAssignments audience="student" /></PermissionRoute></FeatureRoute>} />
@@ -247,6 +249,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/employee-forms/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><FormAssignmentsDetail audience="employee" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/employee-documents" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="manage" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/employee-documents/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentDueWorkspace audience="employee" /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/employee-documents/expiry" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentExpiryWorkspace audience="employee" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/employee-documents/review" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/employee-documents/review/:documentId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentWorkspace audience="employee" mode="review" /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/employee-documents/:requestId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_documents"><DocumentRequestAssignments audience="employee" /></PermissionRoute></FeatureRoute>} />

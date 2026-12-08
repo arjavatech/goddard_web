@@ -10,7 +10,7 @@ import { Pagination } from '../../components/ui/pagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useToast } from '../../contexts/ToastContext';
 import { useUserContext } from '../../contexts/UserContext';
-import { fetchDocumentAssignments, sendDocumentReminders, documentUploadIntent, completeDocumentUpload, type DocumentAssignment } from '../../services/api/documentRequests';
+import { fetchDocumentAssignments, sendDocumentReminders, documentUploadIntent, completeDocumentUpload, setDocumentExpiry, type DocumentAssignment } from '../../services/api/documentRequests';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 
 type Audience = 'student' | 'employee';
@@ -78,13 +78,16 @@ export function DocumentDueWorkspace({ audience }: { audience: Audience }) {
       if (bulk) setBulkSending(false); else setSending(previous => { const next = new Set(previous); ids.forEach(id => next.delete(id)); return next; });
     }
   };
-  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string }) => {
+  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => {
     if (!docUploading || !schoolId) return;
     setIsUploadingDoc(true);
     try {
       const { storage_key, upload_url } = await documentUploadIntent(docUploading.id, data.file);
       await fetch(upload_url, { method: 'PUT', body: data.file, headers: { 'Content-Type': data.file.type } });
       await completeDocumentUpload(docUploading.id, { storage_key, file_name: data.file.name, content_type: data.file.type, file_size_bytes: data.file.size, auto_approve: true, approved_form_name: data.approvedFormName, form_academic_year: data.formAcademicYear });
+      if (data.issuedOn) {
+        await setDocumentExpiry(docUploading.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
+      }
       setDocUploading(null);
       await load();
     } catch { /* silent */ }
@@ -107,6 +110,7 @@ export function DocumentDueWorkspace({ audience }: { audience: Audience }) {
       personName={docUploading?.subject_name || ''}
       uploaderEmail={userData?.email}
       isSubmitting={isUploadingDoc}
+      validityPeriodMonths={docUploading?.validity_period_months}
     />
   </main>);
 }

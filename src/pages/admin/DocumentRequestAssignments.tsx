@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CheckCircle, ChevronRight, Clock, FileText, Pencil, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -16,6 +16,7 @@ import {
   fetchDocumentAssignments,
   fetchDocumentRequests,
   revokeDocumentAssignment,
+  setDocumentExpiry,
   type DocumentAssignment,
   type DocumentRequest,
 } from '../../services/api/documentRequests';
@@ -48,6 +49,16 @@ function initials(name: string) {
   return name.split(' ').map(n => n[0] ?? '').slice(0, 2).join('').toUpperCase();
 }
 
+function ExpiryChip({ status, expiresOn }: { status?: string | null; expiresOn: string }) {
+  const d = new Date(`${expiresOn}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+  if (status === 'expired') return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-50 text-red-700"><CalendarClock className="h-3 w-3" />Expired {d}</span>;
+  if (status === 'expiring_today') return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-orange-50 text-orange-700"><CalendarClock className="h-3 w-3" />Expires today</span>;
+  if (status === 'expiring_tomorrow') return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-orange-50 text-orange-700"><CalendarClock className="h-3 w-3" />Expires tomorrow</span>;
+  if (status === 'expiring_in_2_days') return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-50 text-amber-700"><CalendarClock className="h-3 w-3" />Expires in 2 days</span>;
+  if (status === 'expiring_soon') return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-yellow-50 text-yellow-700"><CalendarClock className="h-3 w-3" />Expires {d}</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3 w-3" />Valid until {d}</span>;
+}
+
 export function DocumentRequestAssignments({ audience }: Props) {
   const { schoolSlug, requestId } = useParams<{ schoolSlug: string; requestId: string }>();
   const navigate = useNavigate();
@@ -77,6 +88,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<DocumentAssignment | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
+  const [expiryTarget, setExpiryTarget] = useState<DocumentAssignment | null>(null);
+  const [expiryForm, setExpiryForm] = useState({ issuedOn: '', expiresOn: '' });
+  const [isSavingExpiry, setIsSavingExpiry] = useState(false);
   
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -145,12 +159,66 @@ export function DocumentRequestAssignments({ audience }: Props) {
     }
   };
 
+  const handleSaveExpiry = async () => {
+    if (!expiryTarget || !schoolId || !expiryForm.issuedOn) return;
+    setIsSavingExpiry(true);
+    try {
+      const updated = await setDocumentExpiry(expiryTarget.id, { schoolId, issuedOn: expiryForm.issuedOn, expiresOn: expiryForm.expiresOn || null });
+      setAssignments(prev => prev.map(a => a.id === updated.id ? updated : a));
+      setExpiryTarget(null);
+      setExpiryForm({ issuedOn: '', expiresOn: '' });
+      showToast('success', 'Expiry date updated');
+    } catch {
+      showToast('error', 'Failed to update expiry date');
+    } finally {
+      setIsSavingExpiry(false);
+    }
+  };
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
   const colSpan = audience === 'student' ? 6 : 5;
   const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
     <>
+      {expiryTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-5 w-5 text-slate-600" />
+              <h2 className="text-base font-extrabold text-slate-900">Set Expiry Date</h2>
+            </div>
+            <p className="text-sm text-slate-600">
+              For <span className="font-semibold">{expiryTarget.subject_name}</span>'s {expiryTarget.document_name}
+            </p>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Issue date <span className="text-red-500">*</span></label>
+                <input
+                  type="date"
+                  className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/20 focus:border-[#0F2D52]"
+                  value={expiryForm.issuedOn}
+                  onChange={e => setExpiryForm(prev => ({ ...prev, issuedOn: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Expiry date override (optional)</label>
+                <input
+                  type="date"
+                  className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/20 focus:border-[#0F2D52]"
+                  value={expiryForm.expiresOn}
+                  onChange={e => setExpiryForm(prev => ({ ...prev, expiresOn: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500">Leave blank to calculate from issue date.</p>
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button type="button" className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => { setExpiryTarget(null); setExpiryForm({ issuedOn: '', expiresOn: '' }); }} disabled={isSavingExpiry}>Cancel</button>
+              <button type="button" className="px-4 py-2 rounded-xl bg-[#0F2D52] text-white text-sm font-bold hover:bg-[#1E4B83] disabled:opacity-50" onClick={() => void handleSaveExpiry()} disabled={!expiryForm.issuedOn || isSavingExpiry}>{isSavingExpiry ? 'Saving...' : 'Save'}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {assignmentToRevoke && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
@@ -425,12 +493,25 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         </>
                       )}
                       <td className="p-4">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
-                          {item.derived_status}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
+                            {item.derived_status}
+                          </span>
+                          {item.document_expires_on && <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />}
+                        </div>
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          {item.derived_status === 'approved' && (
+                            <button
+                              type="button"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                              onClick={e => { e.stopPropagation(); setExpiryTarget(item); setExpiryForm({ issuedOn: item.document_issued_on ?? '', expiresOn: item.document_expires_on ?? '' }); }}
+                              title="Set expiry date"
+                            >
+                              <CalendarClock className="h-4 w-4" />
+                            </button>
+                          )}
                           {canRevoke && (
                             <button
                               type="button"
@@ -499,14 +580,18 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         {item.classroom_name && <p className="text-slate-500">Class: <span className="text-slate-700 font-semibold">{item.classroom_name}</span></p>}
                       </div>
                     )}
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_COLORS[item.derived_status] ?? 'bg-slate-100 text-slate-600'}`}>
                         {item.derived_status}
                       </span>
+                      {item.document_expires_on && <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />}
                       {audience === 'employee' && (
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
                           {item.assignee_type === 'admin' ? 'Admin' : 'Employee'}
                         </span>
+                      )}
+                      {item.derived_status === 'approved' && (
+                        <button type="button" className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" onClick={e => { e.stopPropagation(); setExpiryTarget(item); setExpiryForm({ issuedOn: item.document_issued_on ?? '', expiresOn: item.document_expires_on ?? '' }); }} title="Set expiry date"><Pencil className="h-3 w-3" /></button>
                       )}
                     </div>
                   </div>

@@ -9,12 +9,14 @@ import { Document, Page } from 'react-pdf';
 interface UploadDocumentModalProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: (data: { file: File; approvedFormName: string; formAcademicYear?: string }) => void;
+  onConfirm: (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => void;
   isStudent: boolean;
   documentName: string;
   personName: string;
   uploaderEmail?: string;
   isSubmitting: boolean;
+  validityPeriodValue?: number | null;
+  validityPeriodUnit?: string | null;
 }
 
 function getPresetAcademicYears(): string[] {
@@ -43,6 +45,8 @@ export function UploadDocumentModal({
   personName,
   uploaderEmail,
   isSubmitting,
+  validityPeriodValue,
+  validityPeriodUnit,
 }: UploadDocumentModalProps) {
   const presets = getPresetAcademicYears();
   const defaultYear = presets[3];
@@ -61,6 +65,8 @@ export function UploadDocumentModal({
   const [isCustom, setIsCustom] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [docName, setDocName] = useState('');
+  const [issuedOn, setIssuedOn] = useState('');
+  const [expiresOnOverride, setExpiresOnOverride] = useState('');
 
   const effectiveYear = isCustom ? (isValidCustomYear(customInput) ? customInput : '') : academicYear;
   const isPdf = file?.type === 'application/pdf';
@@ -78,6 +84,8 @@ export function UploadDocumentModal({
       setCustomInput('');
       setAcademicYear(defaultYear);
       setDocName(buildDefaultDocName(documentName, personName, isStudent ? defaultYear : undefined));
+      setIssuedOn('');
+      setExpiresOnOverride('');
     }
   }, [open, documentName, personName, isStudent]);
 
@@ -170,10 +178,12 @@ export function UploadDocumentModal({
       file,
       approvedFormName: docName.trim() || buildDefaultDocName(documentName, personName, isStudent ? effectiveYear : undefined),
       formAcademicYear: isStudent ? (effectiveYear || undefined) : undefined,
+      issuedOn: issuedOn || undefined,
+      expiresOn: expiresOnOverride || undefined,
     });
   };
 
-  const isStep2Valid = isStudent ? Boolean(effectiveYear) : true;
+  const isStep2Valid = (isStudent ? Boolean(effectiveYear) : true) && (!validityPeriodValue || Boolean(issuedOn));
 
   return (
     <Dialog open={open} onOpenChange={o => { if (!o && !isSubmitting) onClose(); }}>
@@ -322,6 +332,47 @@ export function UploadDocumentModal({
                 />
                 <p className="text-xs text-slate-500">Used as the file name when downloaded.</p>
               </div>
+
+              {validityPeriodValue && (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="upload-issued-on" className="text-sm font-medium leading-none">
+                      Issue date <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      id="upload-issued-on"
+                      type="date"
+                      value={issuedOn}
+                      onChange={e => setIssuedOn(e.target.value)}
+                      className="w-full h-10 rounded-xl"
+                      disabled={isSubmitting}
+                    />
+                    <p className="text-xs text-slate-500">
+                      When was this document issued or obtained?
+                      {issuedOn && !expiresOnOverride && (() => {
+                        const d = new Date(`${issuedOn}T00:00:00`);
+                        const unit = validityPeriodUnit || 'months';
+                        if (unit === 'days') d.setDate(d.getDate() + validityPeriodValue!);
+                        else if (unit === 'years') d.setFullYear(d.getFullYear() + validityPeriodValue!);
+                        else d.setMonth(d.getMonth() + validityPeriodValue!);
+                        return ` Expires on ${d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}.`;
+                      })()}
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="upload-expires-on" className="text-sm font-medium leading-none">Expiry date override (optional)</label>
+                    <Input
+                      id="upload-expires-on"
+                      type="date"
+                      value={expiresOnOverride}
+                      onChange={e => setExpiresOnOverride(e.target.value)}
+                      className="w-full h-10 rounded-xl"
+                      disabled={isSubmitting}
+                    />
+                    <p className="text-xs text-slate-500">Leave blank to calculate from issue date.</p>
+                  </div>
+                </>
+              )}
 
               {error && (
                 <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-800">

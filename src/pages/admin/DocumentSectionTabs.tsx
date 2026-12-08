@@ -2,7 +2,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 
 type Audience = 'student' | 'employee';
-type Section = 'documents' | 'due' | 'review';
+type Section = 'documents' | 'due' | 'review' | 'expiry';
 
 export function DocumentSectionTabs({ audience, section }: { audience: Audience; section: Section }) {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
@@ -15,6 +15,7 @@ export function DocumentSectionTabs({ audience, section }: { audience: Audience;
     { key: 'documents' as const, label: 'Document Requests', description: 'Create and manage requests', path: basePath, count: 0 },
     { key: 'due' as const, label: 'Due Documents', description: 'Track outstanding uploads', path: `${basePath}/due`, count: dueCount },
     { key: 'review' as const, label: 'Review Submissions', description: 'Approve or request re-upload', path: `${basePath}/review`, count: reviewCount },
+    { key: 'expiry' as const, label: 'Expiry', description: 'Track and remind expiring documents', path: `${basePath}/expiry`, count: 0 },
   ];
 
   const audienceLabel = audience === 'student' ? 'Student' : 'Employee';
