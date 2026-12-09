@@ -714,7 +714,6 @@ export function AdminManagement() {
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
                           </span>
                         </div>
-                        {renderAdminSetupStatusBadge(admin)}
                       </div>
                       {isTapTimeEnabled && admin.taptime_employee_id && <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-500">TapTime PIN</span>
@@ -755,8 +754,7 @@ export function AdminManagement() {
                 { header: 'Administrator', className: 'w-1/3' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-auto' }] : []),
                 { header: 'Permissions', className: 'min-w-[180px]' },
-                { header: 'Signed Status', className: 'w-auto' },
-                { header: 'Account Status', className: 'w-auto' },
+                { header: 'Status', className: 'w-auto' },
                 { header: 'Actions', className: 'w-auto' },
               ]}
               rows={paginatedAdmins.map((admin) => {
@@ -807,9 +805,6 @@ export function AdminManagement() {
                           <span className="text-xs text-slate-400 group-hover:text-[#0F2D52] transition-colors">+ Add permissions</span>
                         );
                       })()}
-                    </td>
-                    <td className="py-4 px-4">
-                      {renderAdminSetupStatusBadge(admin)}
                     </td>
                     <td className="py-4 px-4">
                       <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">

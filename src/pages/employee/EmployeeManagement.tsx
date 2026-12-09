@@ -693,8 +693,7 @@ export function EmployeeManagement() {
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
-                      <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
-                        {renderSetupStatusBadge(emp)}
+                      <div className="flex items-center justify-end border-t border-slate-100 pt-3 mt-1">
                         {renderStatusBadge(emp)}
                       </div>
                       {isTapTimeEnabled && emp.taptimeEmployeeId && (
@@ -724,8 +723,7 @@ export function EmployeeManagement() {
               columns={[
                 { header: 'Employee', className: 'w-auto min-w-[200px]' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-1/5' }] : []),
-                { header: 'Signed Status', className: 'w-1/5' },
-                { header: 'Employee Status', className: 'w-1/5' },
+                { header: 'Status', className: 'w-1/5' },
                 { header: 'Actions', className: 'w-1/5' },
               ]}
               rows={paginatedEmployees.map((emp) => {
@@ -746,9 +744,6 @@ export function EmployeeManagement() {
                         {emp.taptimeEmployeeId && <span className="font-mono text-sm font-bold text-[#0F2D52]">{emp.taptimePin || '—'}</span>}
                       </td>
                     )}
-                    <td className="py-4 px-4">
-                      {renderSetupStatusBadge(emp)}
-                    </td>
                     <td className="py-4 px-4">
                       {renderStatusBadge(emp)}
                     </td>

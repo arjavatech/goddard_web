@@ -1,10 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Briefcase, Eye, Upload, Pencil, Shield, Trash2 } from 'lucide-react';
+import { Input } from '../../components/ui/input';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, Trash2, Search, MoreHorizontal, List, LayoutGrid } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
 import { Badge } from '../../components/ui/badge';
-import { StatusBadge } from '../../components/dashboard/StatusBadge';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
@@ -15,7 +16,6 @@ import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { normalizeFormStatus } from '../../lib/formStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { Calendar } from 'lucide-react';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
@@ -45,7 +45,6 @@ export function AdminDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const [selectedYear, setSelectedYear] = useState<string>('all');
   const [loadingAction, setLoadingAction] = useState<{ formId: string; action: 'download' | 'print' } | null>(null);
   const [selectedFormForUpload, setSelectedFormForUpload] = useState<{ form: EmployeeFormAssignment & { formTitle: string }; employeeName: string } | null>(null);
   const [isManualUploadOpen, setIsManualUploadOpen] = useState(false);
@@ -90,6 +89,24 @@ export function AdminDetailPage() {
   const [isProcessingOfferReview, setIsProcessingOfferReview] = useState(false);
   const [isUploadingOfferPdf, setIsUploadingOfferPdf] = useState(false);
   const offerPdfInputRef = useRef<HTMLInputElement>(null);
+
+  // Tab & search/filter/sort/pagination state
+  const [activeTab, setActiveTab] = useState('forms');
+  const [formsSearch, setFormsSearch] = useState('');
+  const [formsStatusFilter, setFormsStatusFilter] = useState('all');
+  const [formsSortBy, setFormsSortBy] = useState('assignedOn');
+  const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [formsPage, setFormsPage] = useState(1);
+  const [formsPerPage, setFormsPerPage] = useState(10);
+  const [docsSearch, setDocsSearch] = useState('');
+  const [docsStatusFilter, setDocsStatusFilter] = useState('all');
+  const [docsSortBy, setDocsSortBy] = useState('document_name');
+  const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [docsPage, setDocsPage] = useState(1);
+  const [docsPerPage, setDocsPerPage] = useState(10);
+
+  const [formsView, setFormsView] = useState<'table' | 'card'>('table');
+  const [docsView, setDocsView] = useState<'table' | 'card'>('table');
 
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
   const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
@@ -147,6 +164,7 @@ export function AdminDetailPage() {
     }
   };
 
+
   // Fetch admin if not passed via navigation state
   useEffect(() => {
     if (stateAdmin || !schoolId || !adminId) return;
@@ -196,28 +214,48 @@ export function AdminDetailPage() {
     })();
 
     return () => { isMounted = false; };
-  }, [admin, schoolId, offerLetterEnabled, refreshKey, showToast]);
+  }, [admin, schoolId, offerLetterEnabled, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const availableYears = useMemo(() => {
-    const yearsSet = new Set<number>();
-    assignments.forEach(form => {
-      if (form.assignedOn) {
-        const date = new Date(form.assignedOn);
-        if (!isNaN(date.getTime())) yearsSet.add(date.getFullYear());
+  const displayedForms = useMemo(() => {
+    let list = assignments.filter(form => {
+      if (formsSearch && !form.formTitle.toLowerCase().includes(formsSearch.toLowerCase())) return false;
+      if (formsStatusFilter !== 'all') {
+        const ns = normalizeFormStatus(form.status).toLowerCase();
+        if (formsStatusFilter === 'submitted' && ns !== 'submitted') return false;
+        if (formsStatusFilter !== 'submitted' && ns !== formsStatusFilter) return false;
       }
+      return true;
     });
-    yearsSet.add(new Date().getFullYear());
-    return Array.from(yearsSet).sort((a, b) => b - a);
-  }, [assignments]);
+    list = [...list].sort((a, b) => {
+      let va: any = (a as any)[formsSortBy] ?? '';
+      let vb: any = (b as any)[formsSortBy] ?? '';
+      if (formsSortBy === 'status') { va = normalizeFormStatus(a.status); vb = normalizeFormStatus(b.status); }
+      const cmp = String(va).localeCompare(String(vb));
+      return formsSortOrder === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [assignments, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder]);
 
-  const filteredForms = useMemo(() => {
-    if (selectedYear === 'all') return assignments;
-    return assignments.filter(form => {
-      if (!form.assignedOn) return true;
-      const date = new Date(form.assignedOn);
-      return !isNaN(date.getTime()) && date.getFullYear().toString() === selectedYear;
+  const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
+  const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
+
+  const displayedDocs = useMemo(() => {
+    let list = employeeDocs.filter(doc => {
+      if (docsSearch && !doc.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
+      if (docsStatusFilter !== 'all' && doc.status !== docsStatusFilter) return false;
+      return true;
     });
-  }, [assignments, selectedYear]);
+    list = [...list].sort((a, b) => {
+      const va = String((a as any)[docsSortBy] ?? '');
+      const vb = String((b as any)[docsSortBy] ?? '');
+      const cmp = va.localeCompare(vb);
+      return docsSortOrder === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [employeeDocs, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder]);
+
+  const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
+  const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
 
   const totalForms = assignments.length;
   const approvedForms = assignments.filter(f => normalizeFormStatus(f.status) === 'Approved').length;
@@ -487,405 +525,543 @@ export function AdminDetailPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Admin Information */}
-          <div className="lg:col-span-1 space-y-6">
-            <Card className="glass-card border border-slate-100 rounded-2xl shadow-sm bg-white h-fit">
-              <CardHeader className="pb-3 border-b border-slate-50">
-                <CardTitle className="text-sm font-bold text-slate-900">Admin Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 pt-5">
-                <div className="flex items-start gap-3 bg-slate-50/40 p-3 rounded-xl border border-slate-50">
-                  <Briefcase className="h-4 w-4 text-[#0F2D52] mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-slate-800 text-xs truncate">Role</div>
-                    <div className="text-xs text-slate-500 font-medium mt-0.5">
-                      {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
-                    </div>
-                  </div>
+        {/* Admin Info Card (compact, full-width) */}
+        <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
+                {admin.first_name.charAt(0)}{admin.last_name.charAt(0)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-sm text-slate-900">{adminName}</div>
+                <div className="text-xs text-slate-400 mt-0.5">{admin.email}</div>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">{admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}</span>
+                  <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">{admin.is_verified ? 'Active' : 'Pending'}</Badge>
+                  {admin.phone_number && <span className="text-[10px] text-slate-400 font-medium">📞 {admin.phone_number}</span>}
                 </div>
-
-                {admin.phone_number && (
-                  <div className="flex items-start gap-3 bg-slate-50/40 p-3 rounded-xl border border-slate-50">
-                    <CheckCircle className="h-4 w-4 text-[#0F2D52] mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-800 text-xs truncate">Phone</div>
-                      <div className="text-xs text-slate-500 font-medium mt-0.5">{admin.phone_number}</div>
+              </div>
+            </div>
+            {admin.permissions && admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).length > 0 && (
+              <div className="flex flex-wrap gap-1 sm:max-w-xs">
+                {admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).map(perm => (
+                  <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">{getPermissionLabel(perm)}</span>
+                ))}
+              </div>
+            )}
+            {(totalForms > 0 || employeeDocs.length > 0) && (
+              <div className="flex flex-col gap-2 min-w-[180px]">
+                {totalForms > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-10 flex-shrink-0">Forms</span>
+                    <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
+                      {approvedPct > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedPct}%` }} />}
+                      {pendingPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingPct}%` }} />}
+                      {draftPct > 0 && <div className="h-full bg-slate-300 transition-all" style={{ width: `${draftPct}%` }} />}
                     </div>
+                    <span className="text-[9px] text-slate-400 w-8 text-right flex-shrink-0">{approvedForms}/{totalForms}</span>
                   </div>
                 )}
-
-                {admin.permissions && admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).length > 0 && (
-                  <div className="flex items-start gap-3 bg-slate-50/40 p-3 rounded-xl border border-slate-50">
-                    <FileText className="h-4 w-4 text-[#0F2D52] mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-800 text-xs mb-2">Permissions</div>
-                      <div className="flex flex-wrap gap-1">
-                        {admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).map(perm => (
-                          <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
-                            {getPermissionLabel(perm)}
-                          </span>
-                        ))}
-                      </div>
+                {employeeDocs.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-10 flex-shrink-0">Docs</span>
+                    <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
+                      {appDocPct > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${appDocPct}%` }} />}
+                      {subDocPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${subDocPct}%` }} />}
+                      {pendDocPct > 0 && <div className="h-full bg-slate-300 transition-all" style={{ width: `${pendDocPct}%` }} />}
                     </div>
+                    <span className="text-[9px] text-slate-400 w-8 text-right flex-shrink-0">{appDocs}/{employeeDocs.length}</span>
                   </div>
                 )}
-
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-500 px-1">
-                  <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="rounded-md shadow-xs">
-                    {admin.is_verified ? 'Active' : 'Pending'}
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+            )}
           </div>
+        </div>
 
-          {/* Right Column */}
-          <div className="lg:col-span-2 space-y-6">
-            {isLoading ? (
-              <Card className="glass-card border border-slate-100 rounded-2xl shadow-sm bg-white">
-                <CardContent className="py-12 text-center">
-                  <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
-                  <p className="text-slate-500 text-sm font-semibold">Loading forms and documents...</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="glass-card border border-slate-100 rounded-2xl shadow-sm bg-white">
-                <CardHeader className="pb-3 border-b border-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5">
-                  <div>
-                    <CardTitle className="text-sm font-bold text-slate-900">Assigned Forms</CardTitle>
-                    <p className="text-xs text-slate-450 font-semibold mt-0.5">
-                      {filteredForms.length} form{filteredForms.length === 1 ? '' : 's'} assigned
-                    </p>
+        {/* Full-width Tabs */}
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setFormsPage(1); setDocsPage(1); }}>
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-5 pt-4 pb-0 border-b border-slate-100">
+              <TabsList className="h-auto p-1 bg-slate-100/60 border border-slate-100 rounded-xl gap-1">
+                <TabsTrigger value="forms" className="text-xs font-bold px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm transition-all">
+                  Forms
+                  <span className="ml-1.5 text-[10px] bg-blue-50 text-[#0F2D52] border border-blue-100 px-1.5 py-0.5 rounded-full">{assignments.length}</span>
+                </TabsTrigger>
+                <TabsTrigger value="documents" className="text-xs font-bold px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm transition-all">
+                  Documents
+                  <span className="ml-1.5 text-[10px] bg-blue-50 text-[#0F2D52] border border-blue-100 px-1.5 py-0.5 rounded-full">{employeeDocs.length}</span>
+                </TabsTrigger>
+                {offerLetterEnabled && (
+                  <TabsTrigger value="offer-letter" className="text-xs font-bold px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm transition-all">
+                    Offer Letter
+                  </TabsTrigger>
+                )}
+              </TabsList>
+            </div>
+
+            {/* ── FORMS TAB ── */}
+            <TabsContent value="forms" className="p-5 m-0">
+              {isLoading ? (
+                <div className="py-12 text-center">
+                  <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
+                  <p className="text-slate-500 text-sm font-semibold">Loading forms...</p>
+                </div>
+              ) : (
+                <>
+                  {/* Controls */}
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-4">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                      <Input value={formsSearch} onChange={e => { setFormsSearch(e.target.value); setFormsPage(1); }} placeholder="Search forms..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
+                    </div>
+                    <Select value={formsStatusFilter} onValueChange={v => { setFormsStatusFilter(v); setFormsPage(1); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="All Status" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="in progress">In Progress</SelectItem>
+                        <SelectItem value="submitted">Pending Approval</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={`${formsSortBy}:${formsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setFormsSortBy(by); setFormsSortOrder(ord as 'asc' | 'desc'); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="formTitle:asc">Name A→Z</SelectItem>
+                        <SelectItem value="formTitle:desc">Name Z→A</SelectItem>
+                        <SelectItem value="assignedOn:desc">Assigned (newest)</SelectItem>
+                        <SelectItem value="assignedOn:asc">Assigned (oldest)</SelectItem>
+                        <SelectItem value="dueDate:asc">Due Date (oldest)</SelectItem>
+                        <SelectItem value="dueDate:desc">Due Date (newest)</SelectItem>
+                        <SelectItem value="status:asc">Status</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white self-center flex-shrink-0">
+                      <button className={`p-1.5 rounded-md transition-colors ${formsView === 'table' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setFormsView('table')} title="Table view"><List className="h-3.5 w-3.5" /></button>
+                      <button className={`p-1.5 rounded-md transition-colors ${formsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setFormsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
+                    </div>
                   </div>
-                  {availableYears.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-slate-400" />
-                      <Select value={selectedYear} onValueChange={setSelectedYear}>
-                        <SelectTrigger className="w-[130px] sm:w-[160px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white">
-                          <SelectValue placeholder="Filter by year" />
-                        </SelectTrigger>
-                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                          <SelectItem value="all" className="cursor-pointer">All Years</SelectItem>
-                          {availableYears.map(year => (
-                            <SelectItem key={year} value={year.toString()} className="cursor-pointer">{year}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  <div className="flex justify-end items-center gap-2 mb-3">
+                    <label className="text-xs font-medium text-slate-500">Records per page</label>
+                    <select value={formsPerPage} onChange={e => { setFormsPerPage(Number(e.target.value)); setFormsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+
+                  {/* Table / Card */}
+                  {displayedForms.length === 0 ? (
+                    <div className="text-center py-12">
+                      <FileText className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400 font-medium text-sm">No forms found.</p>
+                    </div>
+                  ) : formsView === 'card' ? (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {paginatedForms.map(form => {
+                          const status = normalizeFormStatus(form.status);
+                          return (
+                            <div key={form.id} className="border border-slate-100 rounded-xl p-4 bg-white hover:border-[#0F2D52]/30 hover:shadow-sm transition-all group">
+                              <div className="flex items-start gap-3">
+                                <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
+                                  <FileText className="h-4 w-4 text-[#0F2D52]" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-semibold text-sm text-slate-800 truncate">{form.formTitle}</div>
+                                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                    <span className={`text-[10px] font-extrabold uppercase tracking-wider ${status === 'Approved' ? 'text-emerald-600' : status === 'Submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                      {status === 'Submitted' ? 'Pending Approval' : status}
+                                    </span>
+                                    {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
+                                  </div>
+                                  {form.approvedFormName && status === 'Approved' && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{form.approvedFormName}</div>}
+                                </div>
+                                <div className="flex gap-1 flex-shrink-0">
+                                  {status === 'Approved' && form.recentPdfLink && (
+                                    <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDownloadForm(form)} title="Download">
+                                      <Download className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
+                                      {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: admin.employee_id, employeeName: adminName, returnPath: `/${schoolSlug || 'goddard'}/admin/admin-management/${adminId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                      {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
+                                      {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: adminName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
+                                      {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                      {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setRevokeTargetStatus('in_progress'); setRevokeFormData({ form }); setIsRevokeDialogOpen(true); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                      {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: form.id!, name: form.formTitle, type: 'form' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="rounded-xl border border-slate-100">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-100">
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Form Name</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Due Date</th>
+                              <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-50">
+                            {paginatedForms.map(form => {
+                              const status = normalizeFormStatus(form.status);
+                              return (
+                                <tr key={form.id} className="hover:bg-slate-50/50 transition-colors">
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-2">
+                                      <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
+                                      <div className="min-w-0">
+                                        <div className="font-semibold text-slate-800 text-sm truncate max-w-[220px]">{form.formTitle}</div>
+                                        {status === 'Approved' && form.approvedFormName && (
+                                          <div className="text-[10px] text-slate-400 truncate max-w-[220px]">{form.approvedFormName}</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 whitespace-nowrap">
+                                    <span className={`text-[10px] font-extrabold uppercase tracking-wider ${status === 'Approved' ? 'text-emerald-600' : status === 'Submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                      {status === 'Submitted' ? 'Pending Approval' : status}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
+                                    {form.dueDate ? new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-1 justify-end">
+                                      {status === 'Approved' && form.recentPdfLink && (
+                                        <>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDownloadForm(form)} disabled={loadingAction?.formId === form.id} title="Download">
+                                            {loadingAction?.formId === form.id && loadingAction?.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3.5 w-3.5" />}
+                                          </Button>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handlePrintForm(form)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                                        </>
+                                      )}
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
+                                          {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: admin.employee_id, employeeName: adminName, returnPath: `/${schoolSlug || 'goddard'}/admin/admin-management/${adminId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                          {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
+                                          {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: adminName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
+                                          {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                          {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setRevokeTargetStatus('in_progress'); setRevokeFormData({ form }); setIsRevokeDialogOpen(true); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                          {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: form.id!, name: form.formTitle, type: 'form' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                  {displayedForms.length > 0 && (
+                    <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-100">
+                      <span className="text-xs text-slate-400">Showing {(formsPage - 1) * formsPerPage + 1}–{Math.min(formsPage * formsPerPage, displayedForms.length)} of {displayedForms.length}</span>
+                      {formsTotalPages > 1 && (
+                        <div className="flex gap-1">
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={formsPage === 1} onClick={() => setFormsPage(p => p - 1)}>◀</Button>
+                          {Array.from({ length: Math.min(formsTotalPages, 5) }, (_, i) => {
+                            const page = formsTotalPages <= 5 ? i + 1 : formsPage <= 3 ? i + 1 : formsPage >= formsTotalPages - 2 ? formsTotalPages - 4 + i : formsPage - 2 + i;
+                            return <Button key={page} size="sm" className={`h-7 w-7 p-0 rounded-lg text-xs ${page === formsPage ? 'bg-[#0F2D52] text-white hover:bg-[#1E4B83]' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`} onClick={() => setFormsPage(page)}>{page}</Button>;
+                          })}
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={formsPage === formsTotalPages} onClick={() => setFormsPage(p => p + 1)}>▶</Button>
+                        </div>
+                      )}
                     </div>
                   )}
-                </CardHeader>
-                <CardContent className="space-y-4 pt-5 px-5 pb-5">
+                </>
+              )}
+            </TabsContent>
 
-                  {/* Summary + progress bars */}
-                  <div className="flex items-center justify-between bg-slate-50 p-4 rounded-xl border border-slate-100 mb-2">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 shadow-xs">
-                        {admin.first_name.charAt(0)}{admin.last_name.charAt(0)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-extrabold text-sm text-slate-800 truncate">{adminName}</div>
-                        {(totalForms > 0 || employeeDocs.length > 0) && (
-                          <div className="mt-1.5 space-y-1">
-                            {totalForms > 0 && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-8 flex-shrink-0">Forms</span>
-                                <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
-                                  {approvedPct > 0 && <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${approvedPct}%` }} />}
-                                  {pendingPct > 0 && <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${pendingPct}%` }} />}
-                                  {draftPct > 0 && <div className="h-full bg-slate-300 transition-all duration-500" style={{ width: `${draftPct}%` }} />}
-                                </div>
-                                <span className="text-[9px] font-semibold tabular-nums text-slate-400 w-7 text-right flex-shrink-0">{approvedForms}/{totalForms}</span>
-                              </div>
-                            )}
-                            {employeeDocs.length > 0 && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-8 flex-shrink-0">Docs</span>
-                                <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
-                                  {appDocPct > 0 && <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${appDocPct}%` }} />}
-                                  {subDocPct > 0 && <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${subDocPct}%` }} />}
-                                  {pendDocPct > 0 && <div className="h-full bg-slate-300 transition-all duration-500" style={{ width: `${pendDocPct}%` }} />}
-                                </div>
-                                <span className="text-[9px] font-semibold tabular-nums text-slate-400 w-7 text-right flex-shrink-0">{appDocs}/{employeeDocs.length}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
+            {/* ── DOCUMENTS TAB ── */}
+            <TabsContent value="documents" className="p-5 m-0">
+              {isLoadingDocuments ? (
+                <div className="py-12 text-center">
+                  <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
+                  <p className="text-slate-500 text-sm font-semibold">Loading documents...</p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-4">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                      <Input value={docsSearch} onChange={e => { setDocsSearch(e.target.value); setDocsPage(1); }} placeholder="Search documents..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
+                    </div>
+                    <Select value={docsStatusFilter} onValueChange={v => { setDocsStatusFilter(v); setDocsPage(1); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="All Status" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="submitted">Pending Approval</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                        <SelectItem value="manually_uploaded">Manually Uploaded</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={`${docsSortBy}:${docsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setDocsSortBy(by); setDocsSortOrder(ord as 'asc' | 'desc'); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="document_name:asc">Name A→Z</SelectItem>
+                        <SelectItem value="document_name:desc">Name Z→A</SelectItem>
+                        <SelectItem value="status:asc">Status</SelectItem>
+                        <SelectItem value="document_expires_on:asc">Expiry (soonest)</SelectItem>
+                        <SelectItem value="document_expires_on:desc">Expiry (latest)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white self-center flex-shrink-0">
+                      <button className={`p-1.5 rounded-md transition-colors ${docsView === 'table' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setDocsView('table')} title="Table view"><List className="h-3.5 w-3.5" /></button>
+                      <button className={`p-1.5 rounded-md transition-colors ${docsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setDocsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
+                  <div className="flex justify-end items-center gap-2 mb-3">
+                    <label className="text-xs font-medium text-slate-500">Records per page</label>
+                    <select value={docsPerPage} onChange={e => { setDocsPerPage(Number(e.target.value)); setDocsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
 
-                  {/* Form cards */}
-                  {filteredForms.length > 0 ? (
-                    <div className="space-y-4">
-                      {filteredForms.map(form => (
-                        <div key={form.id} className="border border-slate-100 rounded-xl p-4 bg-slate-50/20 hover:bg-slate-50/40 hover:border-slate-200 transition-all">
-                          <div className="flex flex-col gap-3">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
-                                  <h3 className="font-bold text-sm text-slate-800 truncate">{form.formTitle}</h3>
-                                </div>
-                                {normalizeFormStatus(form.status) === 'Approved' && isAdminOrSuperAdmin && (
-                                  <button onClick={() => setEditingFormMeta({ form })} className="flex items-center gap-1 text-xs font-semibold text-[#0F2D52] hover:text-[#1E4B83] bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-lg transition-colors flex-shrink-0">
-                                    <Pencil className="h-3 w-3" /> Edit
-                                  </button>
-                                )}
-                              </div>
-                              <div className="mt-2.5">
-                                <span className={`text-[10px] font-extrabold uppercase tracking-wider ${normalizeFormStatus(form.status) === 'Approved' ? 'text-emerald-600' : normalizeFormStatus(form.status) === 'Submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
-                                  {normalizeFormStatus(form.status) === 'Submitted' ? 'Pending Approval' : normalizeFormStatus(form.status)}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <StatusBadge status={normalizeFormStatus(form.status)} />
-                                {normalizeFormStatus(form.status) === 'Approved' && form.approvedFormName && (
-                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full truncate max-w-[180px]" title={form.approvedFormName}>{form.approvedFormName}</span>
-                                )}
-                              </div>
-                              <p className="text-xs text-slate-500 font-semibold mt-1.5 leading-relaxed">{form.formDescription}</p>
+                  {displayedDocs.length === 0 ? (
+                    <div className="text-center py-12">
+                      <FileText className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400 font-medium text-sm">No documents found.</p>
+                    </div>
+                  ) : docsView === 'card' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {paginatedDocs.map(doc => (
+                        <div key={doc.id} className="border border-slate-100 rounded-xl p-4 bg-white hover:border-[#0F2D52]/30 hover:shadow-sm transition-all group">
+                          <div className="flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-100 transition-colors">
+                              <FileText className="h-4 w-4 text-indigo-500" />
                             </div>
-                            <div className="flex flex-wrap gap-2 items-center">
-                              {normalizeFormStatus(form.status) === 'Approved' && form.recentPdfLink && (
-                                <div className="flex gap-1.5">
-                                  <Button variant="outline" size="icon" className="h-8 w-8 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDownloadForm(form)} disabled={loadingAction?.formId === form.id} title="Download PDF">
-                                    {loadingAction?.formId === form.id && loadingAction?.action === 'download' ? <span className="animate-spin h-3.5 w-3.5 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-4 w-4" />}
-                                  </Button>
-                                  <Button variant="outline" size="icon" className="h-8 w-8 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handlePrintForm(form)} disabled={loadingAction?.formId === form.id} title="Print PDF">
-                                    {loadingAction?.formId === form.id && loadingAction?.action === 'print' ? <span className="animate-spin h-3.5 w-3.5 border-2 border-slate-400 border-t-transparent rounded-full" /> : <Printer className="h-4 w-4" />}
-                                  </Button>
-                                </div>
-                              )}
-                              {normalizeFormStatus(form.status) !== 'Approved' && (
-                                <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: admin.employee_id, employeeName: adminName, returnPath: `/${schoolSlug || 'goddard'}/admin/admin-management/${adminId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50">
-                                    <Eye className="h-3.5 w-3.5 mr-1" /> View Form
-                                  </Button>
-                                </Link>
-                              )}
-                              {form.id && isAdminOrSuperAdmin && (
-                                <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50"
-                                  onClick={() => { setSelectedFormForUpload({ form, employeeName: adminName }); setIsManualUploadOpen(true); }}>
-                                  <Upload className="h-3.5 w-3.5 mr-1" />
-                                  {normalizeFormStatus(form.status) === 'Approved' ? 'Replace PDF' : 'Upload PDF'}
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-sm text-slate-800 truncate">{doc.document_name}</div>
+                              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                <span className={`text-[10px] font-extrabold uppercase tracking-wider ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : doc.status === 'submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                  {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                </span>
+                                {doc.document_expires_on && <span className="text-[10px] text-slate-400">Exp {new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
+                              </div>
+                              {doc.approved_form_name && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{doc.approved_form_name}</div>}
+                            </div>
+                            <div className="flex gap-1 flex-shrink-0">
+                              {doc.status === 'approved' && doc.latest_submission_id && (
+                                <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocDownloadFile(doc)} title="Download">
+                                  <Download className="h-3.5 w-3.5" />
                                 </Button>
                               )}
-                              {normalizeFormStatus(form.status) === 'Submitted' && isAdminOrSuperAdmin && (
-                                <div className="flex gap-1.5">
-                                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 h-8 text-xs font-semibold shadow-xs" onClick={() => setApprovingForm({ form })}>Approve</Button>
-                                  <Button size="sm" variant="outline" className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg px-3 h-8 text-xs font-semibold" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}>Reject</Button>
-                                </div>
-                              )}
-                              {normalizeFormStatus(form.status) === 'Approved' && isAdminOrSuperAdmin && (
-                                <Button size="sm" className="h-8 rounded-lg bg-[#0F2D52] hover:bg-[#1E4B83] text-white text-xs font-bold" onClick={() => { setRevokeTargetStatus('in_progress'); setRevokeFormData({ form }); setIsRevokeDialogOpen(true); }} disabled={isRevoking}>
-                                  Change Status
-                                </Button>
-                              )}
-                              {isAdminOrSuperAdmin && (
-                                <Button size="sm" variant="outline"
-                                  className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
-                                  onClick={() => setAssignmentToRevoke({ id: form.id, name: form.formTitle, type: 'form' })}>
-                                  <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                  Remove Form
-                                </Button>
-                              )}
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-48 py-1">
+                                  {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocEditingMeta({ doc })}><Pencil className="h-3.5 w-3.5" /> Rename Document</button>}
+                                  {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocUploading(doc)}><Upload className="h-3.5 w-3.5" /> {doc.status === 'approved' || doc.status === 'submitted' || doc.status === 'rejected' ? 'Re-upload' : 'Upload'}</button>}
+                                  {doc.status === 'submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setDocApproving({ doc })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setDocRejecting({ doc }); setDocRejectReason(''); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                  {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                  {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </div>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-12">
-                      <FileText className="w-12 h-12 text-slate-200 mx-auto mb-3" />
-                      <p className="text-slate-500 font-medium text-sm">No forms assigned for this period.</p>
-                    </div>
-                  )}
-
-                  {/* Documents */}
-                  <div className="mt-2 pt-4 border-t border-slate-100">
-                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
-                      Documents
-                      <span className="text-[10px] font-semibold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full normal-case tracking-normal">{employeeDocs.length}</span>
-                    </h4>
-                    {isLoadingDocuments ? (
-                      <div className="space-y-2">{[1, 2].map(i => <div key={i} className="h-16 rounded-xl bg-slate-100 animate-pulse" />)}</div>
-                    ) : employeeDocs.length === 0 ? (
-                      <p className="text-xs text-slate-400 font-semibold text-center py-4">No documents assigned.</p>
-                    ) : (
-                      employeeDocs.map(doc => (
-                        <div key={doc.id} className="border border-slate-100 rounded-xl p-4 bg-slate-50/20 hover:bg-slate-50/40 hover:border-slate-200 transition-all mb-3">
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <FileText className="h-4 w-4 text-indigo-400 flex-shrink-0" />
-                              <h3 className="font-bold text-sm text-slate-800 truncate">{doc.document_name}</h3>
-                            </div>
-                            {doc.status === 'approved' && isAdminOrSuperAdmin && (
-                              <button onClick={() => setDocEditingMeta({ doc })} className="flex items-center gap-1 text-xs font-semibold text-[#0F2D52] hover:text-[#1E4B83] bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-lg transition-colors flex-shrink-0">
-                                <Pencil className="h-3 w-3" /> Edit
-                              </button>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <span className={`text-[10px] font-extrabold uppercase tracking-wider ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : doc.status === 'submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
-                              {doc.status === 'submitted' ? 'Pending Approval' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
-                            </span>
-                            {doc.reviewed_at && doc.status === 'approved' && (
-                              <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Approved {new Date(doc.reviewed_at).toLocaleDateString()}</span>
-                            )}
-                            {doc.approved_form_name && (
-                              <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full truncate max-w-[180px]" title={doc.approved_form_name}>{doc.approved_form_name}</span>
-                            )}
-                            {doc.due_date && doc.status !== 'approved' && (
-                              <span className="text-[10px] text-slate-400 font-medium">Due {new Date(doc.due_date).toLocaleDateString()}</span>
-                            )}
-                          </div>
-                          {doc.status === 'rejected' && doc.rejection_reason && (
-                            <p className="text-xs text-red-600 mt-1.5 font-medium">Reason: {doc.rejection_reason}</p>
-                          )}
-                          <div className="flex flex-wrap gap-2 items-center mt-3">
-                            {doc.status === 'approved' && doc.latest_submission_id && (
-                              <div className="flex gap-1.5">
-                                <Button variant="outline" size="icon" className="h-8 w-8 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id} title="Download document">
-                                  {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'download' ? <span className="animate-spin h-3.5 w-3.5 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-4 w-4" />}
-                                </Button>
-                                <Button variant="outline" size="icon" className="h-8 w-8 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocPrint(doc)} disabled={docLoadingAction?.docId === doc.id} title="Print document">
-                                  {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'print' ? <span className="animate-spin h-3.5 w-3.5 border-2 border-slate-400 border-t-transparent rounded-full" /> : <Printer className="h-4 w-4" />}
-                                </Button>
-                              </div>
-                            )}
-                            {isAdminOrSuperAdmin && (
-                              <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50" disabled={isUploadingDoc && docUploading?.id === doc.id} onClick={() => setDocUploading(doc)}>
-                                <Upload className="h-3.5 w-3.5 mr-1" />
-                                {(doc.status === 'approved' || doc.status === 'submitted' || doc.status === 'rejected') ? 'Re-upload' : 'Upload'}
-                              </Button>
-                            )}
-                            {doc.status === 'submitted' && isAdminOrSuperAdmin && (
-                              <div className="flex gap-1.5">
-                                <Button variant="outline" size="sm" className="h-8 rounded-lg text-emerald-700 bg-emerald-50 border border-emerald-100 hover:bg-emerald-100/50 text-xs font-bold" onClick={() => setDocApproving({ doc })}>
-                                  <CheckCircle className="h-3.5 w-3.5 mr-1" /> Approve
-                                </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-lg text-amber-700 bg-amber-50 border border-amber-100 hover:bg-amber-100/50 text-xs font-bold" onClick={() => { setDocRejecting({ doc }); setDocRejectReason(''); }}>
-                                  <AlertCircle className="h-3.5 w-3.5 mr-1" /> Reject
-                                </Button>
-                              </div>
-                            )}
-                            {doc.status === 'approved' && isAdminOrSuperAdmin && (
-                              <Button size="sm" className="h-8 rounded-lg bg-[#0F2D52] hover:bg-[#1E4B83] text-white text-xs font-bold" onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }} disabled={isChangingDocStatus}>
-                                Change Status
-                              </Button>
-                            )}
-                            {isAdminOrSuperAdmin && (
-                              <Button size="sm" variant="outline"
-                                className="h-8 rounded-lg text-xs font-bold text-rose-600 border-rose-200 bg-white hover:bg-rose-50"
-                                onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}>
-                                <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                Remove Document
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Offer Letter */}
-                  {offerLetterEnabled && (
-                    <div className="mt-2 pt-4 border-t border-slate-100">
-                      <div className="flex items-center justify-between mb-3">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Offer Letter</h4>
-                        {offerLetter && (
-                          <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            offerLetter.status === 'draft' ? 'bg-slate-100 text-slate-600 border-slate-200' :
-                            (offerLetter.status === 'offer_sent' || offerLetter.status === 'viewed') ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                            (offerLetter.status === 'employee_signed' || offerLetter.status === 'offer_accepted') ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                            (offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                            'bg-red-50 text-red-700 border-red-200'
-                          }`}>
-                            {offerLetter.status === 'draft' ? 'Draft' :
-                             offerLetter.status === 'offer_sent' ? 'Offer Sent' :
-                             offerLetter.status === 'viewed' ? 'Viewed' :
-                             offerLetter.status === 'employee_signed' ? 'Awaiting Approval' :
-                             offerLetter.status === 'offer_accepted' ? 'Awaiting Approval' :
-                             (offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'Approved' : 'Rejected'}
-                          </span>
-                        )}
+                    <>
+                      <div className="rounded-xl border border-slate-100">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-100">
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Document</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Expiry</th>
+                              <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-50">
+                            {paginatedDocs.map(doc => (
+                              <tr key={doc.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="px-4 py-3">
+                                  <div className="font-semibold text-slate-800 text-sm truncate max-w-[200px]">{doc.document_name}</div>
+                                  {doc.approved_form_name && <div className="text-[10px] text-slate-400 truncate max-w-[200px]">{doc.approved_form_name}</div>}
+                                  {doc.due_date && doc.status !== 'approved' && <div className="text-[10px] text-slate-400">Due {new Date(doc.due_date).toLocaleDateString()}</div>}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className={`text-[10px] font-extrabold uppercase tracking-wider ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : doc.status === 'submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                    {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                  </span>
+                                  {doc.reviewed_at && doc.status === 'approved' && (
+                                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">on {new Date(doc.reviewed_at).toLocaleDateString()}</div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
+                                  {doc.document_expires_on ? new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-1 justify-end">
+                                    {doc.status === 'approved' && doc.latest_submission_id && (
+                                      <>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id} title="Download">
+                                          {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3.5 w-3.5" />}
+                                        </Button>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocPrint(doc)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                                      </>
+                                    )}
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-48 py-1">
+                                        {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocEditingMeta({ doc })}><Pencil className="h-3.5 w-3.5" /> Rename Document</button>}
+                                        {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" disabled={isUploadingDoc && docUploading?.id === doc.id} onClick={() => setDocUploading(doc)}><Upload className="h-3.5 w-3.5" /> {(doc.status === 'approved' || doc.status === 'submitted' || doc.status === 'rejected') ? 'Re-upload' : 'Upload'}</button>}
+                                        {doc.status === 'submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setDocApproving({ doc })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setDocRejecting({ doc }); setDocRejectReason(''); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                        {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                        {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
-                      <input
-                        ref={offerPdfInputRef}
-                        type="file"
-                        accept=".pdf"
-                        className="hidden"
-                        onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
-                      />
-                      {!offerLetter ? (
-                        <div className="flex items-center justify-between py-2">
-                          <p className="text-xs text-slate-400">No offer letter yet.</p>
-                          {isAdminOrSuperAdmin && (
-                            <div className="flex gap-2">
-                              <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()}
-                                disabled={isUploadingOfferPdf}
-                                className="h-7 rounded-lg text-xs px-3">
-                                {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
-                              </Button>
-                              <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                            {offerLetter.customFields && Object.entries(offerLetter.customFields).map(([key, value]) => {
-                              const field = offerLetterFields?.find((f: any) => f.filloutParam === key);
-                              const label = field?.label ?? key;
-                              return <div key={key}><span className="text-slate-400">{label}: </span><span className="text-slate-700 font-medium">{String(value)}</span></div>;
-                            })}
-                            {offerLetter.sentAt && <div><span className="text-slate-400">Sent: </span><span className="text-slate-700 font-medium">{new Date(offerLetter.sentAt).toLocaleDateString()}</span></div>}
-                          </div>
-                          {isAdminOrSuperAdmin && (
-                            <div className="flex gap-2 mt-3 flex-wrap">
-                              {(offerLetter.status === 'draft' || offerLetter.status === 'offer_sent') && (
-                                <Button size="sm" variant="outline" onClick={() => setOfferEditOpen(true)} className="h-7 rounded-lg text-xs px-3">Edit</Button>
-                              )}
-                              {offerLetter.status === 'draft' && (
-                                <Button size="sm" onClick={() => setOfferSendConfirmOpen(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Send</Button>
-                              )}
-                              {offerLetter.status === 'offer_sent' && (
-                                <Button size="sm" variant="outline" onClick={async () => {
-                                  try { await OfferLetterService.resendOfferLetter(offerLetter.employeeId, schoolId); showToast('success', 'Offer letter resent'); }
-                                  catch (err: any) { showToast('error', err.message || 'Failed to resend'); }
-                                }} className="h-7 rounded-lg text-xs px-3">Resend</Button>
-                              )}
-                              {offerLetter.status === 'offer_accepted' && (
-                                <>
-                                  <Button size="sm" onClick={() => setOfferReviewDialog({ action: 'approve' })} className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3">Approve</Button>
-                                  <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
-                                </>
-                              )}
-                              <Button size="sm" variant="outline"
-                                onClick={() => offerPdfInputRef.current?.click()}
-                                disabled={isUploadingOfferPdf}
-                                className="h-7 rounded-lg text-xs px-3">
-                                {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
-                              </Button>
-                              {offerLetter.isManuallyUploaded && (
-                                <Button size="sm" variant="outline"
-                                  onClick={handleViewOfferPdf}
-                                  className="h-7 rounded-lg text-xs px-3">
-                                  View PDF
-                                </Button>
-                              )}
-                            </div>
-                          )}
+                    </>
+                  )}
+                  {displayedDocs.length > 0 && (
+                    <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-100">
+                      <span className="text-xs text-slate-400">Showing {(docsPage - 1) * docsPerPage + 1}–{Math.min(docsPage * docsPerPage, displayedDocs.length)} of {displayedDocs.length}</span>
+                      {docsTotalPages > 1 && (
+                        <div className="flex gap-1">
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={docsPage === 1} onClick={() => setDocsPage(p => p - 1)}>◀</Button>
+                          {Array.from({ length: Math.min(docsTotalPages, 5) }, (_, i) => {
+                            const page = docsTotalPages <= 5 ? i + 1 : docsPage <= 3 ? i + 1 : docsPage >= docsTotalPages - 2 ? docsTotalPages - 4 + i : docsPage - 2 + i;
+                            return <Button key={page} size="sm" className={`h-7 w-7 p-0 rounded-lg text-xs ${page === docsPage ? 'bg-[#0F2D52] text-white hover:bg-[#1E4B83]' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`} onClick={() => setDocsPage(page)}>{page}</Button>;
+                          })}
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={docsPage === docsTotalPages} onClick={() => setDocsPage(p => p + 1)}>▶</Button>
                         </div>
                       )}
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── OFFER LETTER TAB ── */}
+            {offerLetterEnabled && (
+              <TabsContent value="offer-letter" className="p-5 m-0">
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="text-sm font-bold text-slate-900">Offer Letter</h4>
+                  {offerLetter && (
+                    <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      offerLetter.status === 'draft' ? 'bg-slate-100 text-slate-600 border-slate-200' :
+                      (offerLetter.status === 'offer_sent' || offerLetter.status === 'viewed') ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                      (offerLetter.status === 'employee_signed' || offerLetter.status === 'offer_accepted') ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                      (offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                      'bg-red-50 text-red-700 border-red-200'
+                    }`}>
+                      {offerLetter.status === 'draft' ? 'Draft' :
+                       offerLetter.status === 'offer_sent' ? 'Offer Sent' :
+                       offerLetter.status === 'viewed' ? 'Viewed' :
+                       offerLetter.status === 'employee_signed' ? 'Awaiting Approval' :
+                       offerLetter.status === 'offer_accepted' ? 'Awaiting Approval' :
+                       (offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'Approved' : 'Rejected'}
+                    </span>
+                  )}
+                </div>
+                <input
+                  ref={offerPdfInputRef}
+                  type="file"
+                  accept=".pdf"
+                  className="hidden"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
+                />
+                {!offerLetter ? (
+                  <div className="flex items-center justify-between py-2">
+                    <p className="text-xs text-slate-400">No offer letter yet.</p>
+                    {isAdminOrSuperAdmin && (
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()}
+                          disabled={isUploadingOfferPdf}
+                          className="h-7 rounded-lg text-xs px-3">
+                          {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
+                        </Button>
+                        <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                      {offerLetter.customFields && Object.entries(offerLetter.customFields).map(([key, value]) => {
+                        const field = offerLetterFields?.find((f: any) => f.filloutParam === key);
+                        const label = field?.label ?? key;
+                        return <div key={key}><span className="text-slate-400">{label}: </span><span className="text-slate-700 font-medium">{String(value)}</span></div>;
+                      })}
+                      {offerLetter.sentAt && <div><span className="text-slate-400">Sent: </span><span className="text-slate-700 font-medium">{new Date(offerLetter.sentAt).toLocaleDateString()}</span></div>}
+                    </div>
+                    {isAdminOrSuperAdmin && (
+                      <div className="flex gap-2 mt-3 flex-wrap">
+                        {(offerLetter.status === 'draft' || offerLetter.status === 'offer_sent') && (
+                          <Button size="sm" variant="outline" onClick={() => setOfferEditOpen(true)} className="h-7 rounded-lg text-xs px-3">Edit</Button>
+                        )}
+                        {offerLetter.status === 'draft' && (
+                          <Button size="sm" onClick={() => setOfferSendConfirmOpen(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Send</Button>
+                        )}
+                        {offerLetter.status === 'offer_sent' && (
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            try { await OfferLetterService.resendOfferLetter(offerLetter.employeeId, schoolId); showToast('success', 'Offer letter resent'); }
+                            catch (err: any) { showToast('error', err.message || 'Failed to resend'); }
+                          }} className="h-7 rounded-lg text-xs px-3">Resend</Button>
+                        )}
+                        {offerLetter.status === 'offer_accepted' && (
+                          <>
+                            <Button size="sm" onClick={() => setOfferReviewDialog({ action: 'approve' })} className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3">Approve</Button>
+                            <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
+                          </>
+                        )}
+                        <Button size="sm" variant="outline"
+                          onClick={() => offerPdfInputRef.current?.click()}
+                          disabled={isUploadingOfferPdf}
+                          className="h-7 rounded-lg text-xs px-3">
+                          {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
+                        </Button>
+                        {offerLetter.isManuallyUploaded && (
+                          <Button size="sm" variant="outline"
+                            onClick={handleViewOfferPdf}
+                            className="h-7 rounded-lg text-xs px-3">
+                            View PDF
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
             )}
           </div>
-        </div>
+        </Tabs>
 
         {/* Offer Letter Dialogs */}
         {offerLetterEnabled && admin.employee_id && (
@@ -897,7 +1073,7 @@ export function AdminDetailPage() {
               schoolId={schoolId}
               schoolFormId={userData?.schoolData?.offerLetterFilloutFormId}
               offerLetterFields={offerLetterFields}
-              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email, address: admin.address }}
+              prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email, address: admin.address ?? undefined }}
               existingOffer={offerEditOpen ? offerLetter : null}
               onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
             />
