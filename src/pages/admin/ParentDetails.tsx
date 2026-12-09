@@ -1006,21 +1006,68 @@ export function ParentDetails() {
 
         <div className="w-full space-y-4">
           {/* Child selector pills */}
-          {parent.children.length > 1 && (
-            <div className="flex flex-wrap gap-2 bg-white border border-slate-100 rounded-2xl shadow-sm p-4">
+          {(
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-4 py-2.5 bg-[#0F2D52]/5 border-b border-[#0F2D52]/10 flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-[#0F2D52]/40" />
+                <span className="text-[11px] font-bold text-[#0F2D52]/70 uppercase tracking-wider">{parent.children.length > 1 ? 'Select Student' : 'Student'}</span>
+              </div>
+              <div className="flex flex-wrap gap-2 p-4">
               {parent.children.map(child => {
                 const isActive = selectedChild?.id === child.id;
+                const totalForms = child.forms.length;
+                const approvedForms = child.forms.filter(f => f.status === 'Approved').length;
+                const pendingForms = child.forms.filter(f => f.status === 'Submitted' || f.status === 'In Progress').length;
+                const revisionForms = child.forms.filter(f => f.status === 'Needs Revision').length;
+                const formPct = totalForms > 0 ? Math.round((approvedForms / totalForms) * 100) : 0;
+                const approvedFormW = totalForms > 0 ? (approvedForms / totalForms) * 100 : 0;
+                const pendingFormW = totalForms > 0 ? (pendingForms / totalForms) * 100 : 0;
+                const revisionFormW = totalForms > 0 ? (revisionForms / totalForms) * 100 : 0;
+                const cDocs = childDocuments[`${child.firstName} ${child.lastName}`] || [];
+                const approvedDocs = cDocs.filter(d => d.status === 'approved').length;
+                const pendingDocs = cDocs.filter(d => d.status === 'submitted').length;
+                const rejectedDocs = cDocs.filter(d => d.status === 'rejected').length;
+                const docPct = cDocs.length > 0 ? Math.round((approvedDocs / cDocs.length) * 100) : 0;
+                const approvedDocW = cDocs.length > 0 ? (approvedDocs / cDocs.length) * 100 : 0;
+                const pendingDocW = cDocs.length > 0 ? (pendingDocs / cDocs.length) * 100 : 0;
+                const rejectedDocW = cDocs.length > 0 ? (rejectedDocs / cDocs.length) * 100 : 0;
                 return (
                   <button key={child.id}
                     onClick={() => setSelectedChildId(child.id)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${isActive ? 'bg-[#0F2D52] text-white border-[#0F2D52] shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
-                    <span>{child.firstName} {child.lastName}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                      {child.enrollmentProgress}%
-                    </span>
+                    className={`flex flex-col items-start gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border min-w-[160px] ${isActive ? 'bg-[#0F2D52] text-white border-[#0F2D52] shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
+                    <span className="text-xs font-extrabold">{child.firstName} {child.lastName}</span>
+                    <div className="w-full space-y-1">
+                      {totalForms > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>F</span>
+                          <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
+                            {approvedFormW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedFormW}%` }} />}
+                            {pendingFormW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingFormW}%` }} />}
+                            {revisionFormW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${revisionFormW}%` }} />}
+                          </div>
+                          <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : formPct === 100 ? 'text-emerald-600' : formPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
+                            {formPct}%
+                          </span>
+                        </div>
+                      )}
+                      {cDocs.length > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>D</span>
+                          <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
+                            {approvedDocW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedDocW}%` }} />}
+                            {pendingDocW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingDocW}%` }} />}
+                            {rejectedDocW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${rejectedDocW}%` }} />}
+                          </div>
+                          <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : docPct === 100 ? 'text-emerald-600' : docPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
+                            {docPct}%
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </button>
                 );
               })}
+              </div>
             </div>
           )}
 
@@ -1032,7 +1079,7 @@ export function ParentDetails() {
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 shadow-xs">
                   {selectedChild.firstName.charAt(0)}{selectedChild.lastName.charAt(0)}
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="font-extrabold text-sm text-slate-900">{selectedChild.firstName} {selectedChild.lastName}</div>
                   <div className="text-xs text-slate-400 font-semibold mt-0.5">
                     {selectedChild.classroom.name} · DOB: {selectedChild.dob}
