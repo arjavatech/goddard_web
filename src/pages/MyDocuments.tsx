@@ -76,13 +76,10 @@ export function MyDocuments({ audience, noLayout }: { audience: Audience; noLayo
     if (!item.latest_submission_id) return;
     setDocActionLoading({ id: item.id, action: 'download' });
     try {
-      const { url } = await (await import('../services/api/documentRequests')).documentFileUrl(item.latest_submission_id);
-      const res = await fetch(url);
-      const blob = await res.blob();
+      const { url: dlUrl } = await (await import('../services/api/documentRequests')).documentFileUrl(item.latest_submission_id, true);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = item.latest_file_name || `${item.document_name}.pdf`;
-      document.body.appendChild(a); a.click(); a.remove();
+      a.href = dlUrl;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
     } finally { setDocActionLoading(null); }
   };
   const handleDocPrint = async (item: DocumentAssignment) => {

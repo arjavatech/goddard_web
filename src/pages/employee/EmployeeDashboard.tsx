@@ -185,13 +185,10 @@ function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, is
                   onClick={async () => {
                     setIsModalDownloading(true);
                     try {
-                      const res = await fetch(url);
-                      const blob = await res.blob();
-                      const blobUrl = window.URL.createObjectURL(blob);
+                      const { url: dlUrl } = await documentFileUrl(doc.latest_submission_id!, true);
                       const a = document.createElement('a');
-                      a.href = blobUrl; a.download = doc.latest_file_name || doc.document_name;
+                      a.href = dlUrl;
                       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                      window.URL.revokeObjectURL(blobUrl);
                     } finally { setIsModalDownloading(false); }
                   }} className="flex-1 rounded-xl text-xs font-semibold">
                   {isModalDownloading
@@ -199,24 +196,21 @@ function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, is
                     : <><Download className="mr-2 h-3.5 w-3.5" />Download</>}
                 </Button>
                 <Button variant="outline" disabled={isModalDownloading || isModalPrinting}
-                  onClick={async () => {
+                  onClick={() => {
                     setIsModalPrinting(true);
-                    try {
-                      const res = await fetch(url);
-                      const blob = await res.blob();
-                      const blobUrl = window.URL.createObjectURL(blob);
-                      const iframe = document.createElement('iframe');
-                      iframe.style.cssText = 'position:fixed;width:0;height:0;top:0;left:0;border:none;';
-                      document.body.appendChild(iframe);
-                      const cleanup = () => {
-                        if (document.body.contains(iframe)) document.body.removeChild(iframe);
-                        window.URL.revokeObjectURL(blobUrl);
-                        setIsModalPrinting(false);
-                      };
-                      iframe.onload = () => { setTimeout(() => { try { iframe.contentWindow?.print(); } catch {} setTimeout(cleanup, 500); }, 500); };
-                      iframe.src = blobUrl;
-                      setTimeout(cleanup, 15000);
-                    } catch { setIsModalPrinting(false); }
+                    const pid = `pf-${Date.now()}`;
+                    const iframe = document.createElement('iframe');
+                    iframe.id = pid;
+                    iframe.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;border:none;visibility:hidden;';
+                    document.body.appendChild(iframe);
+                    const style = document.createElement('style');
+                    style.id = `${pid}-s`;
+                    style.textContent = `@media print{body>*:not(#${pid}){display:none !important}#${pid}{display:block !important;visibility:visible !important;position:fixed;top:0;left:0;width:100%;height:100%}}`;
+                    document.head.appendChild(style);
+                    const cleanup = () => { document.getElementById(pid)?.remove(); document.getElementById(`${pid}-s`)?.remove(); setIsModalPrinting(false); };
+                    iframe.onload = () => { setTimeout(() => { window.print(); setTimeout(cleanup, 1000); }, 500); };
+                    iframe.src = url;
+                    setTimeout(cleanup, 20000);
                   }} className="flex-1 rounded-xl text-xs font-semibold">
                   {isModalPrinting
                     ? <><span className="mr-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block" />Printing…</>
@@ -576,14 +570,10 @@ export function EmployeeDashboard() {
     if (!doc.latest_submission_id) return;
     setDocActionLoading({ docId: doc.id, action: 'download' });
     try {
-      const { url } = await documentFileUrl(doc.latest_submission_id);
-      const response = await fetch(url);
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
+      const { url: dlUrl } = await documentFileUrl(doc.latest_submission_id, true);
       const a = document.createElement('a');
-      a.href = blobUrl; a.download = doc.latest_file_name || doc.document_name;
+      a.href = dlUrl;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      window.URL.revokeObjectURL(blobUrl);
     } catch { /* ignore */ } finally { setDocActionLoading(null); }
   };
   const handleDocCardPrint = async (doc: DocumentAssignment) => {
