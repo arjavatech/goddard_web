@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NotificationBell } from '../../components/notifications/NotificationBell';
 import { Loading } from '../../components/ui/loading';
 import { cn } from '../../lib/utils';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { Footer } from '../../components/layout/Footer';
 import { EmployeeService } from '../../services/api/employee';
 
@@ -33,6 +34,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolFeatures, isReady } = useUserContext();
+  const { isImpersonating } = useImpersonation();
   const { formsPending, surveysPending } = useNavCounts();
 
   const handleLogout = async () => {
@@ -169,11 +171,13 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       <div className="flex flex-1 min-h-screen">
         {/* ── Sidebar — sticky, scrolls up with footer ── */}
         {/* Mobile drawer (fixed overlay) */}
-        <aside className={cn(
-          'fixed top-0 left-0 h-full w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
-          'bg-white border-r border-slate-100 shadow-2xl',
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        )}>
+        <aside
+          style={{ top: 'var(--banner-h, 0px)', height: 'calc(100% - var(--banner-h, 0px))' }}
+          className={cn(
+            'fixed left-0 w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
+            'bg-white border-r border-slate-100 shadow-2xl',
+            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          )}>
           {/* Logo area */}
           <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
             <img
@@ -238,7 +242,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
         </aside>
 
         {/* Desktop sidebar — fixed position */}
-        <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed top-0 left-0 h-screen bg-[#0F2D52] border-r border-[#1a3a60] z-30">
+        <aside style={{ top: 'var(--banner-h, 0px)', height: 'calc(100vh - var(--banner-h, 0px))' }} className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed left-0 bg-[#0F2D52] border-r border-[#1a3a60] z-30">
           {/* Logo area */}
           <div className="h-20 px-5 flex items-center border-b border-[#1a3a60] flex-shrink-0 bg-[#0F2D52]">
             <img
@@ -303,8 +307,8 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
         <div className="flex-1 flex flex-col min-w-0 lg:ml-60">
           {/* Top header */}
           {userData?.role && (
-            <header className={cn(
-              "fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
+            <header style={{ top: 'var(--banner-h, 0px)' }} className={cn(
+              "fixed right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
               isSidebarOpen ? "bg-[#0F2D52] border-[#1a3a60]" : "bg-white border-slate-200"
             )}>
               {/* Left col — hamburger (mobile only), flex-1 to balance right col */}
@@ -389,7 +393,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
             'flex-1 flex flex-col min-w-0 bg-[#F7F9FC]',
             // Keep page content below the fixed app bar; `p-*` also sets top
             // padding and would otherwise cover this offset.
-            userData?.role ? '!pt-16' : 'pt-0',
+            userData?.role ? (isImpersonating ? '!pt-[6.5rem]' : '!pt-16') : 'pt-0',
             'p-3 sm:p-4 md:p-6'
           )}>
             {children}

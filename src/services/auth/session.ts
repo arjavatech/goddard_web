@@ -25,8 +25,18 @@ let isClearing = false;
 // Proactively refresh when less than 5 minutes remain before expiry
 const REFRESH_THRESHOLD_MS = 5 * 60 * 1000;
 
+export const IMPERSONATION_TOKEN_KEY = 'sa_impersonation_token';
+
+export function getImpersonationToken(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TOKEN_KEY) : null;
+}
+
 export async function getAuthToken(): Promise<string | null> {
   if (isAuthBypassed) return 'bypass-token';
+
+  // Impersonation token takes highest priority (SuperAdmin "View As" mode)
+  const impersonationToken = getImpersonationToken();
+  if (impersonationToken) return impersonationToken;
 
   // Our custom JWT takes priority over Supabase session
   const customToken = getStoredCustomToken();

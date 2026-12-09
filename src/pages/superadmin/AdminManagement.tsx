@@ -14,6 +14,7 @@ import { fetchAdminUsers, inviteAdmin, updateAdmin, deleteAdmin, resendAdminInvi
 import { type OfferLetterField, OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { PERMISSION_GROUPS, expandLegacyPermissions, getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
@@ -75,6 +76,7 @@ export function AdminManagement() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
   const { userData, schoolFeatures } = useUserContext();
+  const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
@@ -657,52 +659,58 @@ export function AdminManagement() {
                             <p className="text-xs text-slate-400 font-semibold mt-0.5 break-all">{admin.email}</p>
                           </div>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-650 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <MoreHorizontal className="h-4 w-4" />
+                        <div className="flex items-center gap-1.5">
+                          {userData?.role?.toLowerCase() === 'superadmin' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isImpersonationLoading}
+                              onClick={(e) => { e.stopPropagation(); void startImpersonation(admin.id, `${admin.first_name} ${admin.last_name}`, admin.role, schoolSlug ?? 'goddard'); }}
+                              className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                            >
+                              {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                              View as {admin.role}
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
-                              <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                              <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                            </DropdownMenuItem>
-                            {canManageAdministratorPins && admin.taptime_employee_id && (
-                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
-                                <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-650 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50" onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
+                                <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                               </DropdownMenuItem>
-                            )}
-                            {!admin.is_verified && (
-                              <DropdownMenuItem
-                                className="cursor-pointer font-medium text-xs text-slate-700"
-                                disabled={resendingAdminId === admin.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  e.preventDefault();
-                                  handleResendInvite(admin);
-                                }}
-                              >
-                                {resendingAdminId === admin.id ? (
-                                  <>
-                                    <RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending Invite...
-                                  </>
-                                ) : (
-                                  <>
-                                    <RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite
-                                  </>
-                                )}
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                                <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
                               </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              {canManageAdministratorPins && admin.taptime_employee_id && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
+                                  <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                                </DropdownMenuItem>
+                              )}
+                              {!admin.is_verified && (
+                                <DropdownMenuItem
+                                  className="cursor-pointer font-medium text-xs text-slate-700"
+                                  disabled={resendingAdminId === admin.id}
+                                  onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleResendInvite(admin); }}
+                                >
+                                  {resendingAdminId === admin.id ? (
+                                    <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending Invite...</>
+                                  ) : (
+                                    <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>
+                                  )}
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                      
+
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs text-slate-400 font-semibold">Role:</span>
@@ -755,7 +763,7 @@ export function AdminManagement() {
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-auto' }] : []),
                 { header: 'Permissions', className: 'min-w-[180px]' },
                 { header: 'Status', className: 'w-auto' },
-                { header: 'Actions', className: 'w-auto' },
+                { header: 'Actions', className: 'w-[200px] text-center' },
               ]}
               rows={paginatedAdmins.map((admin) => {
                 const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
@@ -812,55 +820,61 @@ export function AdminManagement() {
                       </Badge>
                     </td>
                     <td className="py-4 px-4">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600" onClick={(e) => e.stopPropagation()}>
-                            <MoreHorizontal className="h-4 w-4" />
+                      <div className="flex items-center gap-2 justify-end">
+                        {userData?.role?.toLowerCase() === 'superadmin' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isImpersonationLoading}
+                            onClick={(e) => { e.stopPropagation(); void startImpersonation(admin.id, `${admin.first_name} ${admin.last_name}`, admin.role, schoolSlug ?? 'goddard'); }}
+                            className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                          >
+                            {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                            View as {admin.role}
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl" onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
-                            <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                            <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                          </DropdownMenuItem>
-                          {canManageAdministratorPins && admin.taptime_employee_id && (
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
-                              <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600" onClick={(e) => e.stopPropagation()}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
+                              <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                             </DropdownMenuItem>
-                          )}
-                          {!admin.is_verified && (
-                            <DropdownMenuItem
-                              className="cursor-pointer font-medium text-xs text-slate-700"
-                              disabled={resendingAdminId === admin.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                e.preventDefault();
-                                handleResendInvite(admin);
-                              }}
-                            >
-                              {resendingAdminId === admin.id ? (
-                                <>
-                                  <RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending...
-                                </>
-                              ) : (
-                                <>
-                                  <RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite
-                                </>
-                              )}
+                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                              <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
                             </DropdownMenuItem>
-                          )}
-                          {isOfferLetterEnabled && !!admin.offer_status && (
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(admin); }}>
-                              <FileText className="w-4 h-4 mr-2 text-slate-400" /> View Offer Letter
+                            {canManageAdministratorPins && admin.taptime_employee_id && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
+                                <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                              </DropdownMenuItem>
+                            )}
+                            {!admin.is_verified && (
+                              <DropdownMenuItem
+                                className="cursor-pointer font-medium text-xs text-slate-700"
+                                disabled={resendingAdminId === admin.id}
+                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleResendInvite(admin); }}
+                              >
+                                {resendingAdminId === admin.id ? (
+                                  <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending...</>
+                                ) : (
+                                  <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>
+                                )}
+                              </DropdownMenuItem>
+                            )}
+                            {isOfferLetterEnabled && !!admin.offer_status && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(admin); }}>
+                                <FileText className="w-4 h-4 mr-2 text-slate-400" /> View Offer Letter
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                              <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
                             </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                            <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 );

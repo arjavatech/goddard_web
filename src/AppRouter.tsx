@@ -9,6 +9,8 @@ import { ToastProvider } from './contexts/ToastContext';
 import { NotificationsProvider } from './contexts/NotificationsContext';
 import { NavCountsProvider } from './contexts/NavCountsContext';
 import { AuthErrorBoundary } from './components/AuthErrorBoundary';
+import { ImpersonationProvider } from './contexts/ImpersonationContext';
+import { ImpersonationBanner } from './components/ImpersonationBanner';
 import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { SetPassword } from './pages/SetPassword';
@@ -161,6 +163,8 @@ export function AppRouter() {
           <NotificationsProvider>
             <NavCountsProvider>
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <ImpersonationProvider>
+              <ImpersonationBanner />
               <ScrollToTop />
               <Routes>
                 <Route path="/" element={<Login />} />
@@ -306,6 +310,7 @@ export function AppRouter() {
                 <Route path="*" element={<NotFound />} />
 
               </Routes>
+              </ImpersonationProvider>
             </BrowserRouter>
             </NavCountsProvider>
           </NotificationsProvider>

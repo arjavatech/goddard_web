@@ -20,6 +20,7 @@ import { HelpCenterContent } from '../../components/HelpCenterContent';
 import { SuperAdminGuideContent } from '../../components/SuperAdminGuideContent';
 import { cn } from '../../lib/utils';
 import { LEGACY_PERMISSION_MAP } from '../../constants/permissions';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 
 interface AdminLayoutProps { children: ReactNode; }
 
@@ -35,9 +36,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       const saved = localStorage.getItem('admin-sidebar-collapsed');
       return saved
         ? new Set(JSON.parse(saved) as string[])
-        : new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
+        : new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking']);
     } catch {
-      return new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
+      return new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking']);
     }
   });
   const [collapsedSubSections, setCollapsedSubSections] = useState<Set<string>>(() => {
@@ -53,6 +54,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolPhone, schoolEmail, schoolAddress, schoolWebsiteUrl, isReady, schoolFeatures, adminPermissions } = useUserContext();
   const { studentFormsDue, studentFormsReview, employeeFormsDue, employeeFormsReview, studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview, surveysPending, offerLettersReview, parentSurveysActive, employeeSurveysActive } = useNavCounts();
+  const { isImpersonating } = useImpersonation();
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
   const isOwner = userData?.role?.toLowerCase() === 'owner';
   const hasElevatedAccess = isSuperAdmin || isOwner;
@@ -361,11 +363,11 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Settings ─────────────────────────────────────────────────────────────
+    // ── Settings (shown as plain items, no group header) ─────────────────────
     {
-      label: 'Settings',
+      label: '',
       items: [
-        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Core Settings', path: `${schoolPrefix}/admin/settings` },
+        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Settings', path: `${schoolPrefix}/admin/settings` },
         ...(hasElevatedAccess ? [{ icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` }] : []),
       ],
     },
@@ -392,11 +394,13 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <div className="flex flex-1 min-h-screen">
         {/* ── Sidebar — sticky, scrolls up with footer ── */}
         {/* Mobile drawer (fixed overlay) */}
-        <aside className={cn(
-          'fixed top-0 left-0 h-full w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
-          'bg-white border-r border-slate-100 shadow-2xl',
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        )}>
+        <aside
+          style={{ top: 'var(--banner-h, 0px)', height: 'calc(100% - var(--banner-h, 0px))' }}
+          className={cn(
+            'fixed left-0 w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
+            'bg-white border-r border-slate-100 shadow-2xl',
+            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          )}>
           {/* Logo area */}
           <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
             <img
@@ -553,7 +557,7 @@ className={cn(
         </aside>
 
         {/* Desktop sidebar — fixed position */}
-        <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed top-0 left-0 h-screen bg-[#0F2D52] border-r border-[#1a3a60] z-30">
+        <aside style={{ top: 'var(--banner-h, 0px)', height: 'calc(100vh - var(--banner-h, 0px))' }} className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed left-0 bg-[#0F2D52] border-r border-[#1a3a60] z-30">
           {/* Logo area */}
           <div className="h-20 px-5 flex items-center border-b border-[#1a3a60] flex-shrink-0 bg-[#0F2D52]">
             <img
@@ -710,8 +714,8 @@ className={cn(
         <div className="flex-1 flex flex-col min-w-0 lg:ml-60">
           {/* Top header */}
           {userData?.role && (
-            <header className={cn(
-              "fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
+            <header style={{ top: 'var(--banner-h, 0px)' }} className={cn(
+              "fixed right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
               isSidebarOpen ? "bg-[#0F2D52] border-[#1a3a60]" : "bg-white border-slate-200"
             )}>
               {/* Left col — hamburger (mobile only), flex-1 to balance right col */}
@@ -810,7 +814,7 @@ className={cn(
             // The generic `p-*` utility below also sets padding-top.  Make the
             // fixed-header offset important so page content can never render
             // beneath the app bar.
-            userData?.role ? '!pt-16' : 'pt-0',
+            userData?.role ? (isImpersonating ? '!pt-[6.5rem]' : '!pt-16') : 'pt-0',
             isParentDetailsPage ? 'p-2.5 sm:p-3 md:p-5' : 'p-3 sm:p-4 md:p-6'
           )}>
             {children}

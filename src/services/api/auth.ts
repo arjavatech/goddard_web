@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../../config/env';
+import { authedFetch, z } from './common';
 
 export interface GoogleExchangeResult {
   success: boolean;
@@ -22,6 +23,35 @@ export async function activateAccount(supabaseToken: string): Promise<{ success:
     throw new Error((data as any).error || (data as any).message || 'Account activation failed');
   }
   return res.json();
+}
+
+export interface ImpersonateResult {
+  token: string;
+  user: {
+    id: string;
+    role: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    school_id: string;
+  };
+}
+
+export async function impersonateUser(targetUserId: string): Promise<ImpersonateResult> {
+  return authedFetch(
+    { method: 'POST', url: '/auth/impersonate', body: { target_user_id: targetUserId } },
+    z.object({
+      token: z.string(),
+      user: z.object({
+        id: z.string(),
+        role: z.string(),
+        email: z.string(),
+        first_name: z.string(),
+        last_name: z.string(),
+        school_id: z.string(),
+      }),
+    })
+  );
 }
 
 export async function googleExchange(supabaseToken: string): Promise<GoogleExchangeResult> {

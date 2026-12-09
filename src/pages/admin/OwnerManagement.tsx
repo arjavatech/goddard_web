@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '../../contexts/ToastContext';
 import { useUserContext } from '../../contexts/UserContext';
 import { fetchOwners, inviteOwner, updateOwner, deleteOwner, resendOwnerInvite, type OwnerUser, type SuperAdminInfo } from '../../services/api/owner';
-import { Shield, Search, Plus, Edit, Trash2, RefreshCw, Users, UserCheck, Clock, MoreHorizontal, Mail, Phone, Filter, X, LayoutGrid, List } from 'lucide-react';
+import { Shield, Search, Plus, Edit, Trash2, RefreshCw, Users, UserCheck, Clock, MoreHorizontal, Mail, Phone, Filter, X, LayoutGrid, List, Eye } from 'lucide-react';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { AvatarInitials } from '../../components/ui/avatar-initials';
 import { StatCard } from '../../components/ui/stat-card';
@@ -57,7 +58,8 @@ export function OwnerManagement() {
   const [resendingId, setResendingId] = useState<string | null>(null);
 
   const { showToast } = useToast();
-  const { userData } = useUserContext();
+  const { userData, schoolSubdomain } = useUserContext();
+  const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
   const schoolId = userData?.schoolData?.id || '';
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
   const isOwner = userData?.role?.toLowerCase() === 'owner';
@@ -199,32 +201,44 @@ export function OwnerManagement() {
   }
 
   const renderActionMenu = (owner: OwnerUser) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
-        <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={() => openEdit(owner)}>
-          <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Owner
-        </DropdownMenuItem>
-        {!owner.is_verified && (
-          <DropdownMenuItem
-            className="cursor-pointer font-medium text-xs text-slate-700"
-            disabled={resendingId === owner.id}
-            onClick={() => handleResend(owner)}
-          >
-            {resendingId === owner.id
-              ? <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending…</>
-              : <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>}
+    <div className="flex items-center gap-2 justify-end">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isImpersonationLoading}
+        onClick={() => void startImpersonation(owner.id, `${owner.first_name} ${owner.last_name}`, 'owner', schoolSubdomain ?? 'goddard')}
+        className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+      >
+        {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+        View as Owner
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={() => openEdit(owner)}>
+            <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Owner
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-600 focus:bg-red-50" onClick={() => openDelete(owner)}>
-          <Trash2 className="w-4 h-4 mr-2" /> Remove Owner
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {!owner.is_verified && (
+            <DropdownMenuItem
+              className="cursor-pointer font-medium text-xs text-slate-700"
+              disabled={resendingId === owner.id}
+              onClick={() => handleResend(owner)}
+            >
+              {resendingId === owner.id
+                ? <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending…</>
+                : <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-600 focus:bg-red-50" onClick={() => openDelete(owner)}>
+            <Trash2 className="w-4 h-4 mr-2" /> Remove Owner
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 
   return (
@@ -444,7 +458,7 @@ export function OwnerManagement() {
                 { header: 'Email', className: 'w-1/4' },
                 { header: 'Phone Number', className: 'w-1/5' },
                 { header: 'Status', className: 'w-auto' },
-                ...(isSuperAdmin ? [{ header: 'Actions', className: 'w-auto' }] : []),
+                ...(isSuperAdmin ? [{ header: 'Actions', className: 'w-[200px] text-right' }] : []),
               ]}
               rows={paginated.map(owner => {
                 const initials = `${owner.first_name?.[0] || ''}${owner.last_name?.[0] || ''}`.toUpperCase();

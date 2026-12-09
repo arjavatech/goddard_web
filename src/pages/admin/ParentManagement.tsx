@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../contexts/ToastContext';
+import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
@@ -134,6 +136,8 @@ export function ParentManagement() {
   const [editRelationType, setEditRelationType] = useState('');
   const [isSavingParent, setIsSavingParent] = useState(false);
   const { showToast } = useToast();
+  const { userData, schoolSubdomain } = useUserContext();
+  const { startImpersonation, isLoading } = useImpersonation();
 
   const schoolId = localStorage.getItem('schoolId') ?? '';
 
@@ -383,66 +387,80 @@ export function ParentManagement() {
     {
       id: 'actions',
       header: 'Actions',
-      className: 'w-1/8 text-right pr-6',
+      className: 'w-[200px] text-center',
       hideInCardBody: true,
       cell: (parent) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
-              <MoreHorizontal className="h-4 w-4" />
+        <div className="flex items-center gap-2 justify-end">
+          {userData?.role?.toLowerCase() === 'superadmin' && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isLoading}
+              onClick={() => void startImpersonation(parent.id, `${parent.firstName} ${parent.lastName}`, 'parent', schoolSubdomain ?? 'goddard')}
+              className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+            >
+              {isLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+              View as Parent
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
-            <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
-              <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
-                <Eye className="h-4 w-4 mr-2 text-slate-400" />
-                View Details
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              onClick={() => openEditParent(parent)}
-            >
-              <Pencil className="h-4 w-4 mr-2 text-slate-400" />
-              Edit Details
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}
-              onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}
-            >
-              <UserCircle className="h-4 w-4 mr-2 text-slate-400" />
-              Add Child
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'}
-              onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}
-            >
-              {resendingParentId === parent.id ? (
-                <><RefreshCw className="h-4 w-4 mr-2 animate-spin text-slate-400" />Sending...</>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
+              <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
+                <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
+                  <Eye className="h-4 w-4 mr-2 text-slate-400" />
+                  View Details
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                onClick={() => openEditParent(parent)}
+              >
+                <Pencil className="h-4 w-4 mr-2 text-slate-400" />
+                Edit Details
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}
+                onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}
+              >
+                <UserCircle className="h-4 w-4 mr-2 text-slate-400" />
+                Add Child
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'}
+                onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}
+              >
+                {resendingParentId === parent.id ? (
+                  <><RefreshCw className="h-4 w-4 mr-2 animate-spin text-slate-400" />Sending...</>
+                ) : (
+                  <><RefreshCw className="h-4 w-4 mr-2 text-slate-400" />Resend</>
+                )}
+              </DropdownMenuItem>
+              {activeTab === 'active' ? (
+                <DropdownMenuItem
+                  className="text-red-600 focus:text-red-650 cursor-pointer font-semibold"
+                  onClick={() => setParentToDeactivate(parent)}
+                >
+                  <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                </DropdownMenuItem>
               ) : (
-                <><RefreshCw className="h-4 w-4 mr-2 text-slate-400" />Resend</>
+                <DropdownMenuItem
+                  className="text-emerald-600 focus:text-emerald-600 cursor-pointer font-semibold"
+                  disabled={parent.signupStatus === 'Not Signed'}
+                  onClick={() => setParentToActivate(parent)}
+                >
+                  <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                </DropdownMenuItem>
               )}
-            </DropdownMenuItem>
-            {activeTab === 'active' ? (
-              <DropdownMenuItem
-                className="text-red-600 focus:text-red-650 cursor-pointer font-semibold"
-                onClick={() => setParentToDeactivate(parent)}
-              >
-                <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                className="text-emerald-600 focus:text-emerald-600 cursor-pointer font-semibold"
-                disabled={parent.signupStatus === 'Not Signed'}
-                onClick={() => setParentToActivate(parent)}
-              >
-                <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       )
     }
   ], [activeTab, expandedParents, resendingParentId]);
@@ -1091,39 +1109,53 @@ export function ParentManagement() {
                         </div>
                       </div>
                       
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 px-2 rounded-xl text-slate-400 hover:text-[#0F2D52] hover:bg-slate-50 flex-shrink-0">
-                            <MoreHorizontal className="h-3.5 w-3.5" />
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {userData?.role?.toLowerCase() === 'superadmin' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isLoading}
+                            onClick={() => void startImpersonation(parent.id, `${parent.firstName} ${parent.lastName}`, 'parent', schoolSubdomain ?? 'goddard')}
+                            className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                          >
+                            {isLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                            View as Parent
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
-                          <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
-                            <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
-                              <Eye className="h-4 w-4 mr-2 text-slate-400" />View Details
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" onClick={() => openEditParent(parent)}>
-                            <Pencil className="h-4 w-4 mr-2 text-slate-400" />Edit Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'} onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}>
-                            <UserCircle className="h-4 w-4 mr-2 text-slate-400" />Add Child
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'} onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}>
-                            <RefreshCw className={`h-4 w-4 mr-2 text-slate-400 ${resendingParentId === parent.id ? 'animate-spin' : ''}`} />
-                            {resendingParentId === parent.id ? 'Sending...' : 'Resend Invitation'}
-                          </DropdownMenuItem>
-                          {activeTab === 'active' ? (
-                            <DropdownMenuItem className="text-red-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToDeactivate(parent)}>
-                              <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 px-2 rounded-xl text-slate-400 hover:text-[#0F2D52] hover:bg-slate-50">
+                              <MoreHorizontal className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                            <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
+                              <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
+                                <Eye className="h-4 w-4 mr-2 text-slate-400" />View Details
+                              </Link>
                             </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem className="text-emerald-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToActivate(parent)}>
-                              <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                            <DropdownMenuItem className="cursor-pointer" onClick={() => openEditParent(parent)}>
+                              <Pencil className="h-4 w-4 mr-2 text-slate-400" />Edit Details
                             </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'} onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}>
+                              <UserCircle className="h-4 w-4 mr-2 text-slate-400" />Add Child
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'} onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}>
+                              <RefreshCw className={`h-4 w-4 mr-2 text-slate-400 ${resendingParentId === parent.id ? 'animate-spin' : ''}`} />
+                              {resendingParentId === parent.id ? 'Sending...' : 'Resend Invitation'}
+                            </DropdownMenuItem>
+                            {activeTab === 'active' ? (
+                              <DropdownMenuItem className="text-red-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToDeactivate(parent)}>
+                                <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem className="text-emerald-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToActivate(parent)}>
+                                <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div> {/* Close header row */}
 
                     <div className="my-3 border-t border-slate-50" />
