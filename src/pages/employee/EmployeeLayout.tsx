@@ -33,7 +33,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolFeatures, isReady } = useUserContext();
-  const { formsPending, docsPending, formsNeedingRevision, surveysPending } = useNavCounts();
+  const { formsPending, surveysPending } = useNavCounts();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -108,7 +108,6 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
         { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/employee/weekly-report` },
       ]
       : []),
-    ...(schoolFeatures.employeeManagementEnabled ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents', path: `${schoolPrefix}/employee/documents`, badge: docsPending }] : []),
     ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/employee/profile` },
   ];
