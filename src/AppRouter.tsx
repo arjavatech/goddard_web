@@ -170,7 +170,6 @@ export function AppRouter() {
                 <Route element={<SubdomainGuard />}>
                   <Route path="/:schoolSlug/dashboard" element={<App />} />
                   <Route path="/:schoolSlug/dashboard/form/:formId" element={<FeatureRoute feature="parentManagementEnabled"><ParentFormView /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/dashboard/documents" element={<FeatureRoute feature="parentManagementEnabled"><MyDocuments audience="student" /></FeatureRoute>} />
                   <Route path="/:schoolSlug/dashboard/surveys" element={<FeatureRoute feature="surveyEnabled"><ParentSurveys /></FeatureRoute>} />
                   <Route path="/:schoolSlug/dashboard/conferences" element={<FeatureRoute feature="conferenceEnabled"><ParentConferences /></FeatureRoute>} />
                   <Route path="/:schoolSlug/dashboard/conferences/:id" element={<FeatureRoute feature="conferenceEnabled"><ParentConferenceDetail /></FeatureRoute>} />

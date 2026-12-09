@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CalendarDays, ClipboardList, FileText, Home, LogOut, Menu, UserCog, X } from 'lucide-react';
+import { CalendarDays, ClipboardList, Home, LogOut, Menu, UserCog, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
 import { useUserContext } from '../../contexts/UserContext';
@@ -24,7 +24,7 @@ export function ParentLayout({ children }: ParentLayoutProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, isReady, schoolFeatures } = useUserContext();
-  const { formsPending, docsPending, surveysPending, conferencesAvailable } = useNavCounts();
+  const { formsPending, surveysPending, conferencesAvailable } = useNavCounts();
   const schoolPrefix = `/${schoolSubdomain || 'goddard'}`;
   const currentPath = location.pathname.replace(/^\/[^/]+(?=\/dashboard|\/profile)/, '');
   const initials = userData?.firstName && userData?.lastName
@@ -32,7 +32,6 @@ export function ParentLayout({ children }: ParentLayoutProps) {
     : 'PAR';
   const navItems = [
     { icon: <Home className="h-[18px] w-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/dashboard`, exact: true, badge: formsPending },
-    ...(schoolFeatures.parentManagementEnabled ? [{ icon: <FileText className="h-[18px] w-[18px]" />, label: 'Documents', path: `${schoolPrefix}/dashboard/documents`, badge: docsPending }] : []),
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="h-[18px] w-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/dashboard/surveys`, badge: surveysPending }] : []),
     ...(schoolFeatures.conferenceEnabled ? [{ icon: <CalendarDays className="h-[18px] w-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/dashboard/conferences`, badge: conferencesAvailable }] : []),
     { icon: <UserCog className="h-[18px] w-[18px]" />, label: 'Profile', path: `${schoolPrefix}/profile` },

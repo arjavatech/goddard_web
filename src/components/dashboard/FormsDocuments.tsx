@@ -1,13 +1,19 @@
 import { useMemo, useState, useEffect, useRef, MutableRefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FileText, Download, Printer, Eye, AlertCircle, LayoutGrid, List } from 'lucide-react';
+import { FileText, Download, Printer, Eye, AlertCircle, LayoutGrid, List, Search, ChevronLeft, ChevronRight, CalendarClock, Upload, FileImage, CheckCircle2, XCircle } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { SortDropdown, sortItems, type SortOption } from '../ui/sort-dropdown';
+import { PageSizeSelector } from '../ui/page-size-selector';
+import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { getFilloutUserContext, appendFilloutUserParams } from '../../services/api/fillout';
+import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
 import { cn } from '../../lib/utils';
 import { isFormBuilderUrl } from '../../lib/formBuilderUrl';
 interface FormCardProps {
@@ -31,7 +37,7 @@ interface FormCardProps {
 }
 function FormCard({
   title,
-  description,
+  description: _description,
   lastUpdated,
   status,
   recentPdfLink,
@@ -43,15 +49,11 @@ function FormCard({
   isLoading,
   formId,
   dueDate,
-  approvedOn,
-  manualPdfUploadedAt
+  approvedOn: _approvedOn,
+  manualPdfUploadedAt: _manualPdfUploadedAt
 }: FormCardProps) {
   const isApproved = status === 'Approved';
   const isLoadingThis = isLoading?.formId === formId;
-  const getBorderColor = () => {
-    if (status === 'Approved' || status === 'Submitted' || status === 'In Progress') return 'border-green-500';
-    return 'border-amber-500';
-  };
 
   return (
     <div
@@ -182,7 +184,253 @@ interface FormsDocumentsProps {
   selectedChildGender?: string; // Gender of the selected child
   parentEmail?: string; // Parent email
   onPageLoadingChange?: (isLoading: boolean) => void; // Callback to set page-level loading state
+  childDocuments?: { childName: string; documents: DocumentAssignment[] }[];
+  onDocumentUploaded?: () => void;
 }
+
+const FORMS_SORT_OPTIONS: SortOption[] = [
+  { label: 'Name A→Z', sortBy: 'title', sortOrder: 'asc' },
+  { label: 'Name Z→A', sortBy: 'title', sortOrder: 'desc' },
+  { label: 'Assigned Newest', sortBy: 'assignedAt', sortOrder: 'desc' },
+  { label: 'Assigned Oldest', sortBy: 'assignedAt', sortOrder: 'asc' },
+  { label: 'Due Soonest', sortBy: 'dueDate', sortOrder: 'asc' },
+  { label: 'Due Latest', sortBy: 'dueDate', sortOrder: 'desc' },
+  { label: 'Status A→Z', sortBy: 'status', sortOrder: 'asc' },
+  { label: 'Status Z→A', sortBy: 'status', sortOrder: 'desc' },
+];
+const FORMS_SORT_LABELS: Record<string, string> = {
+  title: 'Name', assignedAt: 'Assigned', dueDate: 'Due', status: 'Status',
+};
+
+const DOCS_SORT_OPTIONS: SortOption[] = [
+  { label: 'Name A→Z', sortBy: 'document_name', sortOrder: 'asc' },
+  { label: 'Name Z→A', sortBy: 'document_name', sortOrder: 'desc' },
+  { label: 'Assigned Newest', sortBy: 'submitted_at', sortOrder: 'desc' },
+  { label: 'Assigned Oldest', sortBy: 'submitted_at', sortOrder: 'asc' },
+  { label: 'Status A→Z', sortBy: 'status', sortOrder: 'asc' },
+  { label: 'Status Z→A', sortBy: 'status', sortOrder: 'desc' },
+];
+const DOCS_SORT_LABELS: Record<string, string> = {
+  document_name: 'Name', submitted_at: 'Assigned', status: 'Status',
+};
+
+type DocStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'overdue' | 'expired';
+const DOC_STATUS_STYLE: Record<DocStatus, string> = {
+  pending: 'bg-amber-50 text-amber-700',
+  submitted: 'bg-blue-50 text-blue-700',
+  approved: 'bg-emerald-50 text-emerald-700',
+  rejected: 'bg-rose-50 text-rose-700',
+  overdue: 'bg-rose-50 text-rose-700',
+  expired: 'bg-rose-50 text-rose-700',
+};
+const DOC_STATUS_BORDER: Record<DocStatus, string> = {
+  pending: 'border-amber-200',
+  submitted: 'border-blue-200',
+  approved: 'border-emerald-200',
+  rejected: 'border-rose-200',
+  overdue: 'border-rose-300',
+  expired: 'border-rose-300',
+};
+const DOC_STATUS_LABEL: Record<DocStatus, string> = {
+  pending: 'Upload required',
+  submitted: 'Submitted',
+  approved: 'Approved',
+  rejected: 'Re-upload required',
+  overdue: 'Overdue · upload required',
+  expired: 'Expired · re-upload required',
+};
+const docEffectiveStatus = (doc: DocumentAssignment): DocStatus => {
+  if (doc.expiry_status === 'expired') return 'expired';
+  if (doc.derived_status === 'overdue') return 'overdue';
+  return doc.status as DocStatus;
+};
+const fmtDate = (v?: string | null) =>
+  v ? new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(new Date(v)) : '—';
+
+function DocExpiryBadge({ doc }: { doc: DocumentAssignment }) {
+  if (!doc.document_expires_on) return null;
+  const d = fmtDate(doc.document_expires_on);
+  const s = doc.expiry_status;
+  if (s === 'expired') return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-red-50 text-red-700"><CalendarClock className="h-3.5 w-3.5" />Expired — re-upload required</span>;
+  if (s === 'expiring_today') return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-orange-50 text-orange-700"><CalendarClock className="h-3.5 w-3.5" />Expires today</span>;
+  if (s === 'expiring_tomorrow') return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-orange-50 text-orange-700"><CalendarClock className="h-3.5 w-3.5" />Expires tomorrow</span>;
+  if (s === 'expiring_in_2_days') return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-amber-50 text-amber-700"><CalendarClock className="h-3.5 w-3.5" />Expires in 2 days</span>;
+  if (s === 'expiring_soon') return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-yellow-50 text-yellow-700"><CalendarClock className="h-3.5 w-3.5" />Expires {d}</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3.5 w-3.5" />Valid until {d}</span>;
+}
+
+function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting }: {
+  doc: DocumentAssignment;
+  onClick: () => void;
+  onView?: () => void;
+  onUpload?: () => void;
+  onDownload?: () => void;
+  onPrint?: () => void;
+  isDownloading?: boolean;
+  isPrinting?: boolean;
+}) {
+  const status = docEffectiveStatus(doc);
+  return (
+    <div
+      onClick={onClick}
+      className={`flex items-center gap-3 p-3 rounded-xl border bg-white hover:bg-slate-50 cursor-pointer transition-colors min-h-[76px] ${DOC_STATUS_BORDER[status]}`}
+    >
+      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-500 to-slate-700 flex items-center justify-center flex-shrink-0">
+        <FileText className="h-3.5 w-3.5 text-white" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-sm text-slate-900 truncate leading-tight">{doc.document_name}</p>
+        <p className="text-xs text-slate-400 mt-0.5">Due: {fmtDate(doc.due_date)}</p>
+        {doc.submitted_at && <p className="text-xs text-slate-400">Submitted: {fmtDate(doc.submitted_at)} · v{doc.version_count}</p>}
+        {doc.document_expires_on && <div className="mt-1"><DocExpiryBadge doc={doc} /></div>}
+      </div>
+      <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[status]}`}>
+          {DOC_STATUS_LABEL[status]}
+        </span>
+        <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+          <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onView?.()} title="View details">
+            <Eye className="h-3 w-3" />
+          </Button>
+          {status === 'approved' && doc.latest_submission_id ? (
+            <>
+              <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onDownload?.()} title="Download">
+                {isDownloading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
+              </Button>
+              <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onPrint?.()} title="Print">
+                {isPrinting ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Printer className="h-3 w-3" />}
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onUpload?.()} title="Upload document">
+              <Upload className="h-3 w-3" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, isUploading }: {
+  doc: DocumentAssignment | null;
+  history: Array<{id?: string; event_type: string; actor_name?: string; reason?: string; created_at: string}>;
+  isHistoryLoading: boolean;
+  onClose: () => void;
+  onUpload: (doc: DocumentAssignment) => void;
+  isUploading: boolean;
+}) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!doc?.latest_submission_id) { setUrl(''); return; }
+    void documentFileUrl(doc.latest_submission_id).then(r => setUrl(r.url)).catch(() => setUrl(''));
+  }, [doc?.latest_submission_id]);
+  const status = doc ? docEffectiveStatus(doc) : 'pending';
+  return (
+    <Dialog open={Boolean(doc)} onOpenChange={open => !open && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{doc?.document_name}</DialogTitle>
+        </DialogHeader>
+        {doc && (
+          <div className="space-y-4">
+            {doc.instructions && (
+              <p className="text-sm text-slate-500">{doc.instructions}</p>
+            )}
+            <div className={`rounded-xl p-3 text-sm ${DOC_STATUS_STYLE[status]}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-bold">{DOC_STATUS_LABEL[status]}</span>
+                <span className="text-xs">Due: {fmtDate(doc.due_date)}</span>
+              </div>
+              {doc.submitted_at && <p className="mt-1 text-xs opacity-80">Submitted {fmtDate(doc.submitted_at)} · Version {doc.version_count}</p>}
+              <p className="mt-1.5 text-xs opacity-90">
+                {status === 'rejected' && <><b>Re-upload instruction:</b> {doc.rejection_reason || 'Please re-upload the document.'}</>}
+                {status === 'approved' && <><b>Review complete:</b> This document has been approved by the school.</>}
+                {status === 'submitted' && <><b>Under review:</b> Your document was submitted and is waiting for school review.</>}
+                {status === 'overdue' && <><b>Action needed:</b> This document is overdue. Upload it as soon as possible.</>}
+                {status === 'pending' && <><b>Upload guidance:</b> PDF, JPG, or PNG files up to 10 MB are accepted.</>}
+              </p>
+            </div>
+            {doc.document_expires_on && <DocExpiryBadge doc={doc} />}
+            <div className="min-h-48 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              {url ? (
+                doc.latest_content_type?.startsWith('image/') ?
+                  <img src={url} alt={doc.latest_file_name || doc.document_name} className="max-h-[50vh] w-full object-contain" /> :
+                  <iframe src={url} title={doc.document_name} className="h-[50vh] w-full" />
+              ) : (
+                <div className="flex min-h-48 flex-col items-center justify-center text-slate-400 gap-2">
+                  {doc.latest_content_type?.startsWith('image/') ? <FileImage className="h-10 w-10" /> : <FileText className="h-10 w-10" />}
+                  <p className="text-sm">{doc.latest_file_name || (doc.latest_submission_id ? 'Loading preview…' : 'No file submitted yet')}</p>
+                </div>
+              )}
+            </div>
+            {url && (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => {
+                  void fetch(url).then(r => r.blob()).then(blob => {
+                    const blobUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = doc.latest_file_name || doc.document_name;
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                    window.URL.revokeObjectURL(blobUrl);
+                  });
+                }} className="flex-1 rounded-xl text-xs font-semibold">
+                  <Download className="mr-2 h-3.5 w-3.5" />Download
+                </Button>
+                <Button variant="outline" onClick={() => {
+                  const pw = window.open(url, '_blank');
+                  if (pw) pw.addEventListener('load', () => setTimeout(() => pw.print(), 500));
+                }} className="flex-1 rounded-xl text-xs font-semibold">
+                  <Printer className="mr-2 h-3.5 w-3.5" />Print
+                </Button>
+              </div>
+            )}
+            {(isHistoryLoading || history.length > 0) && (
+              <div>
+                <p className="mb-2 text-sm font-bold text-slate-800">Document history</p>
+                {isHistoryLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2].map(i => (
+                      <div key={i} className="flex gap-3">
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-slate-200 animate-pulse" />
+                        <div className="flex-1 space-y-1.5">
+                          <div className="h-3 w-32 rounded bg-slate-200 animate-pulse" />
+                          <div className="h-2.5 w-20 rounded bg-slate-100 animate-pulse" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {history.map(entry => (
+                      <div key={entry.id || `${entry.event_type}-${entry.created_at}`} className="flex gap-3 text-sm">
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
+                        <div>
+                          <p className="font-semibold text-slate-700">{entry.event_type.replace(/_/g, ' ')}</p>
+                          <p className="text-xs text-slate-500">{entry.actor_name || 'School'} · {fmtDate(entry.created_at)}</p>
+                          {entry.reason && <p className="mt-1 text-xs text-slate-600">{entry.reason}</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {status !== 'approved' && (
+              <Button disabled={isUploading} onClick={() => onUpload(doc)}
+                className="w-full rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white hover:text-white [&_svg]:text-white disabled:opacity-50">
+                <Upload className="mr-2 h-4 w-4" />
+                {isUploading ? 'Uploading…' : status === 'rejected' ? 'Upload corrected document' : status === 'submitted' ? 'Replace document' : 'Upload document'}
+              </Button>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function FormsDocuments({
   childSpecificForms,
   familyForms,
@@ -201,13 +449,15 @@ export function FormsDocuments({
   selectedChildGender,
   parentEmail,
   onPageLoadingChange,
+  childDocuments,
+  onDocumentUploaded,
 }: FormsDocumentsProps) {
   const { userData } = useUserContext();
   const { user } = useAuth();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const navigate = useNavigate();
   const [loadingAction, setLoadingAction] = useState<{ action: string; formId: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<string>(selectedChildId || childSpecificForms[0]?.childId || 'family');
+  const [activeChildTab, setActiveChildTab] = useState<string>(selectedChildId || childSpecificForms[0]?.childId || 'family');
   const previousChildIdRef = useRef<string | undefined>(selectedChildId);
   const [openError, setOpenError] = useState<string | null>(null);
   const isOpeningRef = useRef(false);
@@ -220,6 +470,35 @@ export function FormsDocuments({
     setViewMode(mode);
     localStorage.setItem('parentFormsViewMode', mode);
   };
+  // Section sub-tab (Forms | Documents)
+  const [sectionTab, setSectionTab] = useState<'forms' | 'documents'>('forms');
+  // Forms tab controls
+  const [formsSearch, setFormsSearch] = useState('');
+  const [formsStatusFilter, setFormsStatusFilter] = useState('all');
+  const [formsSortBy, setFormsSortBy] = useState('assignedAt');
+  const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [formsPage, setFormsPage] = useState(1);
+  const [formsPerPage, setFormsPerPage] = usePageSize('parent-forms', 10);
+  // Docs tab controls
+  const [docsSearch, setDocsSearch] = useState('');
+  const [docsStatusFilter, setDocsStatusFilter] = useState('all');
+  const [docsSortBy, setDocsSortBy] = useState('submitted_at');
+  const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [docsPage, setDocsPage] = useState(1);
+  const [docsPerPage, setDocsPerPage] = usePageSize('parent-docs', 10);
+  // Document modal + upload state
+  const [docSelected, setDocSelected] = useState<DocumentAssignment | null>(null);
+  const [docHistory, setDocHistory] = useState<Array<{id?: string; event_type: string; actor_name?: string; reason?: string; created_at: string}>>([]);
+  const [docUploading, setDocUploading] = useState<DocumentAssignment | null>(null);
+  const [docIsUploading, setDocIsUploading] = useState(false);
+  const [docUploadError, setDocUploadError] = useState('');
+  const [docUploadSuccess, setDocUploadSuccess] = useState('');
+  const [docPendingFile, setDocPendingFile] = useState<File | null>(null);
+  const [docIssueDateOpen, setDocIssueDateOpen] = useState(false);
+  const [docIssuedOn, setDocIssuedOn] = useState('');
+  const docFileInputRef = useRef<HTMLInputElement>(null);
+  const [docHistoryLoading, setDocHistoryLoading] = useState(false);
+  const [docActionLoading, setDocActionLoading] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
   const handleDownloadAll = async () => {
     if (!enrollmentId) return;
     setIsDownloadingAll(true);
@@ -233,12 +512,14 @@ export function FormsDocuments({
     }
   };
 
-  // Sync activeTab with selectedChildId only when it actually changes
+  // Sync activeChildTab with selectedChildId only when it actually changes
   useEffect(() => {
     if (selectedChildId && selectedChildId !== previousChildIdRef.current) {
-      setActiveTab(selectedChildId);
+      setActiveChildTab(selectedChildId);
       previousChildIdRef.current = selectedChildId;
       setOpenError(null);
+      setFormsPage(1);
+      setDocsPage(1);
     }
   }, [selectedChildId]);
 
@@ -331,7 +612,7 @@ export function FormsDocuments({
         // console.log('✓ Form from Continue button - bypassing child ID validation');
       } else {
         // Ensure we're using the correct child's data
-        if (form.childId && form.childId !== activeTab && form.childId !== selectedChildId) {
+        if (form.childId && form.childId !== activeChildTab && form.childId !== selectedChildId) {
           // console.warn('Form child ID does not match selected child ID - blocking form open');
           return;
         }
@@ -344,7 +625,6 @@ export function FormsDocuments({
       const rawData = form.rawData || {};
       // console.log('Raw data for form:', form);
       const recentEditLink = rawData.recent_edit_link || rawData.recentEditLink || form.recentEditLink;
-      const recentPdfLink = rawData.recent_pdf_link || rawData.recentPdfLink || form.recentPdfLink;
       const filloutFormId = rawData.fillout_form_id || rawData.filloutFormId || form.filloutFormId;
       const studentFormAssignmentId =
         extractStudentFormAssignmentId(form.studentFormAssignmentId) ||
@@ -356,7 +636,6 @@ export function FormsDocuments({
         extractStudentFormAssignmentIdFromUrl(form.filloutFormId) ||
         extractStudentFormAssignmentIdFromUrl(form.recentEditLink) ||
         null;
-      const formId = rawData.formId || form.formId;
       const idForPayload = coerceStudentFormAssignmentIdForPayload(studentFormAssignmentId);
       // console.log('Form data for URL construction:', {
       //   status: form.status,
@@ -521,7 +800,7 @@ export function FormsDocuments({
       //   viewUrl: formUrl
       // });
 
-      const tabForms = getFormsForTab(form.childId || activeTab);
+      const tabForms = getFormsForTab(form.childId || activeChildTab);
       const completedCount = tabForms.filter((f: any) =>
         f.status === 'Approved' || f.status === 'Submitted'
       ).length;
@@ -612,6 +891,49 @@ export function FormsDocuments({
     }
   };
 
+  // Forms and docs for the currently selected child
+  const formsForSelectedChild = useMemo(() => {
+    if (!activeChildTab || activeChildTab === 'family') return allForms.filter(f => !f.childId);
+    return allForms.filter(f => f.childId === activeChildTab);
+  }, [allForms, activeChildTab]);
+
+  const docsForSelectedChild = useMemo(() => {
+    const childEntry = childSpecificForms.find(c => c.childId === activeChildTab);
+    if (!childEntry) return [];
+    return childDocuments?.find(d => d.childName === childEntry.childName)?.documents ?? [];
+  }, [childDocuments, childSpecificForms, activeChildTab]);
+
+  const displayedForms = useMemo(() => {
+    let items = [...formsForSelectedChild];
+    if (formsSearch) items = items.filter(f => f.title.toLowerCase().includes(formsSearch.toLowerCase()));
+    if (formsStatusFilter !== 'all') items = items.filter(f => f.status === formsStatusFilter);
+    if (yearFilter && yearFilter !== 'all') {
+      items = items.filter(f => {
+        const yr = f.assignedAt?.slice(0, 4) || f.lastUpdated?.slice(-4);
+        return yr === yearFilter;
+      });
+    }
+    return sortItems(items, formsSortBy, formsSortOrder, (item, key) => (item as any)[key] ?? '');
+  }, [formsForSelectedChild, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder, yearFilter]);
+
+  const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
+  const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
+
+  const displayedDocs = useMemo(() => {
+    let items = [...docsForSelectedChild];
+    if (docsSearch) items = items.filter(d => d.document_name.toLowerCase().includes(docsSearch.toLowerCase()));
+    if (docsStatusFilter !== 'all') {
+      items = items.filter(d => {
+        if (docsStatusFilter === 'overdue') return d.derived_status === 'overdue';
+        return d.status === docsStatusFilter && d.derived_status !== 'overdue';
+      });
+    }
+    return sortItems(items, docsSortBy, docsSortOrder, (item, key) => (item as any)[key] ?? '');
+  }, [docsForSelectedChild, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder]);
+
+  const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
+  const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
+
   const handleDownload = async (form: any) => {
     const pdfLink = form.rawData?.recent_pdf_link || form.recentPdfLink;
     if (!pdfLink) return;
@@ -658,6 +980,70 @@ export function FormsDocuments({
     }
   };
 
+  const openDocDetails = async (doc: DocumentAssignment) => {
+    setDocHistory([]);
+    setDocHistoryLoading(true);
+    setDocSelected(doc);
+    try { setDocHistory(await fetchDocumentHistory(doc.id)); } catch { setDocHistory([]); } finally { setDocHistoryLoading(false); }
+  };
+  const startDocUpload = (doc: DocumentAssignment) => {
+    setDocUploading(doc);
+    setDocUploadError('');
+    window.setTimeout(() => docFileInputRef.current?.click(), 0);
+  };
+  const uploadDoc = async (file: File, documentIssuedOn?: string) => {
+    if (!docUploading || docIsUploading) return;
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setDocUploadError('Choose a PDF, JPG/JPEG, or PNG no larger than 10 MB.');
+      return;
+    }
+    setDocIsUploading(true);
+    setDocUploadError('');
+    setDocUploadSuccess('');
+    try {
+      const intent = await documentUploadIntent(docUploading.id, file);
+      const res = await fetch(intent.upload_url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+      if (!res.ok) throw new Error('Upload failed');
+      await completeDocumentUpload(docUploading.id, { storage_key: intent.storage_key, file_name: file.name, content_type: file.type, file_size_bytes: file.size, ...(documentIssuedOn ? { document_issued_on: documentIssuedOn } : {}) });
+      setDocUploading(null);
+      setDocPendingFile(null);
+      setDocUploadSuccess('Document uploaded successfully.');
+      setTimeout(() => setDocUploadSuccess(''), 5000);
+      onDocumentUploaded?.();
+      setDocSelected(null);
+    } catch (err) {
+      setDocUploadError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      setTimeout(() => setDocUploadError(''), 3000);
+    } finally {
+      setDocIsUploading(false);
+    }
+  };
+
+  const handleDocCardDownload = async (doc: DocumentAssignment) => {
+    if (!doc.latest_submission_id) return;
+    setDocActionLoading({ docId: doc.id, action: 'download' });
+    try {
+      const { url } = await documentFileUrl(doc.latest_submission_id);
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = doc.latest_file_name || doc.document_name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch { /* ignore */ } finally { setDocActionLoading(null); }
+  };
+  const handleDocCardPrint = async (doc: DocumentAssignment) => {
+    if (!doc.latest_submission_id) return;
+    setDocActionLoading({ docId: doc.id, action: 'print' });
+    try {
+      const { url } = await documentFileUrl(doc.latest_submission_id);
+      const pw = window.open(url, '_blank');
+      if (pw) pw.addEventListener('load', () => setTimeout(() => pw.print(), 500));
+    } catch { /* ignore */ } finally { setDocActionLoading(null); }
+  };
+
   // Show archived message if child is archived
   if (childStatus === 'archive') {
     return <div className="px-2 sm:px-0">
@@ -678,231 +1064,202 @@ export function FormsDocuments({
     </div>;
   }
 
-  // Forms grid view with tabs
+  // Forms & Documents with child selector pills
   return (
     <div className="px-2 sm:px-0">
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          setActiveTab(value);
-          if (value !== 'family' && onChildSelect) {
-            const child = childSpecificForms.find(c => c.childId === value);
-            if (child) onChildSelect(child.childName);
-          }
-        }}
-      >
-        {/* ── Section header card ── */}
-        <div className="rounded-2xl border border-slate-100 bg-white shadow-sm overflow-hidden mb-4">
-          {/* Gradient title + controls */}
-          <div className="bg-gradient-to-r from-[#0F2D52] to-[#1a6fc4] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
-                <FileText className="w-3.5 h-3.5 text-white" />
-              </div>
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Enrollment</p>
-                <h2 className="text-sm font-bold text-white leading-tight">Forms & Documents</h2>
-              </div>
+      {/* Child selector pill container */}
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden mb-4">
+        <div className="px-4 py-2.5 bg-[#0F2D52]/5 border-b border-[#0F2D52]/10 flex items-center gap-2">
+          <div className="w-1.5 h-1.5 rounded-full bg-[#0F2D52]/40" />
+          <span className="text-[11px] font-bold text-[#0F2D52]/70 uppercase tracking-wider">
+            {childSpecificForms.length > 1 ? 'Select Student' : 'Student'}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2 p-4">
+          {familyForms.length > 0 && childSpecificForms.length > 0 && (
+            <button
+              onClick={() => { setActiveChildTab('family'); if (onChildSelect) onChildSelect('Family'); setFormsPage(1); setDocsPage(1); }}
+              className={`flex flex-col items-start gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border min-w-[140px] ${activeChildTab === 'family' ? 'bg-[#0F2D52] text-white border-[#0F2D52] shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
+              <span className="text-xs font-extrabold">Family Forms</span>
+              <span className={`text-[9px] font-bold ${activeChildTab === 'family' ? 'text-white/60' : 'text-slate-400'}`}>{familyForms.length} form{familyForms.length !== 1 ? 's' : ''}</span>
+            </button>
+          )}
+          {childSpecificForms.map(child => {
+            const isActive = activeChildTab === child.childId;
+            const forms = child.forms;
+            const approvedF = forms.filter(f => f.status === 'Approved').length;
+            const pendingF = forms.filter(f => f.status === 'Submitted' || f.status === 'In Progress').length;
+            const revisionF = forms.filter(f => f.status === 'Needs Revision').length;
+            const fPct = forms.length > 0 ? Math.round((approvedF / forms.length) * 100) : 0;
+            const docs = childDocuments?.find(d => d.childName === child.childName)?.documents ?? [];
+            const approvedD = docs.filter(d => d.status === 'approved' && d.expiry_status !== 'expired').length;
+            const submittedD = docs.filter(d => d.status === 'submitted').length;
+            const pendingOnlyD = docs.filter(d => d.status === 'pending' && d.derived_status !== 'overdue').length;
+            const rejectedOrUrgentD = docs.filter(d => d.status === 'rejected' || d.derived_status === 'overdue' || d.expiry_status === 'expired').length;
+            const dPct = docs.length > 0 ? Math.round((approvedD / docs.length) * 100) : 0;
+            const approvedFW = forms.length > 0 ? (approvedF / forms.length) * 100 : 0;
+            const pendingFW = forms.length > 0 ? (pendingF / forms.length) * 100 : 0;
+            const revisionFW = forms.length > 0 ? (revisionF / forms.length) * 100 : 0;
+            const approvedDW = docs.length > 0 ? (approvedD / docs.length) * 100 : 0;
+            const submittedDW = docs.length > 0 ? (submittedD / docs.length) * 100 : 0;
+            const pendingOnlyDW = docs.length > 0 ? (pendingOnlyD / docs.length) * 100 : 0;
+            const rejectedOrUrgentDW = docs.length > 0 ? (rejectedOrUrgentD / docs.length) * 100 : 0;
+            return (
+              <button key={child.childId}
+                onClick={() => { setActiveChildTab(child.childId); setFormsPage(1); setDocsPage(1); if (onChildSelect) onChildSelect(child.childName); }}
+                className={`flex flex-col items-start gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border min-w-[160px] ${isActive ? 'bg-[#0F2D52] text-white border-[#0F2D52] shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
+                <span className="text-xs font-extrabold">{child.childName}</span>
+                <div className="w-full space-y-1">
+                  {forms.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>F</span>
+                      <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
+                        {approvedFW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedFW}%` }} />}
+                        {pendingFW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingFW}%` }} />}
+                        {revisionFW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${revisionFW}%` }} />}
+                      </div>
+                      <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : fPct === 100 ? 'text-emerald-600' : fPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>{fPct}%</span>
+                    </div>
+                  )}
+                  {docs.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>D</span>
+                      <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
+                        {approvedDW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedDW}%` }} />}
+                        {submittedDW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${submittedDW}%` }} />}
+                        {pendingOnlyDW > 0 && <div className="h-full bg-amber-300 transition-all" style={{ width: `${pendingOnlyDW}%` }} />}
+                        {rejectedOrUrgentDW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${rejectedOrUrgentDW}%` }} />}
+                      </div>
+                      <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : dPct === 100 ? 'text-emerald-600' : dPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>{dPct}%</span>
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="px-4 pb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />Approved</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-amber-400" />In review</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-amber-300" />Upload required</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-red-400" />Needs attention</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-300"><span className="inline-block w-2 h-2 rounded-full bg-slate-200" />Not started</span>
+        </div>
+      </div>
+
+      {/* Main enrollment card */}
+      <div className="rounded-2xl border border-slate-100 bg-white shadow-sm overflow-hidden">
+        {/* Gradient header */}
+        <div className="bg-gradient-to-r from-[#0F2D52] to-[#1a6fc4] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
+              <FileText className="w-3.5 h-3.5 text-white" />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-shrink-0">
-              <button type="button" onClick={() => navigate(`/${schoolSlug || 'goddard'}/dashboard/documents`)} className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-white/20">Documents</button>
-              <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-lg border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => handleViewModeChange('card')}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${viewMode === 'card' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}
-                >
-                  <LayoutGrid className="h-3 w-3" />
-                  <span className="hidden sm:inline">Card</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewModeChange('table')}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${viewMode === 'table' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}
-                >
-                  <List className="h-3 w-3" />
-                  <span className="hidden sm:inline">Table</span>
-                </button>
-              </div>
-              {onYearFilterChange && (
-                <Select value={yearFilter} onValueChange={onYearFilterChange}>
-                  <SelectTrigger className="w-auto min-w-[70px] sm:w-24 h-7 text-[11px] bg-white/10 border-white/20 text-white hover:bg-white/20 focus:ring-0 focus:ring-offset-0">
-                    <SelectValue placeholder="Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Years</SelectItem>
-                    {Array.from({ length: new Date().getFullYear() - 2020 + 1 }, (_, i) => {
-                      const year = (new Date().getFullYear() - i).toString();
-                      return <SelectItem key={year} value={year}>{year}</SelectItem>;
-                    })}
-                  </SelectContent>
-                </Select>
-              )}
-              {enrollmentId && (
-                <Button
-                  size="sm"
-                  onClick={handleDownloadAll}
-                  disabled={isDownloadingAll || !allForms.some(f => f.status === 'Approved')}
-                  title={!allForms.some(f => f.status === 'Approved') ? 'No completed forms available' : 'Download all approved forms as ZIP'}
-                  className="h-7 px-2.5 text-[11px] gap-1 bg-white text-[#0F2D52] hover:text-[#0F2D52] hover:bg-slate-100 border-0 shadow-sm font-bold flex-1 sm:flex-none justify-center"
-                >
-                  {isDownloadingAll
-                    ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" />
-                    : <Download className="h-3 w-3" />}
-                  <span>{isDownloadingAll ? 'Downloading…' : 'Download All'}</span>
-                </Button>
-              )}
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Enrollment</p>
+              <h2 className="text-sm font-bold text-white leading-tight">Forms & Documents</h2>
             </div>
           </div>
-
-          {/* Child-name tab triggers + error */}
-          {(childSpecificForms.length > 1 || familyForms.length > 0 || openError) && (
-            <div className="px-4 sm:px-5 pt-3 pb-3 border-t border-slate-100">
-              {openError && (
-                <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                  <span>{openError}</span>
-                </div>
-              )}
-              {(childSpecificForms.length > 1 || familyForms.length > 0) && (
-                <div className="overflow-x-auto scrollbar-none -mx-1 px-1">
-                  <TabsList className="h-auto bg-transparent p-0 gap-1.5 flex w-max">
-                    {familyForms.length > 0 && (
-                      <TabsTrigger
-                        value="family"
-                        className="h-8 px-3 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-600 whitespace-nowrap shadow-none transition-all data-[state=active]:bg-[#0F2D52] data-[state=active]:text-white data-[state=active]:border-[#0F2D52] data-[state=active]:shadow-sm hover:border-[#0F2D52]/40 hover:text-[#0F2D52] data-[state=active]:hover:text-white"
-                      >
-                        Family Forms
-                      </TabsTrigger>
-                    )}
-                    {childSpecificForms.length > 1 && [...childSpecificForms].sort((a, b) => a.childName.localeCompare(b.childName)).map((child) => (
-                      <TabsTrigger
-                        key={child.childId}
-                        value={child.childId}
-                        className="h-auto px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-600 whitespace-nowrap shadow-none transition-all data-[state=active]:bg-[#0F2D52] data-[state=active]:hover:bg-[#0F2D52]/90 data-[state=active]:text-white data-[state=active]:border-[#0F2D52] data-[state=active]:shadow-sm hover:border-[#0F2D52]/40 data-[state=inactive]:hover:text-[#0F2D52] data-[state=active]:hover:text-white"
-                      >
-                        <span className="flex flex-col items-start">
-                          <span className="sm:hidden">{child.childName.split(' ')[0]}</span>
-                          <span className="hidden sm:inline">{child.childName}</span>
-                          {child.classroomName && (
-                            <span className="text-[10px] font-normal opacity-70 leading-tight">{child.classroomName}</span>
-                          )}
-                        </span>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </div>
-              )}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-lg border border-white/10">
+              <button type="button" onClick={() => handleViewModeChange('card')} className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${viewMode === 'card' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}>
+                <LayoutGrid className="h-3 w-3" />
+                <span className="hidden sm:inline">Card</span>
+              </button>
+              <button type="button" onClick={() => handleViewModeChange('table')} className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${viewMode === 'table' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}>
+                <List className="h-3 w-3" />
+                <span className="hidden sm:inline">Table</span>
+              </button>
             </div>
-          )}
+            {onYearFilterChange && (
+              <Select value={yearFilter} onValueChange={onYearFilterChange}>
+                <SelectTrigger className="w-auto min-w-[70px] sm:w-24 h-7 text-[11px] bg-white/10 border-white/20 text-white hover:bg-white/20 focus:ring-0 focus:ring-offset-0">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Years</SelectItem>
+                  {Array.from({ length: new Date().getFullYear() - 2020 + 1 }, (_, i) => {
+                    const year = (new Date().getFullYear() - i).toString();
+                    return <SelectItem key={year} value={year}>{year}</SelectItem>;
+                  })}
+                </SelectContent>
+              </Select>
+            )}
+            {enrollmentId && (
+              <Button size="sm" onClick={handleDownloadAll} disabled={isDownloadingAll || !allForms.some(f => f.status === 'Approved')} title={!allForms.some(f => f.status === 'Approved') ? 'No completed forms available' : 'Download all approved forms as ZIP'} className="h-7 px-2.5 text-[11px] gap-1 bg-white text-[#0F2D52] hover:text-[#0F2D52] hover:bg-slate-100 border-0 shadow-sm font-bold flex-1 sm:flex-none justify-center">
+                {isDownloadingAll ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
+                <span>{isDownloadingAll ? 'Downloading…' : 'Download All'}</span>
+              </Button>
+            )}
+          </div>
         </div>
 
-        {/* ── Tab content: form cards / table ── */}
-        {familyForms.length > 0 && (
-          <TabsContent value="family" className="mt-0">
-            {getFormsForTab('family').length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-sm text-slate-500 text-center">
-                No family forms available yet.
-              </div>
-            ) : viewMode === 'table' ? (
-              <div className="rounded-2xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
-                <table className="w-full min-w-[320px] text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/60">
-                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[45%]">Form</th>
-                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
-                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Due</th>
-                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
-                      <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[40px]"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {getFormsForTab('family').map(form => {
-                      const isApproved = form.status === 'Approved';
-                      const isDisabled = form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId);
-                      const isLoadingThis = loadingAction?.formId === (form.formId || form._key);
-                      return (
-                        <tr
-                          key={form._key}
-                          className={cn('border-b border-slate-50 last:border-0 transition-colors', isDisabled ? 'opacity-60' : 'hover:bg-slate-50/60 cursor-pointer')}
-                          onClick={() => { if (isDisabled) return; handleView(form); }}
-                        >
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] flex items-center justify-center flex-shrink-0">
-                                <FileText className="h-3 w-3 text-white" />
-                              </div>
-                              <span className="font-semibold text-slate-900 text-[11px] sm:text-xs line-clamp-2 leading-tight">{form.title}</span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{form.lastUpdated}</td>
-                          <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{form.dueDate || '—'}</td>
-                          <td className="px-3 py-2.5">
-                            <StatusBadge status={form.status} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
-                              {!isApproved && (
-                                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={isDisabled} onClick={() => handleView(form)} title="View">
-                                  {isLoadingThis && loadingAction?.action === 'view'
-                                    ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
-                                    : <Eye className="h-3 w-3" />}
-                                </Button>
-                              )}
-                              {isApproved && (form.rawData?.recent_pdf_link || form.recentPdfLink) && (
-                                <>
-                                  <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={isLoadingThis} onClick={() => handleDownload(form)} title="Download">
-                                    {isLoadingThis && loadingAction?.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3 w-3" />}
-                                  </Button>
-                                  <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={isLoadingThis} onClick={() => handlePrint(form)} title="Print">
-                                    {isLoadingThis && loadingAction?.action === 'print' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Printer className="h-3 w-3" />}
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-                {getFormsForTab('family').map(form => (
-                  <FormCard
-                    key={form._key}
-                    title={form.title}
-                    description={form.description}
-                    lastUpdated={form.lastUpdated}
-                    status={form.status}
-                    childName={form.childName}
-                    formId={form.formId || form._key}
-                    recentPdfLink={form.rawData?.recent_pdf_link || form.recentPdfLink}
-                    assignedAt={form.assignedAt}
-                    dueDate={form.dueDate}
-                    approvedOn={form.approved_on || form.approvedOn || null}
-                    manualPdfUploadedAt={form.manual_pdf_uploaded_at || form.manualPdfUploadedAt || null}
-                    disabled={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId)}
-                    disabledReason={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId) ? 'Loading form assignment… (missing student_form_assignment_id)' : undefined}
-                    onView={() => handleView(form)}
-                    onDownload={() => handleDownload(form)}
-                    onPrint={() => handlePrint(form)}
-                    isLoading={loadingAction}
-                  />
-                ))}
-              </div>
-            )}
-          </TabsContent>
+        {openError && (
+          <div className="mx-4 sm:mx-5 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>{openError}</span>
+          </div>
         )}
-        {childSpecificForms.map((child) => (
-          <TabsContent key={child.childId} value={child.childId} className="mt-0">
-            {getFormsForTab(child.childId).length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-sm text-slate-500 text-center">
-                No forms available for {child.childName} yet.
+
+        {/* Forms | Documents sub-tabs */}
+        <Tabs value={sectionTab} onValueChange={(v) => setSectionTab(v as 'forms' | 'documents')}>
+          <div className="px-4 sm:px-5 pt-3 pb-0 border-b border-slate-100">
+            <TabsList className="bg-slate-50 rounded-xl border border-slate-100 h-9 p-0.5 gap-0.5">
+              <TabsTrigger value="forms" className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm text-slate-500 h-8 px-3 gap-1.5">
+                Forms
+                <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full data-[state=active]:bg-[#0F2D52]/10 data-[state=active]:text-[#0F2D52]">{displayedForms.length}</span>
+              </TabsTrigger>
+              <TabsTrigger value="documents" className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm text-slate-500 h-8 px-3 gap-1.5">
+                Documents
+                <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full data-[state=active]:bg-[#0F2D52]/10 data-[state=active]:text-[#0F2D52]">{displayedDocs.length}</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* ── Forms tab ── */}
+          <TabsContent value="forms" className="mt-0 p-4 sm:p-5 space-y-3">
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[140px] max-w-[220px]">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <Input placeholder="Search forms…" value={formsSearch} onChange={e => { setFormsSearch(e.target.value); setFormsPage(1); }} className="h-8 pl-8 text-xs rounded-lg border-slate-200 focus-visible:ring-[#0F2D52]/30" />
+              </div>
+              <Select value={formsStatusFilter} onValueChange={v => { setFormsStatusFilter(v); setFormsPage(1); }}>
+                <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs border-slate-200 focus:ring-[#0F2D52]/30">
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="Approved">Approved</SelectItem>
+                  <SelectItem value="Submitted">Submitted</SelectItem>
+                  <SelectItem value="In Progress">In Progress</SelectItem>
+                  <SelectItem value="Needs Revision">Needs Revision</SelectItem>
+                  <SelectItem value="Draft">Draft</SelectItem>
+                </SelectContent>
+              </Select>
+              <SortDropdown
+                currentSortBy={formsSortBy}
+                currentSortOrder={formsSortOrder}
+                options={FORMS_SORT_OPTIONS}
+                labels={FORMS_SORT_LABELS}
+                onSort={(by, order) => { setFormsSortBy(by); setFormsSortOrder(order); setFormsPage(1); }}
+              />
+              <div className="ml-auto">
+                <PageSizeSelector
+                  pageSize={formsPerPage}
+                  onPageSizeChange={v => { setFormsPerPage(v); setFormsPage(1); }}
+                  options={[10, 25, 50]}
+                />
+              </div>
+            </div>
+
+            {/* Forms content */}
+            {paginatedForms.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500 text-center">
+                {formsSearch || formsStatusFilter !== 'all' ? 'No forms match your filters.' : 'No forms available yet.'}
               </div>
             ) : viewMode === 'table' ? (
-              <div className="rounded-2xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
+              <div className="rounded-xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
                 <table className="w-full min-w-[320px] text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 bg-slate-50/60">
@@ -914,16 +1271,12 @@ export function FormsDocuments({
                     </tr>
                   </thead>
                   <tbody>
-                    {getFormsForTab(child.childId).map(form => {
+                    {paginatedForms.map(form => {
                       const isApproved = form.status === 'Approved';
                       const isDisabled = form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId);
                       const isLoadingThis = loadingAction?.formId === (form.formId || form._key);
                       return (
-                        <tr
-                          key={form._key}
-                          className={cn('border-b border-slate-50 last:border-0 transition-colors', isDisabled ? 'opacity-60' : 'hover:bg-slate-50/60 cursor-pointer')}
-                          onClick={() => { if (isDisabled) return; handleView(form); }}
-                        >
+                        <tr key={form._key} className={cn('border-b border-slate-50 last:border-0 transition-colors', isDisabled ? 'opacity-60' : 'hover:bg-slate-50/60 cursor-pointer')} onClick={() => { if (isDisabled) return; handleView(form); }}>
                           <td className="px-3 py-2.5">
                             <div className="flex items-center gap-2">
                               <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] flex items-center justify-center flex-shrink-0">
@@ -934,16 +1287,12 @@ export function FormsDocuments({
                           </td>
                           <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{form.lastUpdated}</td>
                           <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{form.dueDate || '—'}</td>
-                          <td className="px-3 py-2.5">
-                            <StatusBadge status={form.status} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
-                          </td>
+                          <td className="px-3 py-2.5"><StatusBadge status={form.status} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" /></td>
                           <td className="px-3 py-2.5">
                             <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
                               {!isApproved && (
                                 <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={isDisabled} onClick={() => handleView(form)} title="View">
-                                  {isLoadingThis && loadingAction?.action === 'view'
-                                    ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
-                                    : <Eye className="h-3 w-3" />}
+                                  {isLoadingThis && loadingAction?.action === 'view' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Eye className="h-3 w-3" />}
                                 </Button>
                               )}
                               {isApproved && (form.rawData?.recent_pdf_link || form.recentPdfLink) && (
@@ -966,7 +1315,7 @@ export function FormsDocuments({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-                {getFormsForTab(child.childId).map(form => (
+                {paginatedForms.map(form => (
                   <FormCard
                     key={form._key}
                     title={form.title}
@@ -978,10 +1327,10 @@ export function FormsDocuments({
                     recentPdfLink={form.rawData?.recent_pdf_link || form.recentPdfLink}
                     assignedAt={form.assignedAt}
                     dueDate={form.dueDate}
-                    approvedOn={form.approved_on || form.approvedOn || null}
-                    manualPdfUploadedAt={form.manual_pdf_uploaded_at || form.manualPdfUploadedAt || null}
+                    approvedOn={form.approvedOn || null}
+                    manualPdfUploadedAt={form.manualPdfUploadedAt || null}
                     disabled={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId)}
-                    disabledReason={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId) ? 'Loading form assignment… (missing student_form_assignment_id)' : undefined}
+                    disabledReason={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId) ? 'Loading form assignment…' : undefined}
                     onView={() => handleView(form)}
                     onDownload={() => handleDownload(form)}
                     onPrint={() => handlePrint(form)}
@@ -990,9 +1339,238 @@ export function FormsDocuments({
                 ))}
               </div>
             )}
+
+            {/* Forms pagination */}
+            {displayedForms.length > 0 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-400">
+                  {(formsPage - 1) * formsPerPage + 1}–{Math.min(formsPage * formsPerPage, displayedForms.length)} of {displayedForms.length}
+                </span>
+                {formsTotalPages > 1 && (
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => setFormsPage(p => Math.max(1, p - 1))} disabled={formsPage === 1} className="h-7 w-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    {Array.from({ length: formsTotalPages }, (_, i) => i + 1).filter(p => p === 1 || p === formsTotalPages || Math.abs(p - formsPage) <= 1).map((p, idx, arr) => (
+                      <span key={p}>
+                        {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-slate-300 text-xs px-0.5">…</span>}
+                        <button onClick={() => setFormsPage(p)} className={`h-7 w-7 text-xs font-semibold rounded-lg border transition-colors ${p === formsPage ? 'bg-[#0F2D52] text-white border-[#0F2D52]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>{p}</button>
+                      </span>
+                    ))}
+                    <button onClick={() => setFormsPage(p => Math.min(formsTotalPages, p + 1))} disabled={formsPage === formsTotalPages} className="h-7 w-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </TabsContent>
-        ))}
-      </Tabs>
+
+          {/* ── Documents tab ── */}
+          <TabsContent value="documents" className="mt-0 p-4 sm:p-5 space-y-3">
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[140px] max-w-[220px]">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <Input placeholder="Search documents…" value={docsSearch} onChange={e => { setDocsSearch(e.target.value); setDocsPage(1); }} className="h-8 pl-8 text-xs rounded-lg border-slate-200 focus-visible:ring-[#0F2D52]/30" />
+              </div>
+              <Select value={docsStatusFilter} onValueChange={v => { setDocsStatusFilter(v); setDocsPage(1); }}>
+                <SelectTrigger className="h-8 w-auto min-w-[130px] text-xs border-slate-200 focus:ring-[#0F2D52]/30">
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="submitted">Submitted</SelectItem>
+                  <SelectItem value="pending">Upload Required</SelectItem>
+                  <SelectItem value="rejected">Re-upload Required</SelectItem>
+                  <SelectItem value="overdue">Overdue</SelectItem>
+                </SelectContent>
+              </Select>
+              <SortDropdown
+                currentSortBy={docsSortBy}
+                currentSortOrder={docsSortOrder}
+                options={DOCS_SORT_OPTIONS}
+                labels={DOCS_SORT_LABELS}
+                onSort={(by, order) => { setDocsSortBy(by); setDocsSortOrder(order); setDocsPage(1); }}
+              />
+              <div className="ml-auto">
+                <PageSizeSelector
+                  pageSize={docsPerPage}
+                  onPageSizeChange={v => { setDocsPerPage(v); setDocsPage(1); }}
+                  options={[10, 25, 50]}
+                />
+              </div>
+            </div>
+
+            {/* Docs content */}
+            {paginatedDocs.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500 text-center">
+                {docsSearch || docsStatusFilter !== 'all' ? 'No documents match your filters.' : 'No documents assigned yet.'}
+              </div>
+            ) : viewMode === 'card' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {paginatedDocs.map(doc => (
+                  <CompactDocCard
+                    key={doc.id}
+                    doc={doc}
+                    onClick={() => void openDocDetails(doc)}
+                    onView={() => void openDocDetails(doc)}
+                    onUpload={() => void openDocDetails(doc)}
+                    onDownload={() => void handleDocCardDownload(doc)}
+                    onPrint={() => void handleDocCardPrint(doc)}
+                    isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
+                    isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
+                <table className="w-full min-w-[320px] text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/60">
+                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[45%]">Document</th>
+                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
+                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                      <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedDocs.map(doc => {
+                      const effectiveStatus = doc.derived_status === 'overdue' ? 'overdue' : doc.status;
+                      const statusLabel: Record<string, string> = { approved: 'Approved', submitted: 'Submitted', pending: 'Upload Required', rejected: 'Re-upload Required', overdue: 'Overdue' };
+                      const statusColor: Record<string, string> = {
+                        approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                        submitted: 'bg-amber-50 text-amber-700 border-amber-200',
+                        pending: 'bg-blue-50 text-blue-700 border-blue-200',
+                        rejected: 'bg-red-50 text-red-700 border-red-200',
+                        overdue: 'bg-orange-50 text-orange-700 border-orange-200',
+                      };
+                      return (
+                        <tr key={doc.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 transition-colors cursor-pointer" onClick={() => void openDocDetails(doc)}>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-slate-500 to-slate-700 flex items-center justify-center flex-shrink-0">
+                                <FileText className="h-3 w-3 text-white" />
+                              </div>
+                              <span className="font-semibold text-slate-900 text-[11px] sm:text-xs line-clamp-2 leading-tight">{doc.document_name}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">
+                            {doc.submitted_at ? new Date(doc.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${statusColor[effectiveStatus] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                              {statusLabel[effectiveStatus] || effectiveStatus}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex gap-0.5 justify-end">
+                              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" onClick={(e) => { e.stopPropagation(); void openDocDetails(doc); }} title="View details">
+                                <Eye className="h-3 w-3" />
+                              </Button>
+                              {effectiveStatus === 'approved' && doc.latest_submission_id ? (
+                                <>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={docActionLoading?.docId === doc.id} onClick={(e) => { e.stopPropagation(); void handleDocCardDownload(doc); }} title="Download">
+                                    {docActionLoading?.docId === doc.id && docActionLoading?.action === 'download' ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={docActionLoading?.docId === doc.id} onClick={(e) => { e.stopPropagation(); void handleDocCardPrint(doc); }} title="Print">
+                                    {docActionLoading?.docId === doc.id && docActionLoading?.action === 'print' ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Printer className="h-3 w-3" />}
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" onClick={(e) => { e.stopPropagation(); void openDocDetails(doc); }} title="Upload document">
+                                  <Upload className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Docs pagination */}
+            {displayedDocs.length > 0 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-400">
+                  {(docsPage - 1) * docsPerPage + 1}–{Math.min(docsPage * docsPerPage, displayedDocs.length)} of {displayedDocs.length}
+                </span>
+                {docsTotalPages > 1 && (
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => setDocsPage(p => Math.max(1, p - 1))} disabled={docsPage === 1} className="h-7 w-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    {Array.from({ length: docsTotalPages }, (_, i) => i + 1).filter(p => p === 1 || p === docsTotalPages || Math.abs(p - docsPage) <= 1).map((p, idx, arr) => (
+                      <span key={p}>
+                        {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-slate-300 text-xs px-0.5">…</span>}
+                        <button onClick={() => setDocsPage(p)} className={`h-7 w-7 text-xs font-semibold rounded-lg border transition-colors ${p === docsPage ? 'bg-[#0F2D52] text-white border-[#0F2D52]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>{p}</button>
+                      </span>
+                    ))}
+                    <button onClick={() => setDocsPage(p => Math.min(docsTotalPages, p + 1))} disabled={docsPage === docsTotalPages} className="h-7 w-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Hidden file input for doc upload */}
+      <input ref={docFileInputRef} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden"
+        onChange={e => {
+          const file = e.target.files?.[0]; e.currentTarget.value = '';
+          if (!file || !docUploading) return;
+          if (docUploading.validity_period_value) { setDocPendingFile(file); setDocIssuedOn(''); setDocIssueDateOpen(true); }
+          else void uploadDoc(file);
+        }} />
+
+      {/* Document details modal */}
+      <DocDetailsModal
+        doc={docSelected}
+        history={docHistory}
+        isHistoryLoading={docHistoryLoading}
+        onClose={() => setDocSelected(null)}
+        onUpload={doc => { setDocSelected(null); startDocUpload(doc); }}
+        isUploading={docIsUploading}
+      />
+
+      {/* Issue date dialog */}
+      <Dialog open={docIssueDateOpen} onOpenChange={open => { if (!open && !docIsUploading) { setDocIssueDateOpen(false); setDocPendingFile(null); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>When was this document issued?</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">Enter the date shown on the document (e.g. issue date, certificate date, or start date).</p>
+            <div>
+              <label className="mb-1 block text-sm font-semibold">Issue date <span className="text-red-500">*</span></label>
+              <input type="date" max={new Date().toISOString().split('T')[0]} value={docIssuedOn} onChange={e => setDocIssuedOn(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" disabled={docIsUploading} />
+              {docIssuedOn && docUploading?.validity_period_value && (() => {
+                const d = new Date(`${docIssuedOn}T00:00:00`);
+                const unit = docUploading.validity_period_unit || 'months';
+                if (unit === 'days') d.setDate(d.getDate() + docUploading.validity_period_value);
+                else if (unit === 'years') d.setFullYear(d.getFullYear() + docUploading.validity_period_value);
+                else d.setMonth(d.getMonth() + docUploading.validity_period_value);
+                return <p className="mt-1 text-xs text-slate-500">This document will expire on {d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}.</p>;
+              })()}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={docIsUploading} onClick={() => { setDocIssueDateOpen(false); setDocPendingFile(null); }}>Cancel</Button>
+              <Button disabled={!docIssuedOn || !docPendingFile || docIsUploading} onClick={() => { setDocIssueDateOpen(false); void uploadDoc(docPendingFile!, docIssuedOn); }} className="bg-[#0F2D52] text-white disabled:opacity-50">
+                <Upload className="mr-2 h-4 w-4" />{docIsUploading ? 'Uploading…' : 'Upload document'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload feedback toasts */}
+      {docUploadError && <div className="fixed top-14 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><XCircle className="h-4 w-4" />{docUploadError}</div>}
+      {docUploadSuccess && <div className="fixed top-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />{docUploadSuccess}</div>}
     </div>
   );
 }
