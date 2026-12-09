@@ -493,39 +493,39 @@ export function AdminDetailPage() {
       >
         {/* Header */}
         {/* Admin Info Card (compact, full-width) */}
-        <div className="mt-12 sm:mt-10 bg-[#0F2D52] border border-[#0F2D52] rounded-2xl shadow-sm p-5">
+        <div className="mt-12 sm:mt-10 bg-white border border-slate-100 rounded-2xl shadow-sm p-5">
           <div className="flex flex-col sm:flex-row sm:items-start gap-4">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <Button
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 flex-shrink-0 bg-white/15 text-white border-white/20 hover:bg-white/25 rounded-xl transition-all"
+                className="h-9 w-9 flex-shrink-0 bg-white text-[#0F2D52] border border-slate-200 hover:bg-slate-50 rounded-xl transition-all"
                 onClick={() => navigate(`/${schoolSlug}/admin/admin-management`)}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="w-12 h-12 rounded-xl bg-white/15 text-white flex items-center justify-center font-bold text-base flex-shrink-0 ring-2 ring-white/20">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
                 {admin.first_name.charAt(0)}{admin.last_name.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-sm text-white">{adminName}</div>
-                <div className="text-xs text-white/60 mt-0.5">{admin.email}</div>
+                <div className="font-extrabold text-sm text-slate-900">{adminName}</div>
+                <div className="text-xs text-slate-400 mt-0.5">{admin.email}</div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  <span className="text-[10px] font-bold text-white/80 bg-white/15 px-2 py-0.5 rounded-full">{admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}</span>
-                  <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-white/15 text-white border-0">{admin.is_verified ? 'Active' : 'Pending'}</Badge>
-                  {admin.phone_number && <span className="text-[10px] text-white/60 font-medium">📞 {admin.phone_number}</span>}
+                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">{admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}</span>
+                  <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">{admin.is_verified ? 'Active' : 'Pending'}</Badge>
+                  {admin.phone_number && <span className="text-[10px] text-slate-400 font-medium">📞 {admin.phone_number}</span>}
                 </div>
               </div>
             </div>
             {admin.permissions && admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).length > 0 && (
               <div className="flex flex-wrap gap-1 sm:max-w-xs">
                 {admin.permissions.filter(p => isPermissionEnabled(p, schoolFeatures)).map(perm => (
-                  <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white/15 text-white/80 border border-white/20 whitespace-nowrap">{getPermissionLabel(perm)}</span>
+                  <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">{getPermissionLabel(perm)}</span>
                 ))}
               </div>
             )}
             {(totalForms > 0 || employeeDocs.length > 0) && (
-              <div className="flex flex-col gap-2 min-w-[180px]">
+              <div className="bg-[#0F2D52] rounded-xl p-3 flex flex-col gap-2 min-w-[180px]">
                 {totalForms > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 w-10 flex-shrink-0">Forms</span>
@@ -534,7 +534,7 @@ export function AdminDetailPage() {
                       {pendingPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingPct}%` }} />}
                       {draftPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${draftPct}%` }} />}
                     </div>
-                    <span className="text-[9px] text-white/60 w-8 text-right flex-shrink-0">{approvedForms}/{totalForms}</span>
+                    <span className="text-[9px] text-white/70 w-8 text-right flex-shrink-0 tabular-nums">{approvedForms}/{totalForms}</span>
                   </div>
                 )}
                 {employeeDocs.length > 0 && (
@@ -545,7 +545,7 @@ export function AdminDetailPage() {
                       {subDocPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${subDocPct}%` }} />}
                       {pendDocPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${pendDocPct}%` }} />}
                     </div>
-                    <span className="text-[9px] text-white/60 w-8 text-right flex-shrink-0">{appDocs}/{employeeDocs.length}</span>
+                    <span className="text-[9px] text-white/70 w-8 text-right flex-shrink-0 tabular-nums">{appDocs}/{employeeDocs.length}</span>
                   </div>
                 )}
               </div>
