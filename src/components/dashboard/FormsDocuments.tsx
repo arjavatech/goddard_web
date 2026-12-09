@@ -320,6 +320,8 @@ function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, is
   isUploading: boolean;
 }) {
   const [url, setUrl] = useState('');
+  const [isModalDownloading, setIsModalDownloading] = useState(false);
+  const [isModalPrinting, setIsModalPrinting] = useState(false);
   useEffect(() => {
     if (!doc?.latest_submission_id) { setUrl(''); return; }
     void documentFileUrl(doc.latest_submission_id).then(r => setUrl(r.url)).catch(() => setUrl(''));
@@ -365,23 +367,46 @@ function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, is
             </div>
             {url && (
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => {
-                  void fetch(url).then(r => r.blob()).then(blob => {
-                    const blobUrl = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = blobUrl;
-                    a.download = doc.latest_file_name || doc.document_name;
-                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                    window.URL.revokeObjectURL(blobUrl);
-                  });
-                }} className="flex-1 rounded-xl text-xs font-semibold">
-                  <Download className="mr-2 h-3.5 w-3.5" />Download
+                <Button variant="outline" disabled={isModalDownloading || isModalPrinting}
+                  onClick={async () => {
+                    setIsModalDownloading(true);
+                    try {
+                      const res = await fetch(url);
+                      const blob = await res.blob();
+                      const blobUrl = window.URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = blobUrl; a.download = doc.latest_file_name || doc.document_name;
+                      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                      window.URL.revokeObjectURL(blobUrl);
+                    } finally { setIsModalDownloading(false); }
+                  }} className="flex-1 rounded-xl text-xs font-semibold">
+                  {isModalDownloading
+                    ? <><span className="mr-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block" />Downloading…</>
+                    : <><Download className="mr-2 h-3.5 w-3.5" />Download</>}
                 </Button>
-                <Button variant="outline" onClick={() => {
-                  const pw = window.open(url, '_blank');
-                  if (pw) pw.addEventListener('load', () => setTimeout(() => pw.print(), 500));
-                }} className="flex-1 rounded-xl text-xs font-semibold">
-                  <Printer className="mr-2 h-3.5 w-3.5" />Print
+                <Button variant="outline" disabled={isModalDownloading || isModalPrinting}
+                  onClick={async () => {
+                    setIsModalPrinting(true);
+                    try {
+                      const res = await fetch(url);
+                      const blob = await res.blob();
+                      const blobUrl = window.URL.createObjectURL(blob);
+                      const iframe = document.createElement('iframe');
+                      iframe.style.cssText = 'position:fixed;width:0;height:0;top:0;left:0;border:none;';
+                      document.body.appendChild(iframe);
+                      const cleanup = () => {
+                        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+                        window.URL.revokeObjectURL(blobUrl);
+                        setIsModalPrinting(false);
+                      };
+                      iframe.onload = () => { setTimeout(() => { try { iframe.contentWindow?.print(); } catch {} setTimeout(cleanup, 500); }, 500); };
+                      iframe.src = blobUrl;
+                      setTimeout(cleanup, 15000);
+                    } catch { setIsModalPrinting(false); }
+                  }} className="flex-1 rounded-xl text-xs font-semibold">
+                  {isModalPrinting
+                    ? <><span className="mr-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block" />Printing…</>
+                    : <><Printer className="mr-2 h-3.5 w-3.5" />Print</>}
                 </Button>
               </div>
             )}

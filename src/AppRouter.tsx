@@ -81,7 +81,7 @@ import { EmployeeRequests } from './pages/employee/EmployeeRequests';
 import { AttendanceReports } from './pages/employee/AttendanceReports';
 import { OfferLetterPage } from './pages/employee/OfferLetterPage';
 import { OfferLetterFormView } from './pages/employee/OfferLetterFormView';
-import { AdminMyForms } from './pages/admin/AdminMyForms';
+import { AdminMySpace } from './pages/admin/AdminMySpace';
 import { OfferLetterManagement } from './pages/admin/OfferLetterManagement';
 import { OfferLetterReview } from './pages/admin/OfferLetterReview';
 import { OfferLetterReviewDetail } from './pages/admin/OfferLetterReviewDetail';
@@ -257,9 +257,8 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/offer-letters/review/:offerId" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReviewDetail /></PermissionRoute></FeatureRoute>} />
                     {/* Admin own offer letter (first-login gate) */}
                     <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
-                    {/* Admin self-service: own forms and documents */}
-                    <Route path="/:schoolSlug/admin/my-forms" element={<FeatureRoute feature="employeeManagementEnabled"><AdminMyForms /></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/my-documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="admin" noLayout /></FeatureRoute>} />
+                    {/* Admin self-service: unified forms & documents */}
+                    <Route path="/:schoolSlug/admin/my-space" element={<FeatureRoute feature="employeeManagementEnabled"><AdminMySpace /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/admin-management" element={<AdminManagement />} />
                     <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<AdminDetailPage />} />
                     <Route path="/:schoolSlug/admin/owner-management" element={<SuperAdminOnly><OwnerManagement /></SuperAdminOnly>} />

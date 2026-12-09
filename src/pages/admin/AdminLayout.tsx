@@ -342,8 +342,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       label: 'My Space',
       items: [
         ...(schoolFeatures.employeeManagementEnabled ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Forms', path: `${schoolPrefix}/admin/my-forms` },
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Documents', path: `${schoolPrefix}/admin/my-documents` },
+          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms & Documents', path: `${schoolPrefix}/admin/my-space` },
         ] : []),
         ...(schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys')) ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'My Surveys', path: `${schoolPrefix}/admin/my-surveys`, badge: surveysPending },
