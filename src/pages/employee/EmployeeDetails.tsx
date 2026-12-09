@@ -482,46 +482,28 @@ export function EmployeeDetails() {
         className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12"
       >
         {/* Header */}
-        <div className="mt-12 sm:mt-10 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+        {/* Compact info card */}
+        <div className="mt-12 sm:mt-10 bg-[#0F2D52] border border-[#0F2D52] rounded-2xl shadow-sm p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
               <Button
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 flex-shrink-0 bg-white text-[#0F2D52] border border-slate-200 hover:bg-slate-50 rounded-xl transition-all"
+                className="h-9 w-9 flex-shrink-0 bg-white/15 text-white border-white/20 hover:bg-white/25 rounded-xl transition-all"
                 onClick={() => navigate(`/${schoolSlug}/admin/employees`)}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="min-w-0">
-                <h1 className="text-lg sm:text-2xl font-extrabold text-slate-950 tracking-tight truncate">{empName}</h1>
-                <div className="flex items-center gap-1.5 mt-0.5 sm:hidden">
-                  <MailIcon className="h-3 w-3 text-slate-400 flex-shrink-0" />
-                  <div className="overflow-x-auto scrollbar-thin"><div className="whitespace-nowrap text-xs text-slate-500 font-medium">{employee.email}</div></div>
-                </div>
-              </div>
-            </div>
-            <div className="hidden sm:flex items-center gap-2 bg-[#EFF5FB] px-4 py-2 rounded-xl border border-blue-50 text-xs font-bold text-[#0F2D52] flex-shrink-0 max-w-[280px]">
-              <MailIcon className="h-3.5 w-3.5 flex-shrink-0" />
-              <div className="overflow-x-auto scrollbar-thin"><div className="whitespace-nowrap">{employee.email}</div></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Compact info card */}
-        <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-5">
-          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-white/15 text-white flex items-center justify-center font-bold text-base flex-shrink-0 ring-2 ring-white/20">
                 {employee.firstName.charAt(0)}{employee.lastName.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-sm text-slate-900">{empName}</div>
-                <div className="text-xs text-slate-400 mt-0.5">{employee.email}</div>
+                <div className="font-extrabold text-sm text-white">{empName}</div>
+                <div className="text-xs text-white/60 mt-0.5">{employee.email}</div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  {employee.employeeType && <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">{employee.employeeType}</span>}
-                  <Badge variant={employee.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">{employee.status === 'active' ? 'Active' : 'Inactive'}</Badge>
-                  {employee.phone && <span className="text-[10px] text-slate-400 font-medium">📞 {employee.phone}</span>}
+                  {employee.employeeType && <span className="text-[10px] font-bold text-white/80 bg-white/15 px-2 py-0.5 rounded-full">{employee.employeeType}</span>}
+                  <Badge variant={employee.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-white/15 text-white border-0">{employee.status === 'active' ? 'Active' : 'Inactive'}</Badge>
+                  {employee.phone && <span className="text-[10px] text-white/60 font-medium">📞 {employee.phone}</span>}
                 </div>
               </div>
             </div>
@@ -529,24 +511,24 @@ export function EmployeeDetails() {
               <div className="flex flex-col gap-2 min-w-[180px]">
                 {totalForms > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-10 flex-shrink-0">Forms</span>
-                    <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
-                      {approvedPct > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedPct}%` }} />}
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 w-10 flex-shrink-0">Forms</span>
+                    <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden flex">
+                      {approvedPct > 0 && <div className="h-full bg-emerald-400 transition-all" style={{ width: `${approvedPct}%` }} />}
                       {pendingPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingPct}%` }} />}
-                      {draftPct > 0 && <div className="h-full bg-slate-300 transition-all" style={{ width: `${draftPct}%` }} />}
+                      {draftPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${draftPct}%` }} />}
                     </div>
-                    <span className="text-[9px] text-slate-400 w-8 text-right flex-shrink-0">{approvedForms}/{totalForms}</span>
+                    <span className="text-[9px] text-white/60 w-8 text-right flex-shrink-0">{approvedForms}/{totalForms}</span>
                   </div>
                 )}
                 {employeeDocs.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 w-10 flex-shrink-0">Docs</span>
-                    <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
-                      {appDocPct > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${appDocPct}%` }} />}
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 w-10 flex-shrink-0">Docs</span>
+                    <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden flex">
+                      {appDocPct > 0 && <div className="h-full bg-emerald-400 transition-all" style={{ width: `${appDocPct}%` }} />}
                       {subDocPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${subDocPct}%` }} />}
-                      {pendDocPct > 0 && <div className="h-full bg-slate-300 transition-all" style={{ width: `${pendDocPct}%` }} />}
+                      {pendDocPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${pendDocPct}%` }} />}
                     </div>
-                    <span className="text-[9px] text-slate-400 w-8 text-right flex-shrink-0">{appDocs}/{employeeDocs.length}</span>
+                    <span className="text-[9px] text-white/60 w-8 text-right flex-shrink-0">{appDocs}/{employeeDocs.length}</span>
                   </div>
                 )}
               </div>
