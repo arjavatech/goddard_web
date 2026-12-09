@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { EnrollmentProgress } from '../components/dashboard/EnrollmentProgress';
 import { FormsDocuments } from '../components/dashboard/FormsDocuments';
 import { ParentLayout } from './parent/ParentLayout';
-import { ChildSelector } from '../components/dashboard/ChildSelector';
 import { ParentInfo } from '../components/dashboard/ParentInfo';
 import { fetchSingleParent } from '../services/api/admin';
 import { fetchMyDocumentAssignments, type DocumentAssignment } from '../services/api/documentRequests';
@@ -27,6 +25,7 @@ type ChildFormCard = {
   approvedOn?: string | null;
   manualPdfUploadedAt?: string | null;
   approvedFormName?: string | null;
+  academicYear?: string | null;
 };
 type ChildSpecificFormGroup = {
   childId: string;
@@ -69,7 +68,7 @@ function formatDate(input: string | null | undefined): string {
     year: 'numeric'
   });
 }
-function normalizeChildFromParent(child: any, yearFilter?: string): DashboardChild {
+function normalizeChildFromParent(child: any): DashboardChild {
   let forms = (child.forms || []).map((form: any) => {
     const status = normalizeFormStatus(form.status);
     return {
@@ -125,19 +124,10 @@ function normalizeChildFromParent(child: any, yearFilter?: string): DashboardChi
       })() : null,
       approvedOn: form.approved_on || null,
       manualPdfUploadedAt: form.manual_pdf_uploaded_at || null,
-      approvedFormName: form.approved_form_name || null
+      approvedFormName: form.approved_form_name || null,
+      academicYear: form.form_academic_year || form.academic_year || null,
     } satisfies ChildFormCard;
   });
-
-  // Filter forms by year if yearFilter is provided
-  if (yearFilter && yearFilter !== 'all') {
-    forms = forms.filter((form: ChildFormCard) => {
-      if (!form.assignedAt) return false;
-      // Handle DD-MM-YYYY format (e.g., "04-11-2025")
-      const parts = form.assignedAt.split('-');
-      return parts.length === 3 && parts[2] === yearFilter;
-    });
-  }
 
   const completedCount = forms.filter((form: ChildFormCard) => COMPLETION_STATUSES.has(form.status)).length;
   const totalForms = forms.length;
@@ -205,7 +195,6 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [parentData, setParentData] = useState<any>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [yearFilter, setYearFilter] = useState<string>('all');
   const [formLoadingState, setFormLoadingState] = useState<{ childId: string; formId: string } | null>(null);
   const [myDocs, setMyDocs] = useState<DocumentAssignment[]>([]);
   const [docsRefreshTrigger, setDocsRefreshTrigger] = useState(0);
@@ -271,7 +260,7 @@ export function Dashboard() {
        
         // Process children from the parent response
         const processedChildren = (parentData.children || []).map(child => {
-          return normalizeChildFromParent(child, yearFilter);
+          return normalizeChildFromParent(child);
         });
 
         // Extract forms for each child
@@ -307,7 +296,7 @@ export function Dashboard() {
     return () => {
       isMounted = false;
     };
-  }, [userData?.parentId, userData?.schoolId, userLoading, refreshTrigger, yearFilter]);
+  }, [userData?.parentId, userData?.schoolId, userLoading, refreshTrigger]);
   useEffect(() => {
     if (children.length === 0) {
       setSelectedChildId(null);
@@ -385,25 +374,10 @@ export function Dashboard() {
                 </div>
               </div>
             )}
-            <div className="mb-4 sm:mb-5">
-              <ChildSelector children={children} selectedChildId={selectedChildId ?? children[0]?.id ?? ''} onSelectChild={setSelectedChildId} />
-            </div>
             {selectedChild ? <div className="space-y-4 sm:space-y-5">
-                {/* Top row: Enrollment progress (left) + Account info (right) */}
-                <div className="grid grid-cols-1 lg:grid-cols-10 gap-4 sm:gap-5">
-                  <div className="lg:col-span-7 animate-fade-in-up" style={{ animationDelay: '0.06s' }}>
-                    <EnrollmentProgress
-                      childName={selectedChild.name}
-                      forms={selectedChild.forms}
-                      onContinue={handleContinueForm}
-                      childStatus={selectedChild.childStatus}
-                      childId={selectedChild.id}
-                      enrollmentId={selectedChild.enrollmentId}
-                    />
-                  </div>
-                  <div className="lg:col-span-3 animate-fade-in-up" style={{ animationDelay: '0.12s' }}>
-                    <ParentInfo parentData={parentData} />
-                  </div>
+                {/* Account info — full width */}
+                <div className="animate-fade-in-up" style={{ animationDelay: '0.06s' }}>
+                  <ParentInfo parentData={parentData} />
                 </div>
                 {/* Forms & Documents — full width */}
                 {selectedChild.childStatus !== 'archive' && (
@@ -425,8 +399,6 @@ export function Dashboard() {
                       formToOpen={formToOpen}
                       onFormOpened={() => setFormToOpen(null)}
                       onFormCompleted={handleFormCompleted}
-                      yearFilter={yearFilter}
-                      onYearFilterChange={setYearFilter}
                       enrollmentId={selectedChild.enrollmentId}
                       formOpenGuard={formOpenGuardRef}
                       selectedChildDob={selectedChild.rawDob || undefined}

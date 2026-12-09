@@ -156,6 +156,7 @@ interface FormData {
   fromContinueButton?: boolean;
   approvedOn?: string | null;
   manualPdfUploadedAt?: string | null;
+  academicYear?: string | null;
 }
 
 interface FormsDocumentsProps {
@@ -176,8 +177,6 @@ interface FormsDocumentsProps {
   onFormOpened?: () => void; // Callback when form is opened
   onFormCompleted?: (forceFullRefresh?: boolean) => void; // Callback when form is completed to trigger refresh
   onFormViewChange?: (isOpen: boolean) => void; // Callback when form view opens/closes
-  yearFilter?: string; // Year filter value
-  onYearFilterChange?: (year: string) => void; // Callback to change year filter
   enrollmentId?: string; // For downloading all forms
   formOpenGuard?: MutableRefObject<boolean>; // Shared ref across instances — first to claim blocks the other
   selectedChildDob?: string; // DOB of the selected child
@@ -441,8 +440,6 @@ export function FormsDocuments({
   onViewForm,
   formToOpen,
   onFormOpened,
-  yearFilter = 'all',
-  onYearFilterChange,
   enrollmentId,
   formOpenGuard,
   selectedChildDob,
@@ -482,6 +479,8 @@ export function FormsDocuments({
   // Docs tab controls
   const [docsSearch, setDocsSearch] = useState('');
   const [docsStatusFilter, setDocsStatusFilter] = useState('all');
+  const [formsYearFilter, setFormsYearFilter] = useState('all');
+  const [docsYearFilter, setDocsYearFilter] = useState('all');
   const [docsSortBy, setDocsSortBy] = useState('submitted_at');
   const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('desc');
   const [docsPage, setDocsPage] = useState(1);
@@ -520,6 +519,8 @@ export function FormsDocuments({
       setOpenError(null);
       setFormsPage(1);
       setDocsPage(1);
+      setFormsYearFilter('all');
+      setDocsYearFilter('all');
     }
   }, [selectedChildId]);
 
@@ -907,14 +908,11 @@ export function FormsDocuments({
     let items = [...formsForSelectedChild];
     if (formsSearch) items = items.filter(f => f.title.toLowerCase().includes(formsSearch.toLowerCase()));
     if (formsStatusFilter !== 'all') items = items.filter(f => f.status === formsStatusFilter);
-    if (yearFilter && yearFilter !== 'all') {
-      items = items.filter(f => {
-        const yr = f.assignedAt?.slice(0, 4) || f.lastUpdated?.slice(-4);
-        return yr === yearFilter;
-      });
+    if (formsYearFilter !== 'all') {
+      items = items.filter(f => f.academicYear === formsYearFilter);
     }
     return sortItems(items, formsSortBy, formsSortOrder, (item, key) => (item as any)[key] ?? '');
-  }, [formsForSelectedChild, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder, yearFilter]);
+  }, [formsForSelectedChild, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder, formsYearFilter]);
 
   const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
   const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
@@ -928,8 +926,11 @@ export function FormsDocuments({
         return d.status === docsStatusFilter && d.derived_status !== 'overdue';
       });
     }
+    if (docsYearFilter !== 'all') {
+      items = items.filter(d => d.form_academic_year === docsYearFilter);
+    }
     return sortItems(items, docsSortBy, docsSortOrder, (item, key) => (item as any)[key] ?? '');
-  }, [docsForSelectedChild, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder]);
+  }, [docsForSelectedChild, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder, docsYearFilter]);
 
   const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
   const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
@@ -1171,20 +1172,6 @@ export function FormsDocuments({
                 <span className="hidden sm:inline">Table</span>
               </button>
             </div>
-            {onYearFilterChange && (
-              <Select value={yearFilter} onValueChange={onYearFilterChange}>
-                <SelectTrigger className="w-auto min-w-[70px] sm:w-24 h-7 text-[11px] bg-white/10 border-white/20 text-white hover:bg-white/20 focus:ring-0 focus:ring-offset-0">
-                  <SelectValue placeholder="Year" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
-                  {Array.from({ length: new Date().getFullYear() - 2020 + 1 }, (_, i) => {
-                    const year = (new Date().getFullYear() - i).toString();
-                    return <SelectItem key={year} value={year}>{year}</SelectItem>;
-                  })}
-                </SelectContent>
-              </Select>
-            )}
             {enrollmentId && (
               <Button size="sm" onClick={handleDownloadAll} disabled={isDownloadingAll || !allForms.some(f => f.status === 'Approved')} title={!allForms.some(f => f.status === 'Approved') ? 'No completed forms available' : 'Download all approved forms as ZIP'} className="h-7 px-2.5 text-[11px] gap-1 bg-white text-[#0F2D52] hover:text-[#0F2D52] hover:bg-slate-100 border-0 shadow-sm font-bold flex-1 sm:flex-none justify-center">
                 {isDownloadingAll ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
@@ -1237,6 +1224,23 @@ export function FormsDocuments({
                   <SelectItem value="Draft">Draft</SelectItem>
                 </SelectContent>
               </Select>
+              {(() => {
+                const yearsSet = new Set<string>();
+                formsForSelectedChild.forEach(f => { if (f.academicYear) yearsSet.add(f.academicYear); });
+                const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+                if (years.length === 0) return null;
+                return (
+                  <Select value={formsYearFilter} onValueChange={v => { setFormsYearFilter(v); setFormsPage(1); }}>
+                    <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs border-slate-200 focus:ring-[#0F2D52]/30">
+                      <SelectValue placeholder="All Years" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Years</SelectItem>
+                      {years.map(yr => <SelectItem key={yr} value={yr}>{yr}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
               <SortDropdown
                 currentSortBy={formsSortBy}
                 currentSortOrder={formsSortOrder}
@@ -1387,6 +1391,23 @@ export function FormsDocuments({
                   <SelectItem value="overdue">Overdue</SelectItem>
                 </SelectContent>
               </Select>
+              {(() => {
+                const yearsSet = new Set<string>();
+                docsForSelectedChild.forEach(d => { if (d.form_academic_year) yearsSet.add(d.form_academic_year); });
+                const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+                if (years.length === 0) return null;
+                return (
+                  <Select value={docsYearFilter} onValueChange={v => { setDocsYearFilter(v); setDocsPage(1); }}>
+                    <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs border-slate-200 focus:ring-[#0F2D52]/30">
+                      <SelectValue placeholder="All Years" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Years</SelectItem>
+                      {years.map(yr => <SelectItem key={yr} value={yr}>{yr}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
               <SortDropdown
                 currentSortBy={docsSortBy}
                 currentSortOrder={docsSortOrder}
