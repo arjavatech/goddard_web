@@ -224,7 +224,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
     if (!schoolId || !approveableIds.length) return;
     setIsBulkLoading(true);
     try {
-      await bulkReviewDocumentAssignments(schoolId, approveableIds, 'approved', undefined, effectiveBulkYear || undefined, undefined);
+      await bulkReviewDocumentAssignments(schoolId, approveableIds, 'approved', undefined, audience === 'student' ? (effectiveBulkYear || undefined) : undefined, undefined);
       setAssignments(prev => prev.map(a => approveableIds.includes(a.id) ? { ...a, derived_status: 'approved', status: 'approved' } : a));
       setBulkSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(getPresetAcademicYears()[3]); setBulkIsCustomYear(false); setBulkCustomYearInput('');
       showToast('success', `${approveableIds.length} document(s) approved`);
