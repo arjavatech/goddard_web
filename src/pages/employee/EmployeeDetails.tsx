@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
-import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, Trash2, Search, MoreHorizontal, List, LayoutGrid } from 'lucide-react';
+import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, Trash2, Search, MoreHorizontal, List, LayoutGrid, Filter, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
 import { Badge } from '../../components/ui/badge';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { useAuth } from '../../services/auth/useAuth';
 import { normalizeFormStatus } from '../../lib/formStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
+import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
@@ -89,13 +90,16 @@ export function EmployeeDetails() {
   // Tab & search/filter/sort/pagination state
   const [activeTab, setActiveTab] = useState('forms');
   const [formsSearch, setFormsSearch] = useState('');
-  const [formsStatusFilter, setFormsStatusFilter] = useState('all');
+  const [formsStatusFilter, setFormsStatusFilter] = useState<string[]>([]);
+  const [showFormsFilters, setShowFormsFilters] = useState(false);
   const [formsSortBy, setFormsSortBy] = useState('assignedOn');
   const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
   const [formsPage, setFormsPage] = useState(1);
   const [formsPerPage, setFormsPerPage] = useState(10);
   const [docsSearch, setDocsSearch] = useState('');
-  const [docsStatusFilter, setDocsStatusFilter] = useState('all');
+  const [docsStatusFilter, setDocsStatusFilter] = useState<string[]>([]);
+  const [docsDocNameFilter, setDocsDocNameFilter] = useState<string[]>([]);
+  const [showDocsFilters, setShowDocsFilters] = useState(false);
   const [docsSortBy, setDocsSortBy] = useState('document_name');
   const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('asc');
   const [docsPage, setDocsPage] = useState(1);
@@ -202,11 +206,7 @@ export function EmployeeDetails() {
   const displayedForms = useMemo(() => {
     let list = assignments.filter(form => {
       if (formsSearch && !form.formTitle.toLowerCase().includes(formsSearch.toLowerCase())) return false;
-      if (formsStatusFilter !== 'all') {
-        const ns = normalizeFormStatus(form.status).toLowerCase();
-        if (formsStatusFilter === 'submitted' && ns !== 'submitted') return false;
-        if (formsStatusFilter !== 'submitted' && ns !== formsStatusFilter) return false;
-      }
+      if (formsStatusFilter.length > 0 && !formsStatusFilter.includes(normalizeFormStatus(form.status))) return false;
       return true;
     });
     list = [...list].sort((a, b) => {
@@ -225,7 +225,8 @@ export function EmployeeDetails() {
   const displayedDocs = useMemo(() => {
     let list = employeeDocs.filter(doc => {
       if (docsSearch && !doc.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
-      if (docsStatusFilter !== 'all' && doc.status !== docsStatusFilter) return false;
+      if (docsStatusFilter.length > 0 && !docsStatusFilter.includes(doc.status)) return false;
+      if (docsDocNameFilter.length > 0 && !docsDocNameFilter.includes(doc.document_name)) return false;
       return true;
     });
     list = [...list].sort((a, b) => {
@@ -235,10 +236,16 @@ export function EmployeeDetails() {
       return docsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [employeeDocs, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder]);
+  }, [employeeDocs, docsSearch, docsStatusFilter, docsDocNameFilter, docsSortBy, docsSortOrder]);
 
   const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
   const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
+
+  const allDocNames = useMemo(() => [...new Set(employeeDocs.map(d => d.document_name).filter(Boolean))].sort(), [employeeDocs]);
+  const formsActiveFilterCount = formsStatusFilter.length > 0 ? 1 : 0;
+  const docsActiveFilterCount = [docsStatusFilter, docsDocNameFilter].filter(a => a.length > 0).length;
+  const clearFormsFilters = () => { setFormsStatusFilter([]); };
+  const clearDocsFilters = () => { setDocsStatusFilter([]); setDocsDocNameFilter([]); };
 
   const totalForms = assignments.length;
   const approvedForms = assignments.filter(f => normalizeFormStatus(f.status) === 'Approved').length;
@@ -566,22 +573,15 @@ export function EmployeeDetails() {
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-4">
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-2">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                       <Input value={formsSearch} onChange={e => { setFormsSearch(e.target.value); setFormsPage(1); }} placeholder="Search forms..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
                     </div>
-                    <Select value={formsStatusFilter} onValueChange={v => { setFormsStatusFilter(v); setFormsPage(1); }}>
-                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="All Status" /></SelectTrigger>
-                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="draft">Draft</SelectItem>
-                        <SelectItem value="in progress">In Progress</SelectItem>
-                        <SelectItem value="submitted">Pending Approval</SelectItem>
-                        <SelectItem value="approved">Approved</SelectItem>
-                        <SelectItem value="rejected">Rejected</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Button variant="outline" onClick={() => setShowFormsFilters(prev => !prev)} className="h-9 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold relative">
+                      {showFormsFilters ? <><X className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></> : <><Filter className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>}
+                      {!showFormsFilters && formsActiveFilterCount > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white">{formsActiveFilterCount}</span>}
+                    </Button>
                     <Select value={`${formsSortBy}:${formsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setFormsSortBy(by); setFormsSortOrder(ord as 'asc' | 'desc'); }}>
                       <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
                       <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
@@ -599,6 +599,22 @@ export function EmployeeDetails() {
                       <button className={`p-1.5 rounded-md transition-colors ${formsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setFormsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
+                  {showFormsFilters && (
+                    <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mb-3">
+                      {formsActiveFilterCount > 0 && (
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                          <span className="text-xs text-slate-500 font-bold">{formsActiveFilterCount} {formsActiveFilterCount === 1 ? 'filter' : 'filters'} applied</span>
+                          <Button variant="outline" size="sm" onClick={clearFormsFilters} className="h-7 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold"><X className="h-3 w-3 mr-1" />Clear All</Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                          <MultiSelectDropdown value={formsStatusFilter} onValueChange={values => { setFormsStatusFilter(values); setFormsPage(1); }} options={['Approved', 'Submitted', 'Needs Revision', 'In Progress', 'Draft']} placeholder="Select statuses" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end items-center gap-2 mb-3">
                     <label className="text-xs font-medium text-slate-500">Records per page</label>
                     <select value={formsPerPage} onChange={e => { setFormsPerPage(Number(e.target.value)); setFormsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
@@ -626,7 +642,7 @@ export function EmployeeDetails() {
                               <div className="min-w-0 flex-1">
                                 <div className="font-semibold text-sm text-slate-800 truncate">{form.formTitle}</div>
                                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                  <span className={`text-[10px] font-extrabold uppercase tracking-wider ${status === 'Approved' ? 'text-emerald-600' : status === 'Submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                                     {status === 'Submitted' ? 'Pending Approval' : status}
                                   </span>
                                   {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
@@ -686,7 +702,7 @@ export function EmployeeDetails() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className={`text-[10px] font-extrabold uppercase tracking-wider ${status === 'Approved' ? 'text-emerald-600' : status === 'Submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                                     {status === 'Submitted' ? 'Pending Approval' : status}
                                   </span>
                                 </td>
@@ -753,22 +769,15 @@ export function EmployeeDetails() {
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-4">
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-2">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                       <Input value={docsSearch} onChange={e => { setDocsSearch(e.target.value); setDocsPage(1); }} placeholder="Search documents..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
                     </div>
-                    <Select value={docsStatusFilter} onValueChange={v => { setDocsStatusFilter(v); setDocsPage(1); }}>
-                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="All Status" /></SelectTrigger>
-                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="submitted">Pending Approval</SelectItem>
-                        <SelectItem value="approved">Approved</SelectItem>
-                        <SelectItem value="rejected">Rejected</SelectItem>
-                        <SelectItem value="manually_uploaded">Manually Uploaded</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Button variant="outline" onClick={() => setShowDocsFilters(prev => !prev)} className="h-9 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold relative">
+                      {showDocsFilters ? <><X className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></> : <><Filter className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>}
+                      {!showDocsFilters && docsActiveFilterCount > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white">{docsActiveFilterCount}</span>}
+                    </Button>
                     <Select value={`${docsSortBy}:${docsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setDocsSortBy(by); setDocsSortOrder(ord as 'asc' | 'desc'); }}>
                       <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
                       <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
@@ -784,6 +793,26 @@ export function EmployeeDetails() {
                       <button className={`p-1.5 rounded-md transition-colors ${docsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setDocsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
+                  {showDocsFilters && (
+                    <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mb-3">
+                      {docsActiveFilterCount > 0 && (
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                          <span className="text-xs text-slate-500 font-bold">{docsActiveFilterCount} {docsActiveFilterCount === 1 ? 'filter' : 'filters'} applied</span>
+                          <Button variant="outline" size="sm" onClick={clearDocsFilters} className="h-7 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold"><X className="h-3 w-3 mr-1" />Clear All</Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                          <MultiSelectDropdown value={docsStatusFilter} onValueChange={values => { setDocsStatusFilter(values); setDocsPage(1); }} options={['pending', 'submitted', 'approved', 'rejected', 'manually_uploaded']} placeholder="Select statuses" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Document</label>
+                          <MultiSelectDropdown value={docsDocNameFilter} onValueChange={values => { setDocsDocNameFilter(values); setDocsPage(1); }} options={allDocNames} placeholder="Select documents" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end items-center gap-2 mb-3">
                     <label className="text-xs font-medium text-slate-500">Records per page</label>
                     <select value={docsPerPage} onChange={e => { setDocsPerPage(Number(e.target.value)); setDocsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
@@ -809,7 +838,7 @@ export function EmployeeDetails() {
                             <div className="min-w-0 flex-1">
                               <div className="font-semibold text-sm text-slate-800 truncate">{doc.document_name}</div>
                               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                <span className={`text-[10px] font-extrabold uppercase tracking-wider ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : doc.status === 'submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
                                   {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                 </span>
                                 {doc.document_expires_on && <span className="text-[10px] text-slate-400">Exp {new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
@@ -859,7 +888,7 @@ export function EmployeeDetails() {
                                 {doc.due_date && doc.status !== 'approved' && <div className="text-[10px] text-slate-400">Due {new Date(doc.due_date).toLocaleDateString()}</div>}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className={`text-[10px] font-extrabold uppercase tracking-wider ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : doc.status === 'submitted' ? 'text-amber-600' : 'text-slate-500'}`}>
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
                                   {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                 </span>
                                 {doc.reviewed_at && doc.status === 'approved' && (
