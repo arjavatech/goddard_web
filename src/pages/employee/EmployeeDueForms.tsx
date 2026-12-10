@@ -887,6 +887,7 @@ export function EmployeeDueForms() {
                             </th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Form</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Employee</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Role</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell w-48">Email</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden lg:table-cell">Due Date</th>
                             <th className="text-center py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Status</th>
@@ -911,6 +912,11 @@ export function EmployeeDueForms() {
                               </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.employeeName}</div>
+                              </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${form.assigneeRole === 'Admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                                  {form.assigneeRole}
+                                </span>
                               </td>
                               <td className="py-4 px-3 text-xs hidden md:table-cell w-48 max-w-[12rem]">
                                 <div className="truncate font-semibold text-slate-700">{form.employeeEmail}</div>

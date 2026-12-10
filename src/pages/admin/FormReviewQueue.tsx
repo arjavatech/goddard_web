@@ -13,7 +13,7 @@ import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
-import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments } from '../../services/api/admin';
+import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, bulkReviewEmployeeFormAssignments } from '../../services/api/admin';
 import { fetchEmployeeFormReviewQueue, fetchStudentFormReviewQueue, type ReviewQueueItem } from '../../services/api/formReviewQueue';
 import { formatSchoolDateTime } from '../../lib/schoolTime';
 
@@ -108,7 +108,11 @@ export function FormReviewQueue({ kind }: Props) {
     if (!schoolId || !selectedIds.length) return;
     setIsBulkLoading(true);
     try {
-      await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      if (kind === 'employee') {
+        await bulkReviewEmployeeFormAssignments(schoolId, selectedIds, 'approved');
+      } else {
+        await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      }
       setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
       setSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
     } finally { setIsBulkLoading(false); }
@@ -117,7 +121,11 @@ export function FormReviewQueue({ kind }: Props) {
     if (!schoolId || !selectedIds.length || !bulkRejectReason.trim()) return;
     setIsBulkLoading(true);
     try {
-      await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'rejected', bulkRejectReason.trim());
+      if (kind === 'employee') {
+        await bulkReviewEmployeeFormAssignments(schoolId, selectedIds, 'rejected', bulkRejectReason.trim());
+      } else {
+        await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'rejected', bulkRejectReason.trim());
+      }
       setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
       setSelectedIds([]); setBulkRejectOpen(false); setBulkRejectReason('');
     } finally { setIsBulkLoading(false); }
@@ -148,16 +156,20 @@ export function FormReviewQueue({ kind }: Props) {
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
         <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
           <h2 className="text-base font-extrabold text-slate-900">Approve {selectedIds.length} Form{selectedIds.length !== 1 ? 's' : ''}</h2>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
-              <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+          {kind === 'student' ? (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Signed Registration Form" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
-              <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Signed Registration Form" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
-            </div>
-          </div>
+          ) : (
+            <p className="text-sm text-slate-500">The approved name will be generated as: <span className="font-semibold text-slate-700">[Form Name] – [Employee Name]</span></p>
+          )}
           <div className="flex gap-3 justify-end">
             <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
             <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
@@ -216,7 +228,7 @@ export function FormReviewQueue({ kind }: Props) {
       <CardContent className="p-0">
         {loading ? <div className="py-14 text-center text-slate-500"><div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" />Refreshing forms...</div>
           : items.length === 0 ? <div className="py-14 text-center text-slate-500"><SlidersHorizontal className="mx-auto mb-3 h-8 w-8 text-slate-300" />No forms are ready for review.</div>
-          : view === 'table' ? <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50/60 border-b border-slate-100 text-left text-[10px] uppercase tracking-wider font-bold text-slate-400"><tr><th className="p-4 w-10"><Checkbox checked={paginatedItems.length > 0 && paginatedItems.every(r => selectedIds.includes(r.assignmentId))} indeterminate={selectedIds.length > 0 && paginatedItems.some(r => selectedIds.includes(r.assignmentId)) && !paginatedItems.every(r => selectedIds.includes(r.assignmentId))} onCheckedChange={checked => handleSelectAll(Boolean(checked))} /></th><th className="p-4">{kind === 'student' ? 'Student / Parent' : 'Employee'}</th><th className="p-4">Form</th>{kind === 'student' && <th className="p-4">Class</th>}<th className="p-4">Submitted</th><th className="p-4" /></tr></thead><tbody>{paginatedItems.map(item => <tr key={item.assignmentId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/40"><td className="p-4 w-10" onClick={e => e.stopPropagation()}><Checkbox checked={selectedIds.includes(item.assignmentId)} onCheckedChange={checked => handleToggleRow(item.assignmentId, Boolean(checked))} /></td><td className="p-4"><div className="font-bold text-slate-800">{kind === 'student' ? item.studentName : item.employeeName}</div><div className="text-xs font-medium text-slate-400">{kind === 'student' ? `${item.parentName} · ${item.parentEmail}` : item.employeeEmail}</div></td><td className="p-4 font-semibold text-slate-700">
+          : view === 'table' ? <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50/60 border-b border-slate-100 text-left text-[10px] uppercase tracking-wider font-bold text-slate-400"><tr><th className="p-4 w-10"><Checkbox checked={paginatedItems.length > 0 && paginatedItems.every(r => selectedIds.includes(r.assignmentId))} indeterminate={selectedIds.length > 0 && paginatedItems.some(r => selectedIds.includes(r.assignmentId)) && !paginatedItems.every(r => selectedIds.includes(r.assignmentId))} onCheckedChange={checked => handleSelectAll(Boolean(checked))} /></th><th className="p-4">{kind === 'student' ? 'Student / Parent' : 'Employee'}</th>{kind === 'employee' && <th className="p-4">Role</th>}<th className="p-4">Form</th>{kind === 'student' && <th className="p-4">Class</th>}<th className="p-4">Submitted</th><th className="p-4" /></tr></thead><tbody>{paginatedItems.map(item => <tr key={item.assignmentId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/40"><td className="p-4 w-10" onClick={e => e.stopPropagation()}><Checkbox checked={selectedIds.includes(item.assignmentId)} onCheckedChange={checked => handleToggleRow(item.assignmentId, Boolean(checked))} /></td><td className="p-4"><div className="font-bold text-slate-800">{kind === 'student' ? item.studentName : item.employeeName}</div><div className="text-xs font-medium text-slate-400">{kind === 'student' ? `${item.parentName} · ${item.parentEmail}` : item.employeeEmail}</div></td>{kind === 'employee' && <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>{item.assigneeType === 'admin' ? 'Admin' : 'Employee'}</span></td>}<td className="p-4 font-semibold text-slate-700">
               <div className="flex items-center gap-2">
                 {item.formName}
                 {item.submissionSource === 'manual_upload' && (

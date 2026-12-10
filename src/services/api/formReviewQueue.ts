@@ -21,6 +21,7 @@ export type ReviewQueueItem = {
   employeeId?: string;
   employeeName?: string;
   employeeEmail?: string;
+  assigneeType?: string;
 };
 
 type ReviewQueueOptions = {
@@ -53,6 +54,7 @@ const mapItem = (item: any, kind: 'student' | 'employee'): ReviewQueueItem => ({
     employeeId: item.employee_id,
     employeeName: `${item.employee_first_name} ${item.employee_last_name}`.trim(),
     employeeEmail: item.employee_email,
+    assigneeType: item.assignee_type,
   }),
 });
 
