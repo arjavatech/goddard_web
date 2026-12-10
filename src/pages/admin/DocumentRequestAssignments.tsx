@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, CheckCircle, ChevronRight, Clock, FileText, Pencil, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { Checkbox } from '../../components/ui/checkbox';
+import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { StatCard } from '../../components/ui/stat-card';
@@ -17,6 +19,8 @@ import {
   fetchDocumentRequests,
   revokeDocumentAssignment,
   setDocumentExpiry,
+  bulkReviewDocumentAssignments,
+  bulkDeleteDocumentAssignments,
   type DocumentAssignment,
   type DocumentRequest,
 } from '../../services/api/documentRequests';
@@ -91,7 +95,15 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [expiryTarget, setExpiryTarget] = useState<DocumentAssignment | null>(null);
   const [expiryForm, setExpiryForm] = useState({ issuedOn: '', expiresOn: '' });
   const [isSavingExpiry, setIsSavingExpiry] = useState(false);
-  
+  const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([]);
+  const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkApproveYear, setBulkApproveYear] = useState('');
+  const [bulkApproveFormName, setBulkApproveFormName] = useState('');
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+  const [isBulkLoading, setIsBulkLoading] = useState(false);
+
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
     localStorage.setItem(`docAssignmentsViewMode-${audience}`, mode);
@@ -135,6 +147,22 @@ export function DocumentRequestAssignments({ audience }: Props) {
     rejected: assignments.filter(a => a.derived_status === 'rejected').length,
   }), [assignments]);
 
+  const reviewableIds = useMemo(() =>
+    bulkSelectedIds.filter(id => {
+      const item = assignments.find(a => a.id === id);
+      return item && ['submitted', 'approved', 'rejected'].includes(item.derived_status ?? '');
+    }),
+    [bulkSelectedIds, assignments]
+  );
+
+  const approveableIds = useMemo(() =>
+    reviewableIds.filter(id => {
+      const item = assignments.find(a => a.id === id);
+      return item && item.derived_status !== 'approved';
+    }),
+    [reviewableIds, assignments]
+  );
+
   const handleRowClick = (item: DocumentAssignment) => {
     if (audience === 'student' && item.parent_id) {
       navigate(`/${schoolSlug}/admin/parents/${item.parent_id}?childId=${item.child_id}`);
@@ -175,12 +203,102 @@ export function DocumentRequestAssignments({ audience }: Props) {
     }
   };
 
+  const handleBulkSelectAll = (checked: boolean) => setBulkSelectedIds(checked ? paginatedData.map(r => r.id) : []);
+  const handleBulkToggleRow = (id: string, checked: boolean) => setBulkSelectedIds(prev => checked ? [...new Set([...prev, id])] : prev.filter(x => x !== id));
+  const handleBulkApprove = async () => {
+    if (!schoolId || !approveableIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewDocumentAssignments(schoolId, approveableIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      setAssignments(prev => prev.map(a => approveableIds.includes(a.id) ? { ...a, derived_status: 'approved', status: 'approved' } : a));
+      setBulkSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
+      showToast('success', `${approveableIds.length} document(s) approved`);
+    } catch { showToast('error', 'Failed to approve documents'); }
+    finally { setIsBulkLoading(false); }
+  };
+  const handleBulkReject = async () => {
+    if (!schoolId || !reviewableIds.length || !bulkRejectReason.trim()) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewDocumentAssignments(schoolId, reviewableIds, 'rejected', bulkRejectReason.trim());
+      setAssignments(prev => prev.map(a => reviewableIds.includes(a.id) ? { ...a, derived_status: 'rejected', status: 'rejected' } : a));
+      setBulkSelectedIds([]); setBulkRejectOpen(false); setBulkRejectReason('');
+      showToast('success', `${reviewableIds.length} document(s) rejected`);
+    } catch { showToast('error', 'Failed to reject documents'); }
+    finally { setIsBulkLoading(false); }
+  };
+  const handleBulkDelete = async () => {
+    if (!schoolId || !bulkSelectedIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkDeleteDocumentAssignments(schoolId, bulkSelectedIds);
+      setAssignments(prev => prev.filter(a => !bulkSelectedIds.includes(a.id)));
+      setBulkSelectedIds([]); setBulkDeleteOpen(false);
+      showToast('success', `${bulkSelectedIds.length} assignment(s) deleted`);
+    } catch { showToast('error', 'Failed to delete assignments'); }
+    finally { setIsBulkLoading(false); }
+  };
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
-  const colSpan = audience === 'student' ? 7 : 6;
+  const colSpan = audience === 'student' ? 8 : 7;
   const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
     <>
+      {bulkApproveOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Approve {approveableIds.length} Document{approveableIds.length !== 1 ? 's' : ''}</h2>
+            {approveableIds.length < bulkSelectedIds.length && (
+              <p className="text-xs text-amber-600">{bulkSelectedIds.length - approveableIds.length} selected item(s) will be skipped (already approved or no submission).</p>
+            )}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Income Certificate" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {bulkRejectOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Reject {reviewableIds.length} Document{reviewableIds.length !== 1 ? 's' : ''}</h2>
+            {reviewableIds.length < bulkSelectedIds.length && (
+              <p className="text-xs text-amber-600">{bulkSelectedIds.length - reviewableIds.length} selected item(s) with no submission will be skipped.</p>
+            )}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason <span className="text-red-500">*</span></label>
+              <textarea className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500" rows={3} placeholder="Explain why these documents are being rejected..." value={bulkRejectReason} onChange={e => setBulkRejectReason(e.target.value)} />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkRejectOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkReject()} disabled={!bulkRejectReason.trim() || isBulkLoading}>{isBulkLoading ? 'Rejecting...' : 'Reject'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {bulkDeleteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Delete {bulkSelectedIds.length} Assignment{bulkSelectedIds.length !== 1 ? 's' : ''}?</h2>
+            <p className="text-sm text-slate-600">This permanently removes these assignments and cannot be undone.</p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkDeleteOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkDelete()} disabled={isBulkLoading}>{isBulkLoading ? 'Deleting...' : 'Delete'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
       {expiryTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
@@ -431,6 +549,13 @@ export function DocumentRequestAssignments({ audience }: Props) {
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wider text-slate-500">
                 <tr>
+                  <th className="p-4 w-10">
+                    <Checkbox
+                      checked={paginatedData.length > 0 && paginatedData.every(r => bulkSelectedIds.includes(r.id))}
+                      indeterminate={bulkSelectedIds.length > 0 && paginatedData.some(r => bulkSelectedIds.includes(r.id)) && !paginatedData.every(r => bulkSelectedIds.includes(r.id))}
+                      onCheckedChange={checked => handleBulkSelectAll(Boolean(checked))}
+                    />
+                  </th>
                   {audience === 'student' ? (
                     <>
                       <th className="p-4 font-bold">Student</th>
@@ -469,6 +594,12 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       className={`border-t border-slate-50 transition-colors duration-150 ${isNavigable ? 'cursor-pointer hover:bg-[#F8FAFC]' : ''}`}
                       onClick={() => handleRowClick(item)}
                     >
+                      <td className="p-4 w-10" onClick={e => e.stopPropagation()}>
+                        <Checkbox
+                          checked={bulkSelectedIds.includes(item.id)}
+                          onCheckedChange={checked => handleBulkToggleRow(item.id, Boolean(checked))}
+                        />
+                      </td>
                       <td className="p-4">
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
@@ -564,6 +695,12 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
+                        <div onClick={e => e.stopPropagation()}>
+                          <Checkbox
+                            checked={bulkSelectedIds.includes(item.id)}
+                            onCheckedChange={checked => handleBulkToggleRow(item.id, Boolean(checked))}
+                          />
+                        </div>
                         {canRevoke && (
                           <button
                             type="button"
@@ -618,6 +755,17 @@ export function DocumentRequestAssignments({ audience }: Props) {
           )}
         </div>
       </div>
+
+      <BulkActionBar
+        count={bulkSelectedIds.length}
+        reviewableCount={reviewableIds.length}
+        onApprove={() => setBulkApproveOpen(true)}
+        onReject={() => setBulkRejectOpen(true)}
+        onDelete={() => setBulkDeleteOpen(true)}
+        onClear={() => setBulkSelectedIds([])}
+        loading={isBulkLoading}
+        showApprove={approveableIds.length > 0}
+      />
     </>
   );
 }

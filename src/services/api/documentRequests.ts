@@ -71,3 +71,14 @@ export const fetchExpiringAssignments = (schoolId: string, audience?: string) =>
   authedFetch({ method: 'GET', url: `/document-assignments/expiring?${query({ school_id: schoolId, audience })}` }, z.any()) as Promise<ExpiringAssignmentsResponse>;
 export const sendDocumentExpiryReminders = (schoolId: string, assignmentIds: string[]) =>
   authedFetch({ method: 'POST', url: '/document-assignments/expiry-reminders', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<DocumentReminderResponse>;
+export const bulkReviewDocumentAssignments = (schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', reason?: string, formAcademicYear?: string, approvedFormName?: string) => {
+  const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
+  if (reason) body.reason = reason;
+  if (status === 'approved') {
+    if (formAcademicYear) body.form_academic_year = formAcademicYear;
+    if (approvedFormName) body.approved_form_name = approvedFormName;
+  }
+  return authedFetch({ method: 'POST', url: '/document-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+};
+export const bulkDeleteDocumentAssignments = (schoolId: string, assignmentIds: string[]) =>
+  authedFetch({ method: 'DELETE', url: '/document-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;

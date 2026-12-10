@@ -18,6 +18,7 @@ import { downloadCSV, printAsPDF } from '../../lib/export';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 import { EmployeeService, type Employee, type EmployeeFormAssignment } from '../../services/api/employee';
+import { bulkReviewStudentFormAssignments } from '../../services/api/admin';
 import { normalizeFormStatus } from '../../lib/formStatus';
 import { Link } from 'react-router-dom';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
@@ -75,6 +76,10 @@ export function EmployeeDueForms() {
   }, []);
   const [remindingFormIds, setRemindingFormIds] = useState<Set<string>>(new Set());
   const [bulkRemindLoading, setBulkRemindLoading] = useState(false);
+  const [bulkApproveLoading, setBulkApproveLoading] = useState(false);
+  const [bulkRejectLoading, setBulkRejectLoading] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isManualUploadOpen, setIsManualUploadOpen] = useState(false);
   const [selectedFormForUpload, setSelectedFormForUpload] = useState<LocalDueForm | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -431,6 +436,44 @@ export function EmployeeDueForms() {
     }
   };
 
+  const reviewableSelectedCount = useMemo(() =>
+    dueForms.filter(f =>
+      selectedForms.includes(f.id) &&
+      !(['pending', 'overdue'] as string[]).includes(f.status as string)
+    ).length,
+    [dueForms, selectedForms]
+  );
+
+  const handleBulkApprove = async () => {
+    const reviewableIds = dueForms
+      .filter(f => selectedForms.includes(f.id) && !(['pending', 'overdue'] as string[]).includes(f.status as string))
+      .map(f => f.id);
+    if (!schoolId || !reviewableIds.length) { showToast('error', 'No submitted forms selected'); return; }
+    setBulkApproveLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, reviewableIds, 'approved');
+      setDueForms(prev => prev.filter(f => !reviewableIds.includes(f.id)));
+      setSelectedForms([]);
+      showToast('success', `${reviewableIds.length} form(s) approved`);
+    } catch { showToast('error', 'Failed to approve forms'); }
+    finally { setBulkApproveLoading(false); }
+  };
+
+  const handleBulkReject = async () => {
+    const reviewableIds = dueForms
+      .filter(f => selectedForms.includes(f.id) && !(['pending', 'overdue'] as string[]).includes(f.status as string))
+      .map(f => f.id);
+    if (!schoolId || !reviewableIds.length || !bulkRejectReason.trim()) return;
+    setBulkRejectLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, reviewableIds, 'rejected', bulkRejectReason.trim());
+      setDueForms(prev => prev.filter(f => !reviewableIds.includes(f.id)));
+      setSelectedForms([]); setBulkRejectOpen(false); setBulkRejectReason('');
+      showToast('success', `${reviewableIds.length} form(s) rejected`);
+    } catch { showToast('error', 'Failed to reject forms'); }
+    finally { setBulkRejectLoading(false); }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'overdue':
@@ -775,8 +818,36 @@ export function EmployeeDueForms() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {selectedForms.length > 0 && (
+                <>
+                  {reviewableSelectedCount === 0 && (
+                    <span className="text-xs text-rose-500 font-medium">No selected forms have a submission</span>
+                  )}
+                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length} onClick={() => void handleBulkApprove()}>
+                    {bulkApproveLoading ? 'Approving...' : `Approve (${selectedForms.length})`}
+                  </Button>
+                  <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkRejectLoading || reviewableSelectedCount < selectedForms.length} onClick={() => setBulkRejectOpen(true)}>
+                    Reject ({selectedForms.length})
+                  </Button>
+                </>
+              )}
               </div>
             </CardHeader>
+            {bulkRejectOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                  <h2 className="text-base font-extrabold text-slate-900">Reject {selectedForms.length} Form{selectedForms.length !== 1 ? 's' : ''}</h2>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason <span className="text-red-500">*</span></label>
+                    <textarea className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500" rows={3} placeholder="Explain why these forms are being rejected..." value={bulkRejectReason} onChange={e => setBulkRejectReason(e.target.value)} />
+                  </div>
+                  <div className="flex gap-3 justify-end">
+                    <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setBulkRejectOpen(false); setBulkRejectReason(''); }} disabled={bulkRejectLoading}>Cancel</Button>
+                    <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkReject()} disabled={!bulkRejectReason.trim() || bulkRejectLoading}>{bulkRejectLoading ? 'Rejecting...' : 'Reject'}</Button>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="flex justify-end items-center px-4 py-3 border-b border-slate-50 bg-slate-50/20">
               <div className="flex items-center gap-2">
                 <PageSizeSelector

@@ -4,13 +4,16 @@ import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Calendar, CheckCircle, Eye, Filter, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { Pagination, MobilePagination } from '../../components/ui/pagination';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
+import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
+import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments } from '../../services/api/admin';
 import { fetchEmployeeFormReviewQueue, fetchStudentFormReviewQueue, type ReviewQueueItem } from '../../services/api/formReviewQueue';
 import { formatSchoolDateTime } from '../../lib/schoolTime';
 
@@ -37,6 +40,14 @@ export function FormReviewQueue({ kind }: Props) {
   const [showFilters, setShowFilters] = useState(false);
   const [view, setView] = useState<'table' | 'card'>(() => (localStorage.getItem(storageKey) as 'table' | 'card') || 'table');
   const [itemsPerPage, setItemsPerPage] = usePageSize(`${kind}FormReviewQueue`, 10);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkApproveYear, setBulkApproveYear] = useState('');
+  const [bulkApproveFormName, setBulkApproveFormName] = useState('');
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+  const [isBulkLoading, setIsBulkLoading] = useState(false);
 
   useEffect(() => {
     if (!schoolId) return;
@@ -91,6 +102,35 @@ export function FormReviewQueue({ kind }: Props) {
     : `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
   const clearFilters = () => { setFormId(''); setClassroomId(''); };
   const setViewMode = (next: 'table' | 'card') => { setView(next); localStorage.setItem(storageKey, next); };
+  const handleSelectAll = (checked: boolean) => setSelectedIds(checked ? paginatedItems.map(r => r.assignmentId) : []);
+  const handleToggleRow = (id: string, checked: boolean) => setSelectedIds(prev => checked ? [...new Set([...prev, id])] : prev.filter(x => x !== id));
+  const handleBulkApprove = async () => {
+    if (!schoolId || !selectedIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
+      setSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
+    } finally { setIsBulkLoading(false); }
+  };
+  const handleBulkReject = async () => {
+    if (!schoolId || !selectedIds.length || !bulkRejectReason.trim()) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'rejected', bulkRejectReason.trim());
+      setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
+      setSelectedIds([]); setBulkRejectOpen(false); setBulkRejectReason('');
+    } finally { setIsBulkLoading(false); }
+  };
+  const handleBulkDelete = async () => {
+    if (!schoolId || !selectedIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
+      setSelectedIds([]); setBulkDeleteOpen(false);
+    } finally { setIsBulkLoading(false); }
+  };
   const sortLabel = sortBy === 'name' ? `Name — ${sortDirection === 'asc' ? 'A–Z' : 'Z–A'}` : `Date — ${sortDirection === 'desc' ? 'Recent First' : 'Recent Last'}`;
   const reviewState = (item: ReviewQueueItem) => ({
     form: { id: item.assignmentId, title: item.formName, status: item.status, lastUpdated: item.submittedAt, link: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink },
@@ -103,7 +143,56 @@ export function FormReviewQueue({ kind }: Props) {
 
   if (loading && allItems.length === 0) return (<div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto"><div className="text-center animate-pulse"><div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" /><p className="text-slate-500 text-sm font-semibold">Loading forms to review...</p></div></div>);
 
-  return (<motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
+  return (<>
+    {bulkApproveOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900">Approve {selectedIds.length} Form{selectedIds.length !== 1 ? 's' : ''}</h2>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
+              <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
+              <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Signed Registration Form" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
+            </div>
+          </div>
+          <div className="flex gap-3 justify-end">
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+            <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
+          </div>
+        </div>
+      </div>
+    )}
+    {bulkRejectOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900">Reject {selectedIds.length} Form{selectedIds.length !== 1 ? 's' : ''}</h2>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason <span className="text-red-500">*</span></label>
+            <textarea className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500" rows={3} placeholder="Explain why these forms are being rejected..." value={bulkRejectReason} onChange={e => setBulkRejectReason(e.target.value)} />
+          </div>
+          <div className="flex gap-3 justify-end">
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkRejectOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+            <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkReject()} disabled={!bulkRejectReason.trim() || isBulkLoading}>{isBulkLoading ? 'Rejecting...' : 'Reject'}</Button>
+          </div>
+        </div>
+      </div>
+    )}
+    {bulkDeleteOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900">Delete {selectedIds.length} Assignment{selectedIds.length !== 1 ? 's' : ''}?</h2>
+          <p className="text-sm text-slate-600">This permanently removes these assignments and cannot be undone.</p>
+          <div className="flex gap-3 justify-end">
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkDeleteOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+            <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkDelete()} disabled={isBulkLoading}>{isBulkLoading ? 'Deleting...' : 'Delete'}</Button>
+          </div>
+        </div>
+      </div>
+    )}
+  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-16 sm:mt-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
       <div><h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">{title}</h1><p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">{subtitle}</p></div>
     </div>
@@ -127,7 +216,7 @@ export function FormReviewQueue({ kind }: Props) {
       <CardContent className="p-0">
         {loading ? <div className="py-14 text-center text-slate-500"><div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" />Refreshing forms...</div>
           : items.length === 0 ? <div className="py-14 text-center text-slate-500"><SlidersHorizontal className="mx-auto mb-3 h-8 w-8 text-slate-300" />No forms are ready for review.</div>
-          : view === 'table' ? <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50/60 border-b border-slate-100 text-left text-[10px] uppercase tracking-wider font-bold text-slate-400"><tr><th className="p-4">{kind === 'student' ? 'Student / Parent' : 'Employee'}</th><th className="p-4">Form</th>{kind === 'student' && <th className="p-4">Class</th>}<th className="p-4">Submitted</th><th className="p-4" /></tr></thead><tbody>{paginatedItems.map(item => <tr key={item.assignmentId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/40"><td className="p-4"><div className="font-bold text-slate-800">{kind === 'student' ? item.studentName : item.employeeName}</div><div className="text-xs font-medium text-slate-400">{kind === 'student' ? `${item.parentName} · ${item.parentEmail}` : item.employeeEmail}</div></td><td className="p-4 font-semibold text-slate-700">
+          : view === 'table' ? <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50/60 border-b border-slate-100 text-left text-[10px] uppercase tracking-wider font-bold text-slate-400"><tr><th className="p-4 w-10"><Checkbox checked={paginatedItems.length > 0 && paginatedItems.every(r => selectedIds.includes(r.assignmentId))} indeterminate={selectedIds.length > 0 && paginatedItems.some(r => selectedIds.includes(r.assignmentId)) && !paginatedItems.every(r => selectedIds.includes(r.assignmentId))} onCheckedChange={checked => handleSelectAll(Boolean(checked))} /></th><th className="p-4">{kind === 'student' ? 'Student / Parent' : 'Employee'}</th><th className="p-4">Form</th>{kind === 'student' && <th className="p-4">Class</th>}<th className="p-4">Submitted</th><th className="p-4" /></tr></thead><tbody>{paginatedItems.map(item => <tr key={item.assignmentId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/40"><td className="p-4 w-10" onClick={e => e.stopPropagation()}><Checkbox checked={selectedIds.includes(item.assignmentId)} onCheckedChange={checked => handleToggleRow(item.assignmentId, Boolean(checked))} /></td><td className="p-4"><div className="font-bold text-slate-800">{kind === 'student' ? item.studentName : item.employeeName}</div><div className="text-xs font-medium text-slate-400">{kind === 'student' ? `${item.parentName} · ${item.parentEmail}` : item.employeeEmail}</div></td><td className="p-4 font-semibold text-slate-700">
               <div className="flex items-center gap-2">
                 {item.formName}
                 {item.submissionSource === 'manual_upload' && (
@@ -139,6 +228,7 @@ export function FormReviewQueue({ kind }: Props) {
             const subjectName = kind === 'student' ? item.studentName : item.employeeName;
             return <Card key={item.assignmentId} className="p-5 rounded-2xl border border-slate-100 shadow-xs bg-white flex flex-col justify-between hover:shadow-md transition-all duration-300 hover:-translate-y-1 space-y-4"><CardContent className="p-0">
               <div className="flex items-start gap-2.5 min-w-0 flex-1 pb-3 border-b border-slate-100">
+                <div onClick={e => e.stopPropagation()}><Checkbox checked={selectedIds.includes(item.assignmentId)} onCheckedChange={checked => handleToggleRow(item.assignmentId, Boolean(checked))} /></div>
                 <div className="w-9 h-9 rounded-xl bg-[#044ba0] text-white flex items-center justify-center font-extrabold text-xs flex-shrink-0 border border-slate-100">{initials(subjectName)}</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -159,5 +249,15 @@ export function FormReviewQueue({ kind }: Props) {
           })}</div><MobilePagination currentPage={currentPage} totalPages={totalPages} totalItems={items.length} itemsPerPage={itemsPerPage} onPageSizeChange={setItemsPerPage} onPageChange={setCurrentPage} /></div>}
       </CardContent>
     </div>
-  </motion.div>);
+  </motion.div>
+  <BulkActionBar
+    count={selectedIds.length}
+    reviewableCount={selectedIds.length}
+    onApprove={() => setBulkApproveOpen(true)}
+    onReject={() => setBulkRejectOpen(true)}
+    onDelete={() => setBulkDeleteOpen(true)}
+    onClear={() => setSelectedIds([])}
+    loading={isBulkLoading}
+  />
+  </>);
 }

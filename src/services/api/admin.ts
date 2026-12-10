@@ -1751,3 +1751,17 @@ export async function hardDeleteStudentFormAssignment(assignmentId: string, scho
     body: { school_id: schoolId, reason },
   }, z.any());
 }
+
+export async function bulkReviewStudentFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string, formAcademicYear?: string, approvedFormName?: string): Promise<{ updated_count: number }> {
+  const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
+  if (notes) body.notes = notes;
+  if (status === 'approved') {
+    if (formAcademicYear) body.form_academic_year = formAcademicYear;
+    if (approvedFormName) body.approved_form_name = approvedFormName;
+  }
+  return authedFetch({ method: 'POST', url: '/student-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+}
+
+export async function bulkDeleteStudentFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
+  return authedFetch({ method: 'DELETE', url: '/student-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+}

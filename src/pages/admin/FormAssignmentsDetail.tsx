@@ -2,18 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { StatCard } from '../../components/ui/stat-card';
 import { SortDropdown, SortOption, sortItems } from '../../components/ui/sort-dropdown';
 import { Pagination } from '../../components/ui/pagination';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
+import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
 import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
@@ -124,7 +126,16 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<RowItem | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
-  
+  const [classroomFilter, setClassroomFilter] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkApproveYear, setBulkApproveYear] = useState('');
+  const [bulkApproveFormName, setBulkApproveFormName] = useState('');
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+  const [isBulkLoading, setIsBulkLoading] = useState(false);
+
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
     localStorage.setItem(`formAssignmentsViewMode-${audience}`, mode);
@@ -154,6 +165,11 @@ export function FormAssignmentsDetail({ audience }: Props) {
     }
   }, [schoolId, formId, audience]);
 
+  const classrooms = useMemo(() =>
+    audience === 'student' ? [...new Set(rows.map(r => r.classroom).filter(Boolean) as string[])].sort() : [],
+    [rows, audience]
+  );
+
   const filtered = useMemo(() => {
     let result = rows;
     if (search.trim()) {
@@ -167,8 +183,9 @@ export function FormAssignmentsDetail({ audience }: Props) {
     }
     if (statusFilter) result = result.filter(r => r.status === statusFilter);
     if (typeFilter && audience === 'employee') result = result.filter(r => r.assigneeType === typeFilter);
+    if (classroomFilter && audience === 'student') result = result.filter(r => r.classroom === classroomFilter);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
-  }, [rows, search, statusFilter, typeFilter, sortBy, sortOrder, audience]);
+  }, [rows, search, statusFilter, typeFilter, classroomFilter, sortBy, sortOrder, audience]);
 
   const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({ data: filtered, itemsPerPage });
 
@@ -179,6 +196,22 @@ export function FormAssignmentsDetail({ audience }: Props) {
     approved: rows.filter(r => r.status === 'approved').length,
     rejected: rows.filter(r => r.status === 'rejected').length,
   }), [rows]);
+
+  const reviewableIds = useMemo(() =>
+    selectedIds.filter(id => {
+      const item = rows.find(r => r.id === id);
+      return item && item.status !== 'incomplete';
+    }),
+    [selectedIds, rows]
+  );
+
+  const approveableIds = useMemo(() =>
+    reviewableIds.filter(id => {
+      const item = rows.find(r => r.id === id);
+      return item && item.status !== 'approved';
+    }),
+    [reviewableIds, rows]
+  );
 
   const handleRowClick = (item: RowItem) => {
     if (audience === 'student' && item.parentId) {
@@ -208,13 +241,117 @@ export function FormAssignmentsDetail({ audience }: Props) {
     }
   };
 
+  const handleSelectAll = (checked: boolean) =>
+    setSelectedIds(checked ? paginatedData.map(r => r.id) : []);
+  const handleToggleRow = (id: string, checked: boolean) =>
+    setSelectedIds(prev => checked ? [...new Set([...prev, id])] : prev.filter(x => x !== id));
+
+  const handleBulkApprove = async () => {
+    if (!schoolId || !approveableIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, approveableIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      setRows(prev => prev.filter(r => !approveableIds.includes(r.id)));
+      setSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
+      showToast('success', `${approveableIds.length} assignment(s) approved`);
+    } catch { showToast('error', 'Failed to approve assignments'); }
+    finally { setIsBulkLoading(false); }
+  };
+  const handleBulkReject = async () => {
+    if (!schoolId || !reviewableIds.length || !bulkRejectReason.trim()) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, reviewableIds, 'rejected', bulkRejectReason.trim());
+      setRows(prev => prev.filter(r => !reviewableIds.includes(r.id)));
+      setSelectedIds([]); setBulkRejectOpen(false); setBulkRejectReason('');
+      showToast('success', `${reviewableIds.length} assignment(s) rejected`);
+    } catch { showToast('error', 'Failed to reject assignments'); }
+    finally { setIsBulkLoading(false); }
+  };
+  const handleBulkDelete = async () => {
+    if (!schoolId || !selectedIds.length) return;
+    setIsBulkLoading(true);
+    try {
+      await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      setRows(prev => prev.filter(r => !selectedIds.includes(r.id)));
+      setSelectedIds([]); setBulkDeleteOpen(false);
+      showToast('success', `${selectedIds.length} assignment(s) deleted`);
+    } catch { showToast('error', 'Failed to delete assignments'); }
+    finally { setIsBulkLoading(false); }
+  };
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'employee-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
-  const colSpan = audience === 'student' ? 6 : 5;
-  const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
+  const colSpan = audience === 'student' ? 7 : 6;
+  const activeFilterCount = [statusFilter, typeFilter, classroomFilter].filter(Boolean).length;
 
   return (
     <>
+      {/* Bulk Approve Dialog */}
+      {bulkApproveOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Bulk Approve ({approveableIds.length})</h2>
+            {approveableIds.length < selectedIds.length && (
+              <p className="text-xs text-amber-600">{selectedIds.length - approveableIds.length} selected item(s) will be skipped (already approved or no submission).</p>
+            )}
+            <p className="text-sm text-slate-600">Approve {approveableIds.length} assignment(s). Optional fields apply to all.</p>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Academic Year (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Approved Form Name (optional)</label>
+                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Signed Registration Form" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>
+                {isBulkLoading ? 'Approving...' : 'Approve All'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Bulk Reject Dialog */}
+      {bulkRejectOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Bulk Reject ({reviewableIds.length})</h2>
+            {reviewableIds.length < selectedIds.length && (
+              <p className="text-xs text-amber-600">{selectedIds.length - reviewableIds.length} selected item(s) with no submission will be skipped.</p>
+            )}
+            <p className="text-sm text-slate-600">Reject {reviewableIds.length} reviewable assignment(s) with the same reason.</p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500" rows={3} placeholder="Explain why these assignments are being rejected..." value={bulkRejectReason} onChange={e => setBulkRejectReason(e.target.value)} />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setBulkRejectOpen(false); setBulkRejectReason(''); }} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkReject()} disabled={!bulkRejectReason.trim() || isBulkLoading}>
+                {isBulkLoading ? 'Rejecting...' : 'Reject All'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Bulk Delete Dialog */}
+      {bulkDeleteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Delete {selectedIds.length} Assignment(s)?</h2>
+            <p className="text-sm text-slate-600">This permanently removes {selectedIds.length} selected assignment(s) and cannot be undone.</p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkDeleteOpen(false)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkDelete()} disabled={isBulkLoading}>
+                {isBulkLoading ? 'Deleting...' : 'Delete All'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       {assignmentToRevoke && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
@@ -340,7 +477,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => { setStatusFilter(''); setTypeFilter(''); }}
+                      onClick={() => { setStatusFilter(''); setTypeFilter(''); setClassroomFilter(''); }}
                       className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
@@ -348,7 +485,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
+                <div className={`grid gap-3 ${audience === 'student' && classrooms.length > 0 ? 'grid-cols-2' : 'grid-cols-2'}`}>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                     <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
@@ -365,6 +502,22 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </SelectContent>
                     </Select>
                   </div>
+                  {audience === 'student' && classrooms.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Class</label>
+                      <Select value={classroomFilter || 'all'} onValueChange={(v) => setClassroomFilter(v === 'all' ? '' : v)}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All classes" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All classes</SelectItem>
+                          {classrooms.map(c => (
+                            <SelectItem key={c} value={c} className="cursor-pointer text-xs">{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                   {audience === 'employee' && (
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Type</label>
@@ -424,6 +577,13 @@ export function FormAssignmentsDetail({ audience }: Props) {
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wider text-slate-500">
                   <tr>
+                    <th className="p-4 w-10">
+                      <Checkbox
+                        checked={paginatedData.length > 0 && paginatedData.every(r => selectedIds.includes(r.id))}
+                        indeterminate={selectedIds.length > 0 && paginatedData.some(r => selectedIds.includes(r.id)) && !paginatedData.every(r => selectedIds.includes(r.id))}
+                        onCheckedChange={checked => handleSelectAll(Boolean(checked))}
+                      />
+                    </th>
                     {audience === 'student' ? (
                       <>
                         <th className="p-4 font-bold">Student</th>
@@ -461,6 +621,12 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         className={`border-t border-slate-50 transition-colors duration-150 ${isNavigable ? 'cursor-pointer hover:bg-[#F8FAFC]' : ''}`}
                         onClick={() => handleRowClick(item)}
                       >
+                        <td className="p-4 w-10" onClick={e => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedIds.includes(item.id)}
+                            onCheckedChange={checked => handleToggleRow(item.id, Boolean(checked))}
+                          />
+                        </td>
                         <td className="p-4">
                           <div className="flex items-center gap-3">
                             <div className="h-8 w-8 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
@@ -541,6 +707,12 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
+                        <div onClick={e => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedIds.includes(item.id)}
+                            onCheckedChange={checked => handleToggleRow(item.id, Boolean(checked))}
+                          />
+                        </div>
                         {canRevoke && (
                           <button
                             type="button"
@@ -591,6 +763,19 @@ export function FormAssignmentsDetail({ audience }: Props) {
           )}
         </div>
       </div>
+
+      <BulkActionBar
+        count={selectedIds.length}
+        reviewableCount={reviewableIds.length}
+        onApprove={() => setBulkApproveOpen(true)}
+        onReject={() => setBulkRejectOpen(true)}
+        onDelete={() => setBulkDeleteOpen(true)}
+        onClear={() => setSelectedIds([])}
+        loading={isBulkLoading}
+        showApprove={approveableIds.length > 0}
+        showReject
+        showDelete
+      />
     </>
   );
 }
