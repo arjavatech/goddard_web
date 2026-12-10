@@ -18,7 +18,7 @@ import { downloadCSV, printAsPDF } from '../../lib/export';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 import { EmployeeService, type Employee, type EmployeeFormAssignment } from '../../services/api/employee';
-import { bulkReviewStudentFormAssignments } from '../../services/api/admin';
+import { bulkReviewEmployeeFormAssignments } from '../../services/api/admin';
 import { normalizeFormStatus } from '../../lib/formStatus';
 import { Link } from 'react-router-dom';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
@@ -451,7 +451,7 @@ export function EmployeeDueForms() {
     if (!schoolId || !reviewableIds.length) { showToast('error', 'No submitted forms selected'); return; }
     setBulkApproveLoading(true);
     try {
-      await bulkReviewStudentFormAssignments(schoolId, reviewableIds, 'approved');
+      await bulkReviewEmployeeFormAssignments(schoolId, reviewableIds, 'approved');
       setDueForms(prev => prev.filter(f => !reviewableIds.includes(f.id)));
       setSelectedForms([]);
       showToast('success', `${reviewableIds.length} form(s) approved`);
@@ -466,7 +466,7 @@ export function EmployeeDueForms() {
     if (!schoolId || !reviewableIds.length || !bulkRejectReason.trim()) return;
     setBulkRejectLoading(true);
     try {
-      await bulkReviewStudentFormAssignments(schoolId, reviewableIds, 'rejected', bulkRejectReason.trim());
+      await bulkReviewEmployeeFormAssignments(schoolId, reviewableIds, 'rejected', bulkRejectReason.trim());
       setDueForms(prev => prev.filter(f => !reviewableIds.includes(f.id)));
       setSelectedForms([]); setBulkRejectOpen(false); setBulkRejectReason('');
       showToast('success', `${reviewableIds.length} form(s) rejected`);

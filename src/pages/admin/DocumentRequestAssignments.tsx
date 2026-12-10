@@ -49,6 +49,16 @@ const SORT_LABELS: Record<string, string> = {
   submitted_at: 'Submitted',
 };
 
+function getPresetAcademicYears(): string[] {
+  const y = new Date().getFullYear();
+  return [`${y - 3}-${y - 2}`, `${y - 2}-${y - 1}`, `${y - 1}-${y}`, `${y}-${y + 1}`];
+}
+const YEAR_RE = /^(\d{4})-(\d{4})$/;
+function isValidCustomYear(val: string): boolean {
+  const m = val.match(YEAR_RE);
+  return !!m && parseInt(m[2]) === parseInt(m[1]) + 1;
+}
+
 function initials(name: string) {
   return name.split(' ').map(n => n[0] ?? '').slice(0, 2).join('').toUpperCase();
 }
@@ -99,10 +109,15 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkApproveYear, setBulkApproveYear] = useState('');
-  const [bulkApproveFormName, setBulkApproveFormName] = useState('');
+  const [bulkApproveYear, setBulkApproveYear] = useState(() => getPresetAcademicYears()[3]);
+  const [bulkIsCustomYear, setBulkIsCustomYear] = useState(false);
+  const [bulkCustomYearInput, setBulkCustomYearInput] = useState('');
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
+
+  const effectiveBulkYear = bulkIsCustomYear
+    ? (isValidCustomYear(bulkCustomYearInput) ? bulkCustomYearInput : '')
+    : bulkApproveYear;
 
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -209,9 +224,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
     if (!schoolId || !approveableIds.length) return;
     setIsBulkLoading(true);
     try {
-      await bulkReviewDocumentAssignments(schoolId, approveableIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+      await bulkReviewDocumentAssignments(schoolId, approveableIds, 'approved', undefined, effectiveBulkYear || undefined, undefined);
       setAssignments(prev => prev.map(a => approveableIds.includes(a.id) ? { ...a, derived_status: 'approved', status: 'approved' } : a));
-      setBulkSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
+      setBulkSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(getPresetAcademicYears()[3]); setBulkIsCustomYear(false); setBulkCustomYearInput('');
       showToast('success', `${approveableIds.length} document(s) approved`);
     } catch { showToast('error', 'Failed to approve documents'); }
     finally { setIsBulkLoading(false); }
@@ -252,19 +267,46 @@ export function DocumentRequestAssignments({ audience }: Props) {
             {approveableIds.length < bulkSelectedIds.length && (
               <p className="text-xs text-amber-600">{bulkSelectedIds.length - approveableIds.length} selected item(s) will be skipped (already approved or no submission).</p>
             )}
-            <div className="space-y-3">
+            <p className="text-sm text-slate-600">The approved name will be generated per person.</p>
+            {audience === 'student' ? (
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
-                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year <span className="text-red-500">*</span></label>
+                <Select
+                  value={bulkIsCustomYear ? 'custom' : bulkApproveYear}
+                  onValueChange={val => {
+                    if (val === 'custom') { setBulkIsCustomYear(true); }
+                    else { setBulkIsCustomYear(false); setBulkApproveYear(val); }
+                  }}
+                >
+                  <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                    {getPresetAcademicYears().map(y => <SelectItem key={y} value={y} className="text-xs">{y}</SelectItem>)}
+                    <SelectItem value="custom" className="text-xs">Custom…</SelectItem>
+                  </SelectContent>
+                </Select>
+                {bulkIsCustomYear && (
+                  <div className="mt-1.5">
+                    <Input
+                      value={bulkCustomYearInput}
+                      onChange={e => setBulkCustomYearInput(e.target.value)}
+                      placeholder="e.g. 2021-2022"
+                      className="w-full h-10 rounded-xl border-slate-200 text-sm"
+                    />
+                    {bulkCustomYearInput && !isValidCustomYear(bulkCustomYearInput) && (
+                      <p className="text-xs text-red-500 mt-1">Enter as YYYY-YYYY with consecutive years.</p>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-slate-400">Format: {requestInfo?.document_name} - [Student Name] - {effectiveBulkYear || 'Academic Year'}</p>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
-                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Income Certificate" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-slate-400">Format: {requestInfo?.document_name} - [Employee Name]</p>
+            )}
             <div className="flex gap-3 justify-end">
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
-              <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setBulkApproveOpen(false); setBulkApproveYear(getPresetAcademicYears()[3]); setBulkIsCustomYear(false); setBulkCustomYearInput(''); }} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading || (audience === 'student' && !effectiveBulkYear.trim())}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
             </div>
           </div>
         </div>
