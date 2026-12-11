@@ -15,6 +15,7 @@ import { cn } from '../../lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchMyDocumentAssignments, documentUploadIntent, completeDocumentUpload, documentFileUrl, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
+import { PROGRESS, FORMS_PROGRESS_LEGEND, DOCS_PROGRESS_LEGEND } from '../../lib/statusColors';
 
 type EnrichedAssignment = EmployeeFormAssignment & {
   formTitle: string;
@@ -406,6 +407,7 @@ export function AdminMySpace() {
   // Segmented bar — docs
   const _dt = docs.length || 1;
   const docApprovedPct = (docs.filter(d => docEffectiveStatus(d) === 'approved').length / _dt) * 100;
+  const docSubmittedPct = (docs.filter(d => docEffectiveStatus(d) === 'submitted').length / _dt) * 100;
   const docPendingPct = (docs.filter(d => docEffectiveStatus(d) === 'pending').length / _dt) * 100;
   const docNeedsAttentionPct = (docs.filter(d => { const s = docEffectiveStatus(d); return s === 'overdue' || s === 'expired' || s === 'rejected'; }).length / _dt) * 100;
 
@@ -603,20 +605,15 @@ export function AdminMySpace() {
                       <span>{progress}%</span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                      {formApprovedPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formApprovedPct}%`, background: '#10b981' }} />}
-                      {formInReviewPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formInReviewPct}%`, background: '#f59e0b' }} />}
-                      {formNeedsRevisionPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formNeedsRevisionPct}%`, background: '#f97316' }} />}
-                      {formDraftPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formDraftPct}%`, background: '#cbd5e1' }} />}
+                      {formApprovedPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formApprovedPct}%`, background: PROGRESS.APPROVED }} />}
+                      {formInReviewPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formInReviewPct}%`, background: PROGRESS.ACTION }} />}
+                      {formNeedsRevisionPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formNeedsRevisionPct}%`, background: PROGRESS.URGENT }} />}
+                      {formDraftPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${formDraftPct}%`, background: PROGRESS.DRAFT }} />}
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-                      {[
-                        { color: '#10b981', label: 'Approved' },
-                        { color: '#f59e0b', label: 'In review' },
-                        { color: '#f97316', label: 'Upload required' },
-                        { color: '#cbd5e1', label: 'Not started' },
-                      ].map(({ color, label }) => (
+                      {FORMS_PROGRESS_LEGEND.map(({ hex, label }) => (
                         <div key={label} className="flex items-center gap-1">
-                          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
+                          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: hex }} />
                           <span className="text-[10px] text-slate-400">{label}</span>
                         </div>
                       ))}
@@ -666,18 +663,15 @@ export function AdminMySpace() {
                       <span>{docsProgress}%</span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                      {docApprovedPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docApprovedPct}%`, background: '#10b981' }} />}
-                      {docPendingPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docPendingPct}%`, background: '#f97316' }} />}
-                      {docNeedsAttentionPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docNeedsAttentionPct}%`, background: '#ef4444' }} />}
+                      {docApprovedPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docApprovedPct}%`, background: PROGRESS.APPROVED }} />}
+                      {docSubmittedPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docSubmittedPct}%`, background: PROGRESS.REVIEW }} />}
+                      {docPendingPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docPendingPct}%`, background: PROGRESS.URGENT }} />}
+                      {docNeedsAttentionPct > 0 && <div className="h-full transition-all duration-500 ease-out" style={{ width: `${docNeedsAttentionPct}%`, background: PROGRESS.CRITICAL }} />}
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-                      {[
-                        { color: '#10b981', label: 'Approved' },
-                        { color: '#f97316', label: 'Upload required' },
-                        { color: '#ef4444', label: 'Needs attention' },
-                      ].map(({ color, label }) => (
+                      {DOCS_PROGRESS_LEGEND.map(({ hex, label }) => (
                         <div key={label} className="flex items-center gap-1">
-                          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
+                          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: hex }} />
                           <span className="text-[10px] text-slate-400">{label}</span>
                         </div>
                       ))}

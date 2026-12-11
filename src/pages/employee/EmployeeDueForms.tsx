@@ -391,7 +391,7 @@ export function EmployeeDueForms() {
       case 'pending':
         return <Badge variant="warning" className="text-[10px] px-1.5 py-0"><Clock className="h-2.5 w-2.5 mr-1" />Pending</Badge>;
       case 'submitted':
-        return <Badge variant="secondary" className="text-[10px] px-1.5 py-0"><Clock className="h-2.5 w-2.5 mr-1" />Submitted</Badge>;
+        return <Badge variant="info" className="text-[10px] px-1.5 py-0"><Clock className="h-2.5 w-2.5 mr-1" />Submitted</Badge>;
       default:
         return <Badge variant="outline" className="text-xs">{status}</Badge>;
     }

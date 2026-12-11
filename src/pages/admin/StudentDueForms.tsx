@@ -497,9 +497,11 @@ export function DueForms() {
       case 'overdue':
         return <Badge variant="destructive" className="text-xs"><AlertTriangle className="h-3 w-3 mr-1" />Overdue</Badge>;
       case 'in_progress':
-        return <Badge variant="secondary" className="text-xs"><Clock className="h-3 w-3 mr-1" />In Progress</Badge>;
+        return <Badge variant="warning" className="text-xs"><Clock className="h-3 w-3 mr-1" />In Progress</Badge>;
       case 'pending':
         return <Badge variant="warning" className="text-xs"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+      case 'submitted':
+        return <Badge variant="info" className="text-xs"><Clock className="h-3 w-3 mr-1" />Submitted</Badge>;
       default:
         return <Badge variant="outline" className="text-xs">{status}</Badge>;
     }

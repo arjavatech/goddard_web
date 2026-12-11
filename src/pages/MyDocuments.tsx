@@ -14,8 +14,8 @@ import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDoc
 
 type Audience = 'student' | 'employee' | 'admin';
 type Status = 'pending' | 'submitted' | 'approved' | 'rejected' | 'overdue' | 'expired';
-const statusStyle: Record<Status, string> = { pending: 'bg-amber-50 text-amber-700', submitted: 'bg-blue-50 text-blue-700', approved: 'bg-emerald-50 text-emerald-700', rejected: 'bg-red-100 text-red-800', overdue: 'bg-rose-50 text-rose-700', expired: 'bg-rose-50 text-rose-700' };
-const statusBorder: Record<Status, string> = { pending: 'border-amber-200', submitted: 'border-blue-200', approved: 'border-emerald-200', rejected: 'border-red-700', overdue: 'border-rose-300', expired: 'border-rose-300' };
+const statusStyle: Record<Status, string> = { pending: 'bg-amber-50 text-amber-700', submitted: 'bg-blue-50 text-blue-700', approved: 'bg-emerald-50 text-emerald-700', rejected: 'bg-rose-50 text-rose-700', overdue: 'bg-rose-50 text-rose-700', expired: 'bg-rose-50 text-rose-700' };
+const statusBorder: Record<Status, string> = { pending: 'border-amber-200', submitted: 'border-blue-200', approved: 'border-emerald-200', rejected: 'border-rose-200', overdue: 'border-rose-200', expired: 'border-rose-200' };
 const statusLabel: Record<Status, string> = { pending: 'Upload required', submitted: 'Submitted', approved: 'Approved', rejected: 'Re-upload required', overdue: 'Overdue · upload required', expired: 'Expired · re-upload required' };
 const assignmentStatus = (item: DocumentAssignment): Status => {
   if (item.expiry_status === 'expired') return 'expired';

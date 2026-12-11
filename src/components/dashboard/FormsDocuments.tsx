@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, MutableRefObject } from 'react';
+import { PROGRESS, DOC_STATUS_CONFIG } from '../../lib/statusColors';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FileText, Download, Printer, Eye, AlertCircle, LayoutGrid, List, Search, ChevronLeft, ChevronRight, CalendarClock, Upload, FileImage, CheckCircle2, XCircle } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
@@ -1129,9 +1130,9 @@ export function FormsDocuments({
                     <div className="flex items-center gap-1.5">
                       <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>F</span>
                       <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
-                        {approvedFW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedFW}%` }} />}
-                        {pendingFW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingFW}%` }} />}
-                        {revisionFW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${revisionFW}%` }} />}
+                        {approvedFW > 0 && <div className="h-full transition-all" style={{ width: `${approvedFW}%`, background: PROGRESS.APPROVED }} />}
+                        {pendingFW > 0 && <div className="h-full transition-all" style={{ width: `${pendingFW}%`, background: PROGRESS.ACTION }} />}
+                        {revisionFW > 0 && <div className="h-full transition-all" style={{ width: `${revisionFW}%`, background: PROGRESS.CRITICAL }} />}
                       </div>
                       <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : fPct === 100 ? 'text-emerald-600' : fPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>{fPct}%</span>
                     </div>
@@ -1140,10 +1141,10 @@ export function FormsDocuments({
                     <div className="flex items-center gap-1.5">
                       <span className={`text-[9px] font-bold uppercase tracking-wider w-5 flex-shrink-0 ${isActive ? 'text-white/60' : 'text-slate-400'}`}>D</span>
                       <div className={`flex-1 h-1.5 rounded-full overflow-hidden flex ${isActive ? 'bg-white/20' : 'bg-slate-100'}`}>
-                        {approvedDW > 0 && <div className="h-full bg-emerald-500 transition-all" style={{ width: `${approvedDW}%` }} />}
-                        {submittedDW > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${submittedDW}%` }} />}
-                        {pendingOnlyDW > 0 && <div className="h-full bg-amber-300 transition-all" style={{ width: `${pendingOnlyDW}%` }} />}
-                        {rejectedOrUrgentDW > 0 && <div className="h-full bg-red-400 transition-all" style={{ width: `${rejectedOrUrgentDW}%` }} />}
+                        {approvedDW > 0 && <div className="h-full transition-all" style={{ width: `${approvedDW}%`, background: PROGRESS.APPROVED }} />}
+                        {submittedDW > 0 && <div className="h-full transition-all" style={{ width: `${submittedDW}%`, background: PROGRESS.REVIEW }} />}
+                        {pendingOnlyDW > 0 && <div className="h-full transition-all" style={{ width: `${pendingOnlyDW}%`, background: PROGRESS.URGENT }} />}
+                        {rejectedOrUrgentDW > 0 && <div className="h-full transition-all" style={{ width: `${rejectedOrUrgentDW}%`, background: PROGRESS.CRITICAL }} />}
                       </div>
                       <span className={`text-[9px] font-bold w-7 text-right flex-shrink-0 tabular-nums ${isActive ? 'text-white/80' : dPct === 100 ? 'text-emerald-600' : dPct > 0 ? 'text-amber-600' : 'text-slate-400'}`}>{dPct}%</span>
                     </div>
@@ -1154,11 +1155,11 @@ export function FormsDocuments({
           })}
         </div>
         <div className="px-4 pb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />Approved</span>
-          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-amber-400" />In review</span>
-          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-amber-300" />Upload required</span>
-          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full bg-red-400" />Needs attention</span>
-          <span className="flex items-center gap-1 text-[10px] text-slate-300"><span className="inline-block w-2 h-2 rounded-full bg-slate-200" />Not started</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full" style={{ background: PROGRESS.APPROVED }} />Approved</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full" style={{ background: PROGRESS.REVIEW }} />In review</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full" style={{ background: PROGRESS.URGENT }} />Upload required</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="inline-block w-2 h-2 rounded-full" style={{ background: PROGRESS.CRITICAL }} />Needs attention</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-300"><span className="inline-block w-2 h-2 rounded-full" style={{ background: PROGRESS.DRAFT }} />Not started</span>
         </div>
       </div>
 
@@ -1473,14 +1474,7 @@ export function FormsDocuments({
                   <tbody>
                     {paginatedDocs.map(doc => {
                       const effectiveStatus = doc.derived_status === 'overdue' ? 'overdue' : doc.status;
-                      const statusLabel: Record<string, string> = { approved: 'Approved', submitted: 'Submitted', pending: 'Upload Required', rejected: 'Re-upload Required', overdue: 'Overdue' };
-                      const statusColor: Record<string, string> = {
-                        approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                        submitted: 'bg-amber-50 text-amber-700 border-amber-200',
-                        pending: 'bg-blue-50 text-blue-700 border-blue-200',
-                        rejected: 'bg-red-50 text-red-700 border-red-200',
-                        overdue: 'bg-orange-50 text-orange-700 border-orange-200',
-                      };
+                      const sc = DOC_STATUS_CONFIG[effectiveStatus] ?? DOC_STATUS_CONFIG.pending;
                       return (
                         <tr key={doc.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 transition-colors cursor-pointer" onClick={() => void openDocDetails(doc)}>
                           <td className="px-3 py-2.5">
@@ -1495,8 +1489,8 @@ export function FormsDocuments({
                             {doc.submitted_at ? new Date(doc.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                           </td>
                           <td className="px-3 py-2.5">
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${statusColor[effectiveStatus] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
-                              {statusLabel[effectiveStatus] || effectiveStatus}
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${sc.badge} ${sc.border}`}>
+                              {sc.label}
                             </span>
                           </td>
                           <td className="px-3 py-2.5">
