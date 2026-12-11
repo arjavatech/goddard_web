@@ -33,7 +33,7 @@ export function EmployeeFormView() {
   };
 
   const isAdminContext = window.location.pathname.includes('/admin/');
-  const back = isAdminContext ? `/${schoolSlug}/admin/my-forms` : `/${schoolSlug}/employee/dashboard`;
+  const back = isAdminContext ? `/${schoolSlug}/admin/my-space` : `/${schoolSlug}/employee/dashboard`;
 
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [viewUrl, setViewUrl] = useState<string | null>(null);

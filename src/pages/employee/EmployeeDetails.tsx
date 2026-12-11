@@ -642,7 +642,7 @@ export function EmployeeDetails() {
                               <div className="min-w-0 flex-1">
                                 <div className="font-semibold text-sm text-slate-800 truncate">{form.formTitle}</div>
                                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                                     {status === 'Submitted' ? 'Pending Approval' : status}
                                   </span>
                                   {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
@@ -702,7 +702,7 @@ export function EmployeeDetails() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                                     {status === 'Submitted' ? 'Pending Approval' : status}
                                   </span>
                                 </td>
@@ -838,7 +838,7 @@ export function EmployeeDetails() {
                             <div className="min-w-0 flex-1">
                               <div className="font-semibold text-sm text-slate-800 truncate">{doc.document_name}</div>
                               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
                                   {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                 </span>
                                 {doc.document_expires_on && <span className="text-[10px] text-slate-400">Exp {new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
@@ -888,7 +888,7 @@ export function EmployeeDetails() {
                                 {doc.due_date && doc.status !== 'approved' && <div className="text-[10px] text-slate-400">Due {new Date(doc.due_date).toLocaleDateString()}</div>}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
                                   {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                 </span>
                                 {doc.reviewed_at && doc.status === 'approved' && (

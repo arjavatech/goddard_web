@@ -387,13 +387,8 @@ export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   const isEmployee = role === 'employee';
 
   if (isAdmin) {
-    return (
-      <AdminLayout>
-        <div className="max-w-4xl mx-auto w-full">
-          <ProfileContent />
-        </div>
-      </AdminLayout>
-    );
+    const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
+    return noLayout ? inner : <AdminLayout>{inner}</AdminLayout>;
   }
 
   if (isEmployee) {

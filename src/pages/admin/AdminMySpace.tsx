@@ -27,7 +27,7 @@ const DOC_STATUS_STYLE: Record<DocStatus, string> = {
   pending: 'bg-amber-50 text-amber-700',
   submitted: 'bg-blue-50 text-blue-700',
   approved: 'bg-emerald-50 text-emerald-700',
-  rejected: 'bg-rose-50 text-rose-700',
+  rejected: 'bg-red-100 text-red-800',
   overdue: 'bg-rose-50 text-rose-700',
   expired: 'bg-rose-50 text-rose-700',
 };
@@ -35,7 +35,7 @@ const DOC_STATUS_BORDER: Record<DocStatus, string> = {
   pending: 'border-amber-200',
   submitted: 'border-blue-200',
   approved: 'border-emerald-200',
-  rejected: 'border-rose-200',
+  rejected: 'border-red-700',
   overdue: 'border-rose-300',
   expired: 'border-rose-300',
 };
