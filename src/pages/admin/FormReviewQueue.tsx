@@ -13,7 +13,7 @@ import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
-import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, bulkReviewEmployeeFormAssignments } from '../../services/api/admin';
+import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteEmployeeFormAssignments } from '../../services/api/admin';
 import { fetchEmployeeFormReviewQueue, fetchStudentFormReviewQueue, type ReviewQueueItem } from '../../services/api/formReviewQueue';
 import { formatSchoolDateTime } from '../../lib/schoolTime';
 
@@ -134,7 +134,11 @@ export function FormReviewQueue({ kind }: Props) {
     if (!schoolId || !selectedIds.length) return;
     setIsBulkLoading(true);
     try {
-      await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      if (kind === 'employee') {
+        await bulkDeleteEmployeeFormAssignments(schoolId, selectedIds);
+      } else {
+        await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      }
       setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
       setSelectedIds([]); setBulkDeleteOpen(false);
     } finally { setIsBulkLoading(false); }

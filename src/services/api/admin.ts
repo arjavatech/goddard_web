@@ -1771,3 +1771,7 @@ export async function bulkReviewEmployeeFormAssignments(schoolId: string, assign
 export async function bulkDeleteStudentFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
   return authedFetch({ method: 'DELETE', url: '/student-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
 }
+
+export async function bulkDeleteEmployeeFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
+  return authedFetch({ method: 'DELETE', url: '/employee-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+}

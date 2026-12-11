@@ -15,7 +15,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
 import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
@@ -297,7 +297,11 @@ export function FormAssignmentsDetail({ audience }: Props) {
     if (!schoolId || !selectedIds.length) return;
     setIsBulkLoading(true);
     try {
-      await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      if (audience === 'employee') {
+        await bulkDeleteEmployeeFormAssignments(schoolId, selectedIds);
+      } else {
+        await bulkDeleteStudentFormAssignments(schoolId, selectedIds);
+      }
       setRows(prev => prev.filter(r => !selectedIds.includes(r.id)));
       setSelectedIds([]); setBulkDeleteOpen(false);
       showToast('success', `${selectedIds.length} assignment(s) deleted`);
