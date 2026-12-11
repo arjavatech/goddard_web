@@ -14,12 +14,17 @@ export const LEGACY_PERMISSION_MAP: Record<string, string[]> = {
   employee_documents:      ['manage_employees'],
   employee_surveys:        ['manage_employees', 'manage_surveys'],
   employee_expenses:       ['manage_employees', 'manage_expenses'],
+  vendor_vendors:          ['manage_vendors'],
+  vendor_offer_letters:    ['manage_vendors'],
+  vendor_forms:            ['manage_vendors'],
+  vendor_documents:        ['manage_vendors'],
 };
 
 // Reverse: when editing an admin with legacy coarse perms, expand to granular equivalents
 export const LEGACY_EXPAND_MAP: Record<string, string[]> = {
   manage_parents:     ['student_students', 'student_parents', 'student_classrooms', 'student_forms', 'student_documents'],
   manage_employees:   ['employee_employees', 'employee_offer_letters', 'employee_forms', 'employee_documents'],
+  manage_vendors:     ['vendor_vendors', 'vendor_offer_letters', 'vendor_forms', 'vendor_documents'],
   manage_expenses:    ['employee_expenses'],
   manage_conferences: ['student_conferences'],
   manage_surveys:     ['student_surveys', 'employee_surveys'],
@@ -81,6 +86,17 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
+    id: 'vendor_management',
+    label: 'Vendor Management',
+    sectionFeatureKey: 'vendorManagementEnabled',
+    permissions: [
+      { key: 'vendor_vendors',       label: 'Vendors',       featureKey: 'vendorManagementEnabled' },
+      { key: 'vendor_offer_letters', label: 'Offer Letters', featureKey: 'vendorManagementEnabled' },
+      { key: 'vendor_forms',         label: 'Forms',         featureKey: 'vendorManagementEnabled' },
+      { key: 'vendor_documents',     label: 'Documents',     featureKey: 'vendorManagementEnabled' },
+    ],
+  },
+  {
     id: 'time_tracking',
     label: 'Time Tracking',
     sectionFeatureKey: 'taptimeEnabled',
@@ -93,6 +109,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 const LEGACY_LABELS: Record<string, string> = {
   manage_parents: 'Parent Mgmt',
   manage_employees: 'Employee Mgmt',
+  manage_vendors: 'Vendor Mgmt',
   manage_expenses: 'Expenses',
   manage_taptime: 'Time Tracking',
   manage_conferences: 'Conferences',
@@ -110,6 +127,7 @@ export function getPermissionLabel(perm: string): string {
 const LEGACY_FEATURE_MAP: Partial<Record<string, keyof SchoolFeatures | null>> = {
   manage_parents: 'parentManagementEnabled',
   manage_employees: 'employeeManagementEnabled',
+  manage_vendors: 'vendorManagementEnabled',
   manage_expenses: 'expenseManagementEnabled',
   manage_taptime: 'taptimeEnabled',
   manage_conferences: 'conferenceEnabled',

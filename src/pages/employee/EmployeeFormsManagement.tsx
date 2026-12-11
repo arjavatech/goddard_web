@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
 import { useToast } from '../../contexts/ToastContext';
-import { EmployeeService, fetchSchoolMembers, assignFormToAdmin } from '../../services/api/employee';
+import { EmployeeService, fetchSchoolMembers, assignFormToAdmin, assignFormToVendor } from '../../services/api/employee';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { AddFormModal } from '../../components/admin/AddFormModal';
@@ -65,7 +65,7 @@ export function EmployeeFormsManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const [forms, setForms] = useState<Form[]>([]);
-  const [members, setMembers] = useState<{ id: string; firstName: string; lastName: string; email: string; memberType: 'employee' | 'admin' }[]>([]);
+  const [members, setMembers] = useState<{ id: string; firstName: string; lastName: string; email: string; memberType: 'employee' | 'admin' | 'vendor' }[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'active' | 'inactive'>('active');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -88,6 +88,7 @@ export function EmployeeFormsManagement() {
   const [selectedFormForAssign, setSelectedFormForAssign] = useState<Form | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [selectedRecipientIsAdmin, setSelectedRecipientIsAdmin] = useState(false);
+  const [selectedRecipientIsVendor, setSelectedRecipientIsVendor] = useState(false);
   const [employeeSearchOpen, setEmployeeSearchOpen] = useState(false);
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
   const [adminUsers, setAdminUsers] = useState<{ id: string; firstName: string; lastName: string; email: string }[]>([]);
@@ -240,7 +241,9 @@ export function EmployeeFormsManagement() {
     if (!selectedFormForAssign || !selectedEmployeeId || !schoolId) return;
     setIsAssigningToEmployee(true);
     try {
-      if (selectedRecipientIsAdmin) {
+      if (selectedRecipientIsVendor) {
+        await assignFormToVendor(selectedEmployeeId, selectedFormForAssign.id, schoolId);
+      } else if (selectedRecipientIsAdmin) {
         await assignFormToAdmin(selectedEmployeeId, selectedFormForAssign.id, schoolId);
       } else {
         await EmployeeService.assignFormToEmployee(selectedEmployeeId, selectedFormForAssign.id, schoolId, `${userData?.firstName} ${userData?.lastName}`.trim() || 'Admin');
@@ -658,7 +661,7 @@ export function EmployeeFormsManagement() {
       />
 
       {/* Assign Form Dialog */}
-      <Dialog open={isAssignDialogOpen} onOpenChange={(open) => { if (!open) { setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); } setIsAssignDialogOpen(open); }}>
+      <Dialog open={isAssignDialogOpen} onOpenChange={(open) => { if (!open) { setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); setSelectedRecipientIsVendor(false); } setIsAssignDialogOpen(open); }}>
         <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6 overflow-visible" onInteractOutside={() => { setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); }}>
           <DialogHeader className="mb-4">
             <DialogTitle className="text-lg font-bold text-slate-900">Assign Form</DialogTitle>
@@ -668,7 +671,7 @@ export function EmployeeFormsManagement() {
               Assigning form: <strong className="text-[#0F2D52]">{selectedFormForAssign?.name}</strong>
             </p>
             <div>
-              <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Select Employee or Admin</label>
+              <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Select Employee, Vendor or Admin</label>
               <div className="relative">
                 <button
                   type="button"
@@ -678,11 +681,13 @@ export function EmployeeFormsManagement() {
                   <span className={selectedEmployeeId ? 'text-slate-900' : 'text-slate-400'}>
                     {selectedEmployeeId
                       ? (() => {
-                          const m = members.find(m => m.id === selectedEmployeeId && m.memberType === (selectedRecipientIsAdmin ? 'admin' : 'employee'));
+                          const memberType = selectedRecipientIsVendor ? 'vendor' : selectedRecipientIsAdmin ? 'admin' : 'employee';
+                          const m = members.find(m => m.id === selectedEmployeeId && m.memberType === memberType);
                           if (!m) return 'Choose...';
-                          return `${m.firstName} ${m.lastName}${m.memberType === 'admin' ? ' (Admin)' : ''}`;
+                          const suffix = m.memberType === 'admin' ? ' (Admin)' : m.memberType === 'vendor' ? ' (Vendor)' : '';
+                          return `${m.firstName} ${m.lastName}${suffix}`;
                         })()
-                      : 'Choose an employee or admin...'}
+                      : 'Choose an employee, vendor, or admin...'}
                   </span>
                   <ChevronsUpDown className="h-4 w-4 text-slate-400 flex-shrink-0" />
                 </button>
@@ -703,8 +708,9 @@ export function EmployeeFormsManagement() {
                       {(() => {
                         const q = employeeSearchQuery.toLowerCase();
                         const filteredEmps = members.filter(m => m.memberType === 'employee' && `${m.firstName} ${m.lastName}`.toLowerCase().includes(q));
+                        const filteredVendors = members.filter(m => m.memberType === 'vendor' && `${m.firstName} ${m.lastName}`.toLowerCase().includes(q));
                         const filteredAdmins = members.filter(m => m.memberType === 'admin' && `${m.firstName} ${m.lastName}`.toLowerCase().includes(q));
-                        const hasResults = filteredEmps.length > 0 || filteredAdmins.length > 0;
+                        const hasResults = filteredEmps.length > 0 || filteredVendors.length > 0 || filteredAdmins.length > 0;
                         if (!hasResults) return <div className="text-sm text-slate-400 py-4 text-center">No results found</div>;
                         return <>
                           {filteredEmps.length > 0 && <>
@@ -714,14 +720,36 @@ export function EmployeeFormsManagement() {
                               return (
                                 <button key={m.id} type="button"
                                   disabled={isAssigned}
-                                  onClick={() => { if (!isAssigned) { setSelectedEmployeeId(m.id); setSelectedRecipientIsAdmin(false); setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); } }}
+                                  onClick={() => { if (!isAssigned) { setSelectedEmployeeId(m.id); setSelectedRecipientIsAdmin(false); setSelectedRecipientIsVendor(false); setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); } }}
                                   className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm text-left transition-colors ${isAssigned ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'hover:bg-slate-100'}`}
                                 >
-                                  <Check className={`h-4 w-4 flex-shrink-0 text-[#0F2D52] ${selectedEmployeeId === m.id && !selectedRecipientIsAdmin ? 'opacity-100' : 'opacity-0'}`} />
+                                  <Check className={`h-4 w-4 flex-shrink-0 text-[#0F2D52] ${selectedEmployeeId === m.id && !selectedRecipientIsAdmin && !selectedRecipientIsVendor ? 'opacity-100' : 'opacity-0'}`} />
                                   <div className="flex-1 min-w-0">
                                     <div className="font-medium text-slate-900 truncate">{m.firstName} {m.lastName}</div>
                                   </div>
                                   {isAssigned && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">Assigned</span>}
+                                </button>
+                              );
+                            })}
+                          </>}
+                          {filteredVendors.length > 0 && <>
+                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 bg-slate-50">Vendors</div>
+                            {filteredVendors.map(vendor => {
+                              const isAssigned = assignedUserIds.has(vendor.id);
+                              return (
+                                <button key={vendor.id} type="button"
+                                  disabled={isAssigned}
+                                  onClick={() => { if (!isAssigned) { setSelectedEmployeeId(vendor.id); setSelectedRecipientIsAdmin(false); setSelectedRecipientIsVendor(true); setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); } }}
+                                  className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm text-left transition-colors ${isAssigned ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'hover:bg-slate-100'}`}
+                                >
+                                  <Check className={`h-4 w-4 flex-shrink-0 text-[#0F2D52] ${selectedEmployeeId === vendor.id && selectedRecipientIsVendor ? 'opacity-100' : 'opacity-0'}`} />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-slate-900 truncate">{vendor.firstName} {vendor.lastName}</div>
+                                    <div className="text-xs text-teal-600 truncate">{vendor.email}</div>
+                                  </div>
+                                  {isAssigned
+                                    ? <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">Assigned</span>
+                                    : <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">Vendor</span>}
                                 </button>
                               );
                             })}
@@ -733,7 +761,7 @@ export function EmployeeFormsManagement() {
                               return (
                                 <button key={admin.id} type="button"
                                   disabled={isAssigned}
-                                  onClick={() => { if (!isAssigned) { setSelectedEmployeeId(admin.id); setSelectedRecipientIsAdmin(true); setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); } }}
+                                  onClick={() => { if (!isAssigned) { setSelectedEmployeeId(admin.id); setSelectedRecipientIsAdmin(true); setSelectedRecipientIsVendor(false); setEmployeeSearchOpen(false); setEmployeeSearchQuery(''); } }}
                                   className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm text-left transition-colors ${isAssigned ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'hover:bg-slate-100'}`}
                                 >
                                   <Check className={`h-4 w-4 flex-shrink-0 text-[#0F2D52] ${selectedEmployeeId === admin.id && selectedRecipientIsAdmin ? 'opacity-100' : 'opacity-0'}`} />
@@ -757,7 +785,7 @@ export function EmployeeFormsManagement() {
             </div>
           </div>
           <DialogFooter className="mt-6 flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => { setIsAssignDialogOpen(false); setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); }} disabled={isAssigningToEmployee} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
+            <Button variant="outline" onClick={() => { setIsAssignDialogOpen(false); setSelectedEmployeeId(''); setSelectedRecipientIsAdmin(false); setSelectedRecipientIsVendor(false); }} disabled={isAssigningToEmployee} className="w-full sm:w-auto h-10 rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] hover:bg-[#0F2D52] hover:text-white transition-all">
               Cancel
             </Button>
             <Button onClick={handleAssignToEmployee} disabled={!selectedEmployeeId || isAssigningToEmployee} className="w-full sm:w-auto h-10 rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white font-semibold transition-all">

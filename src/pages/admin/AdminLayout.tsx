@@ -277,15 +277,22 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       hasElevatedAccess ||
       (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
       (schoolFeatures.surveyEnabled && hasPermission('employee_surveys')) ||
-      (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses'))
+      (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses')) ||
+      (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors'))
     ) ? [{
       label: 'Employee Management',
       items: [
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_employees') ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Employees', path: `${schoolPrefix}/admin/employees` },
         ] : []),
+        ...(schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors') ? [
+          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Vendors', path: `${schoolPrefix}/admin/vendors` },
+        ] : []),
         ...(hasElevatedAccess ? [
           { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admin Employees', path: `${schoolPrefix}/admin/admin-management` },
+        ] : []),
+        ...(hasElevatedAccess ? [
+          { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` },
         ] : []),
         ...(schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter',
@@ -368,7 +375,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       label: '',
       items: [
         { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Settings', path: `${schoolPrefix}/admin/settings` },
-        ...(hasElevatedAccess ? [{ icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` }] : []),
       ],
     },
   ];

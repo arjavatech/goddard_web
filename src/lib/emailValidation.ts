@@ -1,6 +1,5 @@
 export const validateEmail = (email: string): string => {
   if (!email.trim()) return 'Email is required';
-  if (email.includes('+')) return 'Email addresses with "+" symbols are not allowed';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address';
   return '';
 };

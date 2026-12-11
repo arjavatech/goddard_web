@@ -202,16 +202,18 @@ export function OwnerManagement() {
 
   const renderActionMenu = (owner: OwnerUser) => (
     <div className="flex items-center gap-2 justify-end">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={isImpersonationLoading}
-        onClick={() => void startImpersonation(owner.id, `${owner.first_name} ${owner.last_name}`, 'owner', schoolSubdomain ?? 'goddard')}
-        className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
-      >
-        {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-        View as Owner
-      </Button>
+      {owner.is_verified && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isImpersonationLoading}
+          onClick={() => void startImpersonation(owner.id, `${owner.first_name} ${owner.last_name}`, 'owner', schoolSubdomain ?? 'goddard')}
+          className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+        >
+          {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+          View as Owner
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
@@ -431,7 +433,7 @@ export function OwnerManagement() {
                         <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50">
                           Owner
                         </span>
-                        <Badge variant={owner.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
+                        <Badge variant={owner.is_verified ? 'success' : 'secondary'} className={owner.is_verified ? 'text-[10px] font-bold rounded-full px-2 py-0.5' : 'text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                           {owner.is_verified ? 'Approved' : 'Pending'}
                         </Badge>
                       </div>
@@ -477,7 +479,7 @@ export function OwnerManagement() {
                       <p className="text-xs text-slate-600 font-semibold">{owner.phone_number || <span className="text-slate-400">—</span>}</p>
                     </td>
                     <td className="py-4 px-4">
-                      <Badge variant={owner.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+                      <Badge variant={owner.is_verified ? 'success' : 'secondary'} className={owner.is_verified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                         {owner.is_verified ? 'Approved' : 'Pending'}
                       </Badge>
                     </td>

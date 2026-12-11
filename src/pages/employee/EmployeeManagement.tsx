@@ -35,10 +35,11 @@ const OFFER_STATUS_LABELS: Record<string, string> = {
   manually_uploaded: 'Uploaded',
 };
 
-function getEmployeeStatusLabel(emp: { status: string; offerStatus?: string | null }): string {
+function getEmployeeStatusLabel(emp: { status: string; isVerified?: boolean; offerStatus?: string | null }): string {
   if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
     return OFFER_STATUS_LABELS[emp.offerStatus];
   }
+  if (emp.status === 'active' && !emp.isVerified) return 'Pending';
   return emp.status === 'active' ? 'Active' : 'Inactive';
 }
 
@@ -238,7 +239,7 @@ export function EmployeeManagement() {
   const paginatedEmployees = sortedEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalEmployees = employees.length;
-  const activeEmployees = employees.filter(e => e.status === 'active').length;
+  const activeEmployees = employees.filter(e => e.status === 'active' && e.isVerified === true).length;
 
   useEffect(() => {
     const loadEmployees = async () => {
@@ -404,17 +405,27 @@ export function EmployeeManagement() {
     setIsCreateOfferOpen(true);
   };
 
+  function offerStatusClass(offerStatus: string): string {
+    if (offerStatus === 'draft') return 'bg-slate-100 text-slate-600 border-slate-200';
+    if (offerStatus === 'manually_uploaded') return 'bg-slate-100 text-slate-600 border-slate-200';
+    if (offerStatus === 'offer_sent' || offerStatus === 'pending_offer' || offerStatus === 'viewed') return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (offerStatus === 'vendor_signed' || offerStatus === 'offer_accepted' || offerStatus === 'employee_signed') return 'bg-blue-50 text-blue-700 border-blue-200';
+    if (offerStatus === 'approved' || offerStatus === 'active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (offerStatus === 'offer_rejected' || offerStatus === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  }
+
   function renderStatusBadge(emp: Employee) {
     if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
       return (
-        <Badge variant="outline" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+        <Badge variant="outline" className={`text-[10px] font-bold rounded-full px-2.5 py-0.5 ${offerStatusClass(emp.offerStatus)}`}>
           {OFFER_STATUS_LABELS[emp.offerStatus]}
         </Badge>
       );
     }
     return (
-      <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
-        {emp.status === 'active' ? 'Active' : 'Inactive'}
+      <Badge variant={emp.status === 'active' && emp.isVerified ? 'success' : 'secondary'} className={emp.status === 'active' && !emp.isVerified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5'}>
+        {emp.status === 'active' && emp.isVerified ? 'Active' : emp.status === 'active' ? 'Pending' : 'Inactive'}
       </Badge>
     );
   }

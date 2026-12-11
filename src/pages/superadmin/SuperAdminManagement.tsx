@@ -542,7 +542,7 @@ export function SuperAdminManagement() {
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
                           </span>
                         </div>
-                        <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
+                        <Badge variant={admin.is_verified ? 'success' : 'secondary'} className={admin.is_verified ? 'text-[10px] font-bold rounded-full px-2 py-0.5' : 'text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                           {admin.is_verified ? 'Active' : 'Pending'}
                         </Badge>
                       </div>
@@ -594,7 +594,7 @@ export function SuperAdminManagement() {
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className={admin.is_verified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                         {admin.is_verified ? 'Active' : 'Pending'}
                       </Badge>
                     </td>
@@ -803,7 +803,7 @@ export function SuperAdminManagement() {
                 <div className="grid grid-cols-2 gap-4 border-t border-slate-50 pt-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Status</label>
-                    <Badge variant={selectedAdmin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
+                    <Badge variant={selectedAdmin.is_verified ? 'success' : 'secondary'} className={selectedAdmin.is_verified ? 'text-[10px] font-bold rounded-full px-2 py-0.5' : 'text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                       {selectedAdmin.is_verified ? 'Active' : 'Pending'}
                     </Badge>
                   </div>

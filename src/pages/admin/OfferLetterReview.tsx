@@ -12,6 +12,8 @@ import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
 import { EmployeeService, type Employee } from '../../services/api/employee';
 import { fetchAdminUsers, type AdminUser } from '../../services/api/admin';
+import { VendorService, VendorOfferLetterService, type Vendor, type VendorOfferLetter } from '../../services/api/vendor';
+import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { InviteOfferLetterDialog } from '../../components/admin/InviteOfferLetterDialog';
 import { usePageSize } from '../../hooks/usePageSize';
@@ -25,8 +27,9 @@ type UntrackedRow = {
   firstName: string;
   lastName: string;
   email: string;
-  role: 'employee' | 'admin';
+  role: 'employee' | 'admin' | 'vendor';
 };
+
 
 type TableItem =
   | { type: 'offer'; data: OfferLetter }
@@ -72,14 +75,18 @@ export function OfferLetterReview() {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const schoolId = userData?.schoolId ?? '';
   const offerLetterEnabled = userData?.schoolData?.features?.offerLetterEnabled ?? false;
+  const vendorManagementEnabled = userData?.schoolData?.features?.vendorManagementEnabled ?? false;
   const offerLetterFields: OfferLetterField[] = ((userData?.schoolData?.settings as any)?.offer_letter_fields) ?? [];
 
   const [offers, setOffers] = useState<OfferLetter[]>([]);
   const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
   const [allAdmins, setAllAdmins] = useState<AdminUser[]>([]);
+  const [allVendors, setAllVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [roleFilter, setRoleFilter] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('offerLetterReview', 10);
   const [sortBy, setSortBy] = useState<string>('firstName');
@@ -88,6 +95,7 @@ export function OfferLetterReview() {
   // ── Upload PDF ────────────────────────────────────────────────────────────
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetEmployeeId, setUploadTargetEmployeeId] = useState<string | null>(null);
+  const [uploadTargetIsVendor, setUploadTargetIsVendor] = useState(false);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
 
   // ── Invite ────────────────────────────────────────────────────────────────
@@ -110,25 +118,28 @@ export function OfferLetterReview() {
     if (!schoolId) return;
     setIsLoading(true);
     try {
-      const [offerData, empData, adminData] = await Promise.all([
+      const [offerData, empData, adminData, vendorData] = await Promise.all([
         OfferLetterService.listOfferLetters(schoolId),
         EmployeeService.fetchEmployees(schoolId),
         fetchAdminUsers(schoolId),
+        vendorManagementEnabled ? VendorService.fetchVendors(schoolId) : Promise.resolve<Vendor[]>([]),
       ]);
       setOffers(offerData);
       setAllEmployees(empData);
       setAllAdmins(adminData);
+      setAllVendors(vendorData);
     } catch {
       showToast('error', 'Failed to load offer letters');
     } finally {
       setIsLoading(false);
     }
-  }, [schoolId, showToast]);
+  }, [schoolId, vendorManagementEnabled, showToast]);
 
   useEffect(() => { loadOffers(); }, [loadOffers]);
 
-  const handleUploadPdfClick = (employeeId: string) => {
+  const handleUploadPdfClick = (employeeId: string, isVendor = false) => {
     setUploadTargetEmployeeId(employeeId);
+    setUploadTargetIsVendor(isVendor);
     uploadInputRef.current?.click();
   };
 
@@ -137,11 +148,19 @@ export function OfferLetterReview() {
     if (!file || !uploadTargetEmployeeId || !schoolId) return;
     setIsUploadingPdf(true);
     try {
-      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
-        uploadTargetEmployeeId, schoolId, file.type, file.size,
-      );
-      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-      await OfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
+      if (uploadTargetIsVendor) {
+        const { storageKey, uploadUrl } = await VendorOfferLetterService.uploadOfferLetterIntent(
+          uploadTargetEmployeeId, schoolId, file.type, file.size,
+        );
+        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+        await VendorOfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
+      } else {
+        const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+          uploadTargetEmployeeId, schoolId, file.type, file.size,
+        );
+        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+        await OfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
+      }
       await loadOffers();
       showToast('success', 'PDF uploaded successfully');
     } catch {
@@ -149,6 +168,7 @@ export function OfferLetterReview() {
     } finally {
       setIsUploadingPdf(false);
       setUploadTargetEmployeeId(null);
+      setUploadTargetIsVendor(false);
       if (uploadInputRef.current) uploadInputRef.current.value = '';
     }
   };
@@ -163,16 +183,33 @@ export function OfferLetterReview() {
       ...allAdmins
         .filter(a => a.employee_id && !trackedIds.has(a.employee_id!))
         .map(a => ({ employeeId: a.employee_id!, firstName: a.first_name, lastName: a.last_name, email: a.email, role: 'admin' as const })),
+      ...allVendors
+        .filter(v => v.status === 'active' && !trackedIds.has(v.id))
+        .map(v => ({ employeeId: v.id, firstName: v.firstName, lastName: v.lastName, email: v.email, role: 'vendor' as const })),
     ];
-  }, [offers, allEmployees, allAdmins]);
+  }, [offers, allEmployees, allAdmins, allVendors]);
 
   const handleViewHistory = async (offer: OfferLetter) => {
     setHistoryEmployee(offer);
     setOfferHistory([]);
     setIsLoadingHistory(true);
     try {
-      const history = await OfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
-      setOfferHistory(history);
+      if (offer.role === 'vendor') {
+        const history = await VendorOfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
+        setOfferHistory(history.map((vol: VendorOfferLetter): OfferLetter => ({
+          id: vol.id, schoolId: vol.schoolId, employeeId: vol.vendorId,
+          firstName: vol.firstName, lastName: vol.lastName, email: vol.email, phone: vol.phone,
+          customFields: vol.customFields, filloutFormId: vol.filloutFormId, prefillUrl: vol.prefillUrl,
+          filloutSubmissionId: vol.filloutSubmissionId, filloutEditLink: vol.filloutEditLink, filloutPdfLink: vol.filloutPdfLink,
+          status: vol.status as any, sentAt: vol.sentAt, adminReviewedAt: vol.adminReviewedAt,
+          adminRejectionReason: vol.adminRejectionReason, createdAt: vol.createdAt, updatedAt: vol.updatedAt,
+          isCurrent: vol.isCurrent, isManuallyUploaded: vol.isManuallyUploaded,
+          manuallyUploadedPdfUrl: vol.manuallyUploadedPdfUrl, role: 'vendor',
+        })));
+      } else {
+        const history = await OfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
+        setOfferHistory(history);
+      }
     } catch {
       showToast('error', 'Failed to load offer history');
     } finally {
@@ -184,7 +221,11 @@ export function OfferLetterReview() {
     if (!sendingOffer) return;
     setIsSending(true);
     try {
-      await OfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
+      if (sendingOffer.role === 'vendor') {
+        await VendorOfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
+      } else {
+        await OfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
+      }
       showToast('success', 'Offer letter sent');
       setSendingOffer(null);
       loadOffers();
@@ -197,7 +238,11 @@ export function OfferLetterReview() {
 
   const handleResend = async (offer: OfferLetter) => {
     try {
-      await OfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
+      if (offer.role === 'vendor') {
+        await VendorOfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
+      } else {
+        await OfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
+      }
       showToast('success', 'Offer letter resent');
     } catch (err: any) {
       showToast('error', err.message || 'Failed to resend');
@@ -208,11 +253,18 @@ export function OfferLetterReview() {
     if (!reviewOffer) return;
     setIsReviewing(true);
     try {
-      await OfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
-        approved: reviewOffer.action === 'approve',
-        rejectionReason: rejectionReason.trim() || undefined,
-      });
-      showToast('success', reviewOffer.action === 'approve' ? 'Offer approved — employee activated' : 'Offer rejected');
+      if (reviewOffer.offer.role === 'vendor') {
+        await VendorOfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
+          approved: reviewOffer.action === 'approve',
+          rejectionReason: rejectionReason.trim() || undefined,
+        });
+      } else {
+        await OfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
+          approved: reviewOffer.action === 'approve',
+          rejectionReason: rejectionReason.trim() || undefined,
+        });
+      }
+      showToast('success', reviewOffer.action === 'approve' ? 'Offer approved' : 'Offer rejected');
       setReviewOffer(null);
       setRejectionReason('');
       loadOffers();
@@ -223,36 +275,50 @@ export function OfferLetterReview() {
     }
   };
 
+  const activeFilterCount = useMemo(
+    () => [roleFilter, statusFilter].filter(arr => arr.length > 0).length,
+    [roleFilter, statusFilter]
+  );
+
+  const clearAllFilters = () => { setRoleFilter([]); setStatusFilter([]); };
+
   const filteredItems = useMemo<TableItem[]>(() => {
     const matchName = (fn: string, ln: string, email: string) => {
       if (!searchTerm) return true;
       const q = searchTerm.toLowerCase();
       return `${fn} ${ln}`.toLowerCase().includes(q) || email.toLowerCase().includes(q);
     };
+    const matchesRole = (role: string | undefined) =>
+      roleFilter.length === 0 || (role !== undefined && roleFilter.includes(role));
+    const matchesStatus = (status: string) =>
+      statusFilter.length === 0 || statusFilter.includes(statusLabel(status));
 
     const offerItems: TableItem[] = offers
-      .filter(o => {
-        const matchesStatus = statusFilter === 'all' || statusLabel(o.status) === statusFilter;
-        return matchesStatus && matchName(o.firstName, o.lastName, o.email);
-      })
+      .filter(o => matchesStatus(o.status) && matchName(o.firstName, o.lastName, o.email) && matchesRole(o.role))
       .map(o => ({ type: 'offer', data: o }));
 
-    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'No Offer Letter')
+    const untrackedItems: TableItem[] = (statusFilter.length === 0 || statusFilter.includes('No Offer Letter'))
       ? untrackedRows
-          .filter(r => matchName(r.firstName, r.lastName, r.email))
+          .filter(r => matchName(r.firstName, r.lastName, r.email) && matchesRole(r.role))
           .map(r => ({ type: 'untracked', data: r }))
       : [];
 
     return [...offerItems, ...untrackedItems];
-  }, [offers, untrackedRows, searchTerm, statusFilter]);
+  }, [offers, untrackedRows, searchTerm, statusFilter, roleFilter]);
 
   const statusFilterOptions = useMemo(() => {
     const seenLabels = new Set<string>();
     if (untrackedRows.length > 0) seenLabels.add(statusLabel('no_offer_letter'));
     offers.forEach(o => seenLabels.add(statusLabel(o.status)));
     const order = ['No Offer Letter', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Admin Approval', 'Rejected', 'Active', 'Uploaded'];
-    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
+    return order.filter(l => seenLabels.has(l));
   }, [offers, untrackedRows]);
+
+  const roleOptions = useMemo(() => {
+    const roles = ['employee', 'admin'];
+    if (vendorManagementEnabled) roles.push('vendor');
+    return roles;
+  }, [vendorManagementEnabled]);
 
   const OFFER_SORT_OPTIONS: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
@@ -329,9 +395,9 @@ export function OfferLetterReview() {
                 <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {sortedItems.length} of {totalOffers + untrackedRows.length}</p>
               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-3 mb-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors ${searchTerm ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
                 <input placeholder="Search by name or email…"
                   className="w-full pl-9 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
                   value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
@@ -341,27 +407,69 @@ export function OfferLetterReview() {
                   </button>
                 )}
               </div>
-              <div className="relative w-full sm:w-48">
-                <select value={statusFilter}
-                  onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-                  className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 appearance-none cursor-pointer font-medium">
-                  <option value="all">All Statuses</option>
-                  {statusFilterOptions.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                  <Filter className="h-3.5 w-3.5" />
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowFilters(prev => !prev)}
+                  size="sm"
+                  className="h-10 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-all relative"
+                >
+                  {showFilters ? (
+                    <><X className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></>
+                  ) : (
+                    <><Filter className="h-4 w-4 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>
+                  )}
+                  {!showFilters && activeFilterCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white animate-pulse">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={OFFER_SORT_OPTIONS}
+                  labels={OFFER_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
+              </div>
+            </div>
+
+            {showFilters && (
+              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3">
+                {activeFilterCount > 0 && (
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                    <span className="text-xs text-slate-500 font-bold">
+                      {activeFilterCount} {activeFilterCount === 1 ? 'filter' : 'filters'} applied
+                    </span>
+                    <Button variant="outline" size="sm" onClick={clearAllFilters} className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all">
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Clear All
+                    </Button>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Role</label>
+                    <MultiSelectDropdown
+                      value={roleFilter}
+                      onValueChange={v => { setRoleFilter(v); setCurrentPage(1); }}
+                      options={roleOptions}
+                      placeholder="Select roles"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                    <MultiSelectDropdown
+                      value={statusFilter}
+                      onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}
+                      options={statusFilterOptions}
+                      placeholder="Select statuses"
+                    />
+                  </div>
                 </div>
               </div>
-              <SortDropdown
-                currentSortBy={sortBy}
-                currentSortOrder={sortOrder}
-                options={OFFER_SORT_OPTIONS}
-                labels={OFFER_SORT_LABELS}
-                onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
-              />
-            </div>
+            )}
           </div>
 
           <DataTable
@@ -402,9 +510,11 @@ export function OfferLetterReview() {
                       <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         row.role === 'admin'
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : row.role === 'vendor'
+                          ? 'bg-teal-50 text-teal-700 border-teal-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
-                        {row.role === 'admin' ? 'Admin' : 'Employee'}
+                        {row.role === 'admin' ? 'Admin' : row.role === 'vendor' ? 'Vendor' : 'Employee'}
                       </span>
                     </td>
                     <td className="py-4 px-4">
@@ -424,7 +534,7 @@ export function OfferLetterReview() {
                           <DropdownMenuItem
                             className="cursor-pointer font-medium text-xs text-slate-700"
                             disabled={isUploadingPdf}
-                            onClick={() => handleUploadPdfClick(row.employeeId)}
+                            onClick={() => handleUploadPdfClick(row.employeeId, row.role === 'vendor')}
                           >
                             <Upload className="w-4 h-4 mr-2 text-slate-400" />
                             {isUploadingPdf && uploadTargetEmployeeId === row.employeeId ? 'Uploading…' : 'Upload PDF'}
@@ -455,9 +565,11 @@ export function OfferLetterReview() {
                     <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       offer.role === 'admin'
                         ? 'bg-blue-50 text-blue-700 border-blue-200'
+                        : offer.role === 'vendor'
+                        ? 'bg-teal-50 text-teal-700 border-teal-200'
                         : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {offer.role === 'admin' ? 'Admin' : 'Employee'}
+                      {offer.role === 'admin' ? 'Admin' : offer.role === 'vendor' ? 'Vendor' : 'Employee'}
                     </span>
                   </td>
                   <td className="py-4 px-4">
@@ -479,7 +591,7 @@ export function OfferLetterReview() {
                         <DropdownMenuItem
                           className="cursor-pointer font-medium text-xs text-slate-700"
                           disabled={isUploadingPdf}
-                          onClick={() => handleUploadPdfClick(offer.employeeId)}
+                          onClick={() => handleUploadPdfClick(offer.employeeId, offer.role === 'vendor')}
                         >
                           <Upload className="w-4 h-4 mr-2 text-slate-400" />
                           {isUploadingPdf && uploadTargetEmployeeId === offer.employeeId ? 'Uploading…' : 'Upload PDF'}

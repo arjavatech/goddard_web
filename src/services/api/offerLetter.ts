@@ -10,14 +10,17 @@ export type OfferLetterField = {
 
 export type OfferLetterStatus =
   | 'draft'
+  | 'pending_offer'
   | 'offer_sent'
   | 'viewed'
   | 'employee_signed'
+  | 'vendor_signed'
   | 'offer_accepted'
   | 'offer_rejected'
   | 'approved'
   | 'active'
-  | 'rejected';
+  | 'rejected'
+  | 'manually_uploaded';
 
 export type OfferLetter = {
   id: string;
@@ -44,7 +47,7 @@ export type OfferLetter = {
   isCurrent?: boolean;
   isManuallyUploaded?: boolean;
   manuallyUploadedPdfUrl?: string;
-  role?: 'employee' | 'admin';
+  role?: 'employee' | 'admin' | 'vendor';
 };
 
 export type CreateOfferLetterRequest = {

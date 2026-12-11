@@ -104,9 +104,20 @@ import { TapTimeIntegration } from './pages/admin/TapTimeIntegration';
 
 import { EmployeeLayout } from './pages/employee/EmployeeLayout';
 import { AdminLayout } from './pages/admin/AdminLayout';
+// Vendor pages
+import { VendorLayout } from './pages/vendor/VendorLayout';
+import { VendorDashboard } from './pages/vendor/VendorDashboard';
+import { VendorOfferLetterPage } from './pages/vendor/VendorOfferLetterPage';
+import { VendorOfferLetterFormView } from './pages/vendor/VendorOfferLetterFormView';
+import { VendorFormView } from './pages/vendor/VendorFormView';
+import { VendorManagement } from './pages/admin/VendorManagement';
 
 function EmployeeLayoutRoute() {
   return <EmployeeLayout><Outlet /></EmployeeLayout>;
+}
+
+function VendorLayoutRoute() {
+  return <VendorLayout><Outlet /></VendorLayout>;
 }
 
 function AdminLayoutRoute() {
@@ -151,7 +162,9 @@ function RoleHomeRedirect() {
     ? `/${schoolSubdomain || 'goddard'}/admin`
     : role === 'employee'
       ? `/${schoolSubdomain || 'goddard'}/employee/dashboard`
-      : `/${schoolSubdomain || 'goddard'}/dashboard`;
+      : role === 'vendor'
+        ? `/${schoolSubdomain || 'goddard'}/vendor/dashboard`
+        : `/${schoolSubdomain || 'goddard'}/dashboard`;
   return <Navigate to={home} replace />;
 }
 
@@ -193,6 +206,15 @@ export function AppRouter() {
                   {/* Full-screen views — own layout */}
                   <Route path="/:schoolSlug/employee/form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
                   <Route path="/:schoolSlug/employee/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
+                  {/* Vendor portal pages — shared sidebar layout */}
+                  <Route element={<VendorLayoutRoute />}>
+                    <Route path="/:schoolSlug/vendor/dashboard" element={<FeatureRoute feature="vendorManagementEnabled"><VendorDashboard /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/offer-letter" element={<FeatureRoute feature="vendorManagementEnabled"><VendorOfferLetterPage /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />
+                  </Route>
+                  {/* Vendor full-screen views — own layout */}
+                  <Route path="/:schoolSlug/vendor/form/:formId" element={<FeatureRoute feature="vendorManagementEnabled"><VendorFormView /></FeatureRoute>} />
+                  <Route path="/:schoolSlug/vendor/offer-letter/view" element={<FeatureRoute feature="vendorManagementEnabled"><VendorOfferLetterFormView /></FeatureRoute>} />
                   {/* Survey respond/view — inside SubdomainGuard for SPA navigation; anonymous access handled by SubdomainGuard */}
                   <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
                   <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />
@@ -259,6 +281,8 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/offer-letters" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterManagement /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/offer-letters/review" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReview /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/offer-letters/review/:offerId" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReviewDetail /></PermissionRoute></FeatureRoute>} />
+                    {/* Admin vendor management */}
+                    <Route path="/:schoolSlug/admin/vendors" element={<FeatureRoute feature="vendorManagementEnabled"><PermissionRoute permission="vendor_vendors"><VendorManagement /></PermissionRoute></FeatureRoute>} />
                     {/* Admin own offer letter (first-login gate) */}
                     <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
                     {/* Admin self-service: unified forms & documents */}

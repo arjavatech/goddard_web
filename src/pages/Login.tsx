@@ -100,11 +100,14 @@ export function Login() {
     const role = userData.role?.toLowerCase();
     const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
     const isEmployee = role === 'employee';
+    const isVendor = role === 'vendor';
 
     const defaultPath = isAdmin
       ? `/${userSubdomain}/admin`
       : isEmployee
       ? `/${userSubdomain}/employee/dashboard`
+      : isVendor
+      ? `/${userSubdomain}/vendor/dashboard`
       : `/${userSubdomain}/dashboard`;
 
     const forceRoleHome = sessionStorage.getItem('post_logout_login') === 'true';
@@ -117,8 +120,14 @@ export function Login() {
     if (redirectTo) {
       const isAdminPath = redirectTo.includes('/admin');
       const isEmployeePath = redirectTo.includes('/employee');
-      const isParentPath = !isAdminPath && !isEmployeePath;
-      if ((isAdmin && !isAdminPath) || (isEmployee && !isEmployeePath) || (!isAdmin && !isEmployee && !isParentPath)) {
+      const isVendorPath = redirectTo.includes('/vendor');
+      const isParentPath = !isAdminPath && !isEmployeePath && !isVendorPath;
+      if (
+        (isAdmin && !isAdminPath) ||
+        (isEmployee && !isEmployeePath) ||
+        (isVendor && !isVendorPath) ||
+        (!isAdmin && !isEmployee && !isVendor && !isParentPath)
+      ) {
         redirectTo = null;
       }
     }

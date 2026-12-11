@@ -391,7 +391,7 @@ export function ParentManagement() {
       hideInCardBody: true,
       cell: (parent) => (
         <div className="flex items-center gap-2 justify-end">
-          {userData?.role?.toLowerCase() === 'superadmin' && (
+          {userData?.role?.toLowerCase() === 'superadmin' && parent.signupStatus === 'Signed' && (
             <Button
               variant="outline"
               size="sm"
@@ -1110,7 +1110,7 @@ export function ParentManagement() {
                       </div>
                       
                       <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {userData?.role?.toLowerCase() === 'superadmin' && (
+                        {userData?.role?.toLowerCase() === 'superadmin' && parent.signupStatus === 'Signed' && (
                           <Button
                             variant="outline"
                             size="sm"

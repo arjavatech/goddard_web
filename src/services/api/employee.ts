@@ -577,15 +577,35 @@ export async function fetchAdminUsers(schoolId: string): Promise<{ id: string; f
   }));
 }
 
-export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; memberType: 'employee' | 'admin' }[]> {
+export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; memberType: 'employee' | 'admin' | 'vendor' }[]> {
   const data = await authedFetch({ method: 'GET', url: `/school-members?school_id=${schoolId}` }, z.array(z.any()));
   return (data as any[]).map(u => ({
     id: u.id as string,
     firstName: (u.first_name || '') as string,
     lastName: (u.last_name || '') as string,
     email: (u.email || '') as string,
-    memberType: (u.member_type || 'employee') as 'employee' | 'admin',
+    memberType: (u.member_type || 'employee') as 'employee' | 'admin' | 'vendor',
   }));
+}
+
+export async function assignFormToVendor(
+  vendorId: string,
+  formTemplateId: string,
+  schoolId: string,
+): Promise<EmployeeFormAssignment> {
+  const data = await authedFetch(
+    {
+      method: 'POST',
+      url: '/vendor-employee-form-assignments',
+      body: {
+        vendor_id: vendorId,
+        employee_form_template_id: formTemplateId,
+        school_id: schoolId,
+      },
+    },
+    z.any(),
+  );
+  return mapAssignment(data);
 }
 
 export async function assignFormToAdmin(
