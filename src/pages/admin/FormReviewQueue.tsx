@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Pagination, MobilePagination } from '../../components/ui/pagination';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
 import { BulkActionBar } from '../../components/ui/BulkActionBar';
+import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
@@ -44,8 +45,6 @@ export function FormReviewQueue({ kind }: Props) {
   const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkApproveYear, setBulkApproveYear] = useState('');
-  const [bulkApproveFormName, setBulkApproveFormName] = useState('');
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
 
@@ -104,17 +103,17 @@ export function FormReviewQueue({ kind }: Props) {
   const setViewMode = (next: 'table' | 'card') => { setView(next); localStorage.setItem(storageKey, next); };
   const handleSelectAll = (checked: boolean) => setSelectedIds(checked ? paginatedItems.map(r => r.assignmentId) : []);
   const handleToggleRow = (id: string, checked: boolean) => setSelectedIds(prev => checked ? [...new Set([...prev, id])] : prev.filter(x => x !== id));
-  const handleBulkApprove = async () => {
+  const handleBulkApprove = async (data: { formAcademicYear?: string; approvedFormName: string }) => {
     if (!schoolId || !selectedIds.length) return;
     setIsBulkLoading(true);
     try {
       if (kind === 'employee') {
         await bulkReviewEmployeeFormAssignments(schoolId, selectedIds, 'approved');
       } else {
-        await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'approved', undefined, bulkApproveYear || undefined, bulkApproveFormName || undefined);
+        await bulkReviewStudentFormAssignments(schoolId, selectedIds, 'approved', undefined, data.formAcademicYear || undefined, data.approvedFormName || undefined);
       }
       setItems(prev => prev.filter(r => !selectedIds.includes(r.assignmentId)));
-      setSelectedIds([]); setBulkApproveOpen(false); setBulkApproveYear(''); setBulkApproveFormName('');
+      setSelectedIds([]); setBulkApproveOpen(false);
     } finally { setIsBulkLoading(false); }
   };
   const handleBulkReject = async () => {
@@ -156,27 +155,26 @@ export function FormReviewQueue({ kind }: Props) {
   if (loading && allItems.length === 0) return (<div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto"><div className="text-center animate-pulse"><div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" /><p className="text-slate-500 text-sm font-semibold">Loading forms to review...</p></div></div>);
 
   return (<>
-    {bulkApproveOpen && (
+    {bulkApproveOpen && kind === 'student' && (
+      <ApproveFormModal
+        open={bulkApproveOpen}
+        onClose={() => setBulkApproveOpen(false)}
+        onConfirm={handleBulkApprove}
+        isEmployee={false}
+        formTemplateName="Selected Forms"
+        personName={`${selectedIds.length} Student${selectedIds.length !== 1 ? 's' : ''}`}
+        isEditable={true}
+        isSubmitting={isBulkLoading}
+      />
+    )}
+    {bulkApproveOpen && kind === 'employee' && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
         <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
           <h2 className="text-base font-extrabold text-slate-900">Approve {selectedIds.length} Form{selectedIds.length !== 1 ? 's' : ''}</h2>
-          {kind === 'student' ? (
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Academic Year (optional)</label>
-                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. 2024-2025" value={bulkApproveYear} onChange={e => setBulkApproveYear(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Form Name (optional)</label>
-                <input className="w-full border border-slate-200 rounded-xl px-3 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="e.g. Signed Registration Form" value={bulkApproveFormName} onChange={e => setBulkApproveFormName(e.target.value)} />
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500">The approved name will be generated as: <span className="font-semibold text-slate-700">[Form Name] – [Employee Name]</span></p>
-          )}
+          <p className="text-sm text-slate-500">The approved name will be generated as: <span className="font-semibold text-slate-700">[Form Name] – [Employee Name]</span></p>
           <div className="flex gap-3 justify-end">
             <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkApproveOpen(false)} disabled={isBulkLoading}>Cancel</Button>
-            <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove()} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
+            <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => void handleBulkApprove({ approvedFormName: '' })} disabled={isBulkLoading}>{isBulkLoading ? 'Approving...' : 'Approve'}</Button>
           </div>
         </div>
       </div>

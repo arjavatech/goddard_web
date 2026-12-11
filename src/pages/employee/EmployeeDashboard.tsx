@@ -179,7 +179,7 @@ function DocDetailsModal({ doc, history, isHistoryLoading, onClose, onUpload, is
                 </div>
               )}
             </div>
-            {url && (
+            {url && status !== 'rejected' && (
               <div className="flex gap-2">
                 <Button variant="outline" disabled={isModalDownloading || isModalPrinting}
                   onClick={async () => {
