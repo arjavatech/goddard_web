@@ -122,7 +122,7 @@ export async function fetchUserContext(): Promise<UserContext> {
     const result: UserContext = {
       role: data.role,
       schoolId: data.school_id || data.schoolId || null,
-      parentId: data.parent_id || data.parentId || data.user_id || data.userId || null,
+      parentId: data.parent_id || data.parentId || null,
       email: data.email,
       firstName: data.first_name || data.firstName,
       lastName: data.last_name || data.lastName,

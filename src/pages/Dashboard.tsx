@@ -220,6 +220,12 @@ export function Dashboard() {
       return;
     }
 
+    const parentRoles = ['parent', 'primary-parent', 'secondary-parent'];
+    if (!parentRoles.includes(userData.role?.toLowerCase() ?? '')) {
+      setLoading(false);
+      return;
+    }
+
     const parentId = userData.parentId || user?.id;
     if (!parentId) {
       setError('Parent ID not available.');
