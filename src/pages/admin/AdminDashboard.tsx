@@ -7,7 +7,7 @@ import { PageLoader } from '../../components/ui/page-loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 
-import { fetchDashboardMetrics, createFormTemplate, inviteParent, fetchClassrooms, createClassroom, fetchParentDetails } from '../../services/api/admin';
+import { fetchDashboardMetrics, createFormTemplate, uploadFormTemplatePdf, inviteParent, fetchClassrooms, createClassroom, fetchParentDetails } from '../../services/api/admin';
 import { EmployeeService } from '../../services/api/employee';
 import { useToast } from '../../contexts/ToastContext';
 import { useNavigate } from 'react-router-dom';
@@ -45,6 +45,8 @@ export function AdminDashboard() {
   const [formName, setFormName] = useState('');
   const [formLink, setFormLink] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
+  const [formStatus, setFormStatus] = useState<string>('school_default');
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [isAddingForm, setIsAddingForm] = useState(false);
   const [hasTriedAddFormSubmit, setHasTriedAddFormSubmit] = useState(false);
@@ -161,6 +163,8 @@ export function AdminDashboard() {
     setFormName('');
     setFormLink('');
     setFormDueDate('');
+    setFormStatus('school_default');
+    setPdfFile(null);
     setFormErrors({});
     setHasTriedAddFormSubmit(false);
   };
@@ -190,7 +194,8 @@ export function AdminDashboard() {
     try {
       if (!schoolId) return;
 
-      await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate);
+      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus);
+      if (pdfFile) await uploadFormTemplatePdf(created.id, schoolId, pdfFile);
 
       setIsAddDialogOpen(false);
       resetAddFormState();
@@ -912,8 +917,12 @@ export function AdminDashboard() {
           setFormName={setFormName}
           formLink={formLink}
           setFormLink={setFormLink}
+          formStatus={formStatus}
+          setFormStatus={(value) => setFormStatus(value as string)}
           formDueDate={formDueDate}
           setFormDueDate={setFormDueDate}
+          pdfFile={pdfFile}
+          setPdfFile={setPdfFile}
           formErrors={formErrors}
           setFormErrors={setFormErrors}
           isSubmitting={isAddingForm}
