@@ -286,4 +286,12 @@ export const OfferLetterService = {
     );
     return data.url;
   },
+
+  async markViewedById(offerId: string): Promise<{ prefillUrl: string }> {
+    const { apiBaseUrl } = await import('../../config/env');
+    const res = await fetch(`${apiBaseUrl}/offer-letters/${offerId}/mark-viewed`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to load offer letter');
+    const data = await res.json();
+    return { prefillUrl: data.prefill_url };
+  },
 };

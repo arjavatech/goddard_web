@@ -39,6 +39,7 @@ import { ParentHelpCenter } from './pages/ParentHelpCenter';
 import { ParentFormView } from './pages/ParentFormView';
 import { CSVUploadPage as AdminCSVUploadPage } from './pages/admin/CSVUploadPage';
 import { NotFound } from './pages/NotFound';
+import OfferLetterPublicView from './pages/OfferLetterPublicView';
 // SuperAdmin pages
 import { SuperAdminDashboard } from './pages/superadmin/SuperAdminDashboard';
 import { SchoolManagement } from './pages/superadmin/SchoolManagement';
@@ -325,6 +326,9 @@ export function AppRouter() {
                   <Route path="/superadmin-arjava/expenses" element={<SuperAdminExpenses />} />
                   <Route path="/superadmin-arjava/settings" element={<Settings />} />
                 </Route>
+
+                {/* Public offer letter redirect — marks viewed then redirects to Fillout */}
+                <Route path="/offer-letter/view/:offerId" element={<OfferLetterPublicView />} />
 
                 {/* 404 Catch-all */}
                 <Route path="*" element={<NotFound />} />
