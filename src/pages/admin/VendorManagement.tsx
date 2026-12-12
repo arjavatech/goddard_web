@@ -19,20 +19,7 @@ import { Search, Plus, Edit, Trash2, Eye, MoreHorizontal, Users, UserCheck, Filt
 import { useNavigate } from 'react-router-dom';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
 
-const OFFER_STATUS_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  pending_offer: 'Offer Sent',
-  offer_sent: 'Offer Sent',
-  viewed: 'Viewed',
-  vendor_signed: 'Awaiting Approval',
-  offer_accepted: 'Awaiting Approval',
-  offer_rejected: 'Offer Rejected',
-  rejected: 'Offer Rejected',
-  manually_uploaded: 'Uploaded',
-};
-
-function getVendorStatusLabel(v: { status: string; isVerified?: boolean; offerStatus?: string | null }): string {
-  if (v.offerStatus && OFFER_STATUS_LABELS[v.offerStatus]) return OFFER_STATUS_LABELS[v.offerStatus];
+function getVendorStatusLabel(v: { status: string; isVerified?: boolean }): string {
   if (v.status === 'active' && !v.isVerified) return 'Pending';
   return v.status === 'active' ? 'Active' : 'Inactive';
 }
@@ -95,7 +82,7 @@ export function VendorManagement() {
 
   const statusFilterOptions = useMemo(() => {
     const seenLabels = new Set(vendors.map(getVendorStatusLabel));
-    const order = ['Active', 'Pending', 'Inactive', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Approval', 'Offer Rejected', 'Uploaded'];
+    const order = ['Active', 'Pending', 'Inactive'];
     return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
   }, [vendors]);
 
@@ -188,20 +175,7 @@ export function VendorManagement() {
     }
   };
 
-  function offerStatusClass(offerStatus: string): string {
-    if (offerStatus === 'draft') return 'bg-slate-100 text-slate-600 border-slate-200';
-    if (offerStatus === 'manually_uploaded') return 'bg-slate-100 text-slate-600 border-slate-200';
-    if (offerStatus === 'offer_sent' || offerStatus === 'pending_offer' || offerStatus === 'viewed') return 'bg-amber-50 text-amber-700 border-amber-200';
-    if (offerStatus === 'vendor_signed' || offerStatus === 'offer_accepted' || offerStatus === 'employee_signed') return 'bg-blue-50 text-blue-700 border-blue-200';
-    if (offerStatus === 'approved' || offerStatus === 'active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (offerStatus === 'offer_rejected' || offerStatus === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
-    return 'bg-slate-100 text-slate-600 border-slate-200';
-  }
-
   function renderStatusBadge(v: Vendor) {
-    if (v.offerStatus && OFFER_STATUS_LABELS[v.offerStatus]) {
-      return <Badge variant="outline" className={`text-[10px] font-bold rounded-full px-2.5 py-0.5 ${offerStatusClass(v.offerStatus)}`}>{OFFER_STATUS_LABELS[v.offerStatus]}</Badge>;
-    }
     return <Badge variant={v.status === 'active' && v.isVerified ? 'success' : 'secondary'} className={v.status === 'active' && !v.isVerified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5'}>{v.status === 'active' && v.isVerified ? 'Active' : v.status === 'active' ? 'Pending' : 'Inactive'}</Badge>;
   }
 

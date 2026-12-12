@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  FileText, Home, LogOut, Menu, X, UserCog
+  Home, LogOut, Menu, X, UserCog
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -18,21 +18,17 @@ import { VendorService } from '../../services/api/vendor';
 
 interface VendorLayoutProps { children: ReactNode; }
 
-const OFFER_PENDING_STATUSES = ['pending_offer', 'draft', 'offer_sent', 'viewed', 'vendor_signed', 'offer_accepted', 'offer_rejected'];
-const OFFER_TERMINAL_STATUSES = ['rejected'];
-
 export function VendorLayout({ children }: VendorLayoutProps) {
   const activeNavRef = useRef<HTMLAnchorElement>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [vendorOfferStatus, setVendorOfferStatus] = useState<string | null | undefined>(undefined);
   const [isVendorActive, setIsVendorActive] = useState<boolean | undefined>(undefined);
 
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut } = useAuth();
-  const { userData, schoolName, schoolSubdomain, schoolFeatures, isReady } = useUserContext();
+  const { userData, schoolName, schoolSubdomain, isReady } = useUserContext();
   const { isImpersonating } = useImpersonation();
 
   const handleLogout = async () => {
@@ -63,49 +59,32 @@ export function VendorLayout({ children }: VendorLayoutProps) {
     if (!isReady || !userData?.schoolId) return;
     VendorService.fetchCurrentVendor(userData.schoolId)
       .then(vendor => {
-        setVendorOfferStatus(vendor.offerStatus ?? null);
         setIsVendorActive(vendor.status === 'active');
       })
       .catch(() => {
-        setVendorOfferStatus(null);
         setIsVendorActive(true);
       });
   }, [isReady, userData?.schoolId]);
 
   const currentPath = location.pathname.replace(/^\/[^/]+(?=\/vendor|\/profile)/, '');
   const schoolPrefix = `/${schoolSubdomain || 'goddard'}`;
-  const isOfferPending = vendorOfferStatus != null && OFFER_PENDING_STATUSES.includes(vendorOfferStatus) && isVendorActive !== true;
-
-  useEffect(() => {
-    if (vendorOfferStatus === undefined) return;
-    if (!isOfferPending) return;
-    if (currentPath === '/vendor/offer-letter') return;
-    navigate(`${schoolPrefix}/vendor/offer-letter`, { replace: true });
-  }, [vendorOfferStatus, isOfferPending, currentPath, schoolPrefix, navigate]);
 
   const isNavItemActive = (normalizedItemPath: string) => {
     if (normalizedItemPath === '/vendor/dashboard') return currentPath === '/vendor/dashboard';
     return currentPath === normalizedItemPath || currentPath.startsWith(normalizedItemPath + '/');
   };
 
-  const hasOfferStatus = schoolFeatures.vendorManagementEnabled === true;
-
-  const offerOnlyItems: Array<{ icon: React.ReactNode; label: string; path: string }> = [
-    { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/vendor/offer-letter` },
-  ];
-
-  const fullItems = [
+  const navItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/vendor/dashboard` },
-    ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/vendor/offer-letter` }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/vendor/profile` },
   ];
 
-  const navGroups = [{ label: 'Workspace', items: isOfferPending ? offerOnlyItems : fullItems }];
+  const navGroups = [{ label: 'Workspace', items: navItems }];
 
   const initials = userData?.firstName && userData?.lastName
     ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase() : 'VND';
 
-  if (!isReady || vendorOfferStatus === undefined) {
+  if (!isReady || isVendorActive === undefined) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loading size="md" message="Loading portal…" />
@@ -113,9 +92,7 @@ export function VendorLayout({ children }: VendorLayoutProps) {
     );
   }
 
-  const isDeactivated =
-    isVendorActive === false &&
-    (vendorOfferStatus == null || OFFER_TERMINAL_STATUSES.includes(vendorOfferStatus ?? ''));
+  const isDeactivated = isVendorActive === false;
 
   if (isDeactivated) {
     return (
@@ -125,11 +102,7 @@ export function VendorLayout({ children }: VendorLayoutProps) {
             <span className="text-3xl">🔒</span>
           </div>
           <h2 className="text-lg font-bold text-slate-900">Account Deactivated</h2>
-          <p className="text-sm text-slate-500">
-            {vendorOfferStatus != null
-              ? 'This offer has been declined or rejected. Please contact your school administrator.'
-              : 'Your account has been deactivated. Please contact your school administrator.'}
-          </p>
+          <p className="text-sm text-slate-500">Your account has been deactivated. Please contact your school administrator.</p>
           <button onClick={() => { signOut(); navigate('/'); }} className="text-xs text-slate-400 hover:text-slate-600 underline">Sign out</button>
         </div>
       </div>

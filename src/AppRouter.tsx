@@ -107,8 +107,6 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 // Vendor pages
 import { VendorLayout } from './pages/vendor/VendorLayout';
 import { VendorDashboard } from './pages/vendor/VendorDashboard';
-import { VendorOfferLetterPage } from './pages/vendor/VendorOfferLetterPage';
-import { VendorOfferLetterFormView } from './pages/vendor/VendorOfferLetterFormView';
 import { VendorFormView } from './pages/vendor/VendorFormView';
 import { VendorManagement } from './pages/admin/VendorManagement';
 
@@ -209,12 +207,10 @@ export function AppRouter() {
                   {/* Vendor portal pages — shared sidebar layout */}
                   <Route element={<VendorLayoutRoute />}>
                     <Route path="/:schoolSlug/vendor/dashboard" element={<FeatureRoute feature="vendorManagementEnabled"><VendorDashboard /></FeatureRoute>} />
-                    <Route path="/:schoolSlug/vendor/offer-letter" element={<FeatureRoute feature="vendorManagementEnabled"><VendorOfferLetterPage /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />
                   </Route>
                   {/* Vendor full-screen views — own layout */}
                   <Route path="/:schoolSlug/vendor/form/:formId" element={<FeatureRoute feature="vendorManagementEnabled"><VendorFormView /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/vendor/offer-letter/view" element={<FeatureRoute feature="vendorManagementEnabled"><VendorOfferLetterFormView /></FeatureRoute>} />
                   {/* Survey respond/view — inside SubdomainGuard for SPA navigation; anonymous access handled by SubdomainGuard */}
                   <Route path="/:schoolSlug/surveys/:surveyId/respond" element={<SurveyRespond />} />
                   <Route path="/:schoolSlug/surveys/:surveyId/my-response" element={<SurveyResponseView />} />

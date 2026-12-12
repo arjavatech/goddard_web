@@ -15,8 +15,6 @@ export type Vendor = {
   schoolId: string;
   status: 'active' | 'inactive';
   isVerified?: boolean;
-  offerStatus?: string | null;
-  offerLetterCustomFields?: Record<string, any>;
 };
 
 export type VendorFormTemplate = {
@@ -69,45 +67,6 @@ export type AssignVendorFormToSchoolResponse = {
   newlyAssigned: number;
 };
 
-export type VendorOfferLetterStatus =
-  | 'draft'
-  | 'offer_sent'
-  | 'viewed'
-  | 'vendor_signed'
-  | 'offer_accepted'
-  | 'offer_rejected'
-  | 'approved'
-  | 'active'
-  | 'rejected';
-
-export type VendorOfferLetter = {
-  id: string;
-  schoolId: string;
-  vendorId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  customFields?: Record<string, string>;
-  filloutFormId?: string;
-  prefillUrl?: string;
-  filloutSubmissionId?: string;
-  filloutEditLink?: string;
-  filloutPdfLink?: string;
-  status: VendorOfferLetterStatus;
-  sentAt?: string;
-  vendorRespondedAt?: string;
-  vendorRejectionReason?: string;
-  adminReviewedAt?: string;
-  adminRejectionReason?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  isCurrent?: boolean;
-  isManuallyUploaded?: boolean;
-  manuallyUploadedPdfUrl?: string;
-  role?: string;
-};
-
 // ─── Mappers ─────────────────────────────────────────────────────────────────
 
 function mapVendor(raw: any): Vendor {
@@ -124,8 +83,6 @@ function mapVendor(raw: any): Vendor {
     schoolId: raw.school_id ?? '',
     status: raw.is_active !== false ? 'active' : 'inactive',
     isVerified: raw.is_verified ?? undefined,
-    offerStatus: raw.offer_status ?? null,
-    offerLetterCustomFields: raw.offer_letter_custom_fields ?? undefined,
   };
 }
 
@@ -175,36 +132,6 @@ function mapVendorFormAssignment(raw: any): VendorFormAssignment {
   };
 }
 
-function mapVendorOfferLetter(raw: any): VendorOfferLetter {
-  return {
-    id: raw.id ?? '',
-    schoolId: raw.school_id ?? '',
-    vendorId: raw.vendor_id ?? '',
-    firstName: raw.first_name ?? '',
-    lastName: raw.last_name ?? '',
-    email: raw.email ?? '',
-    phone: raw.phone ?? undefined,
-    customFields: raw.custom_fields ?? undefined,
-    filloutFormId: raw.fillout_form_id ?? undefined,
-    prefillUrl: raw.prefill_url ?? undefined,
-    filloutSubmissionId: raw.fillout_submission_id ?? undefined,
-    filloutEditLink: raw.fillout_edit_link ?? undefined,
-    filloutPdfLink: raw.fillout_pdf_link ?? undefined,
-    status: raw.status ?? 'draft',
-    sentAt: raw.sent_at ?? undefined,
-    vendorRespondedAt: raw.vendor_responded_at ?? undefined,
-    vendorRejectionReason: raw.vendor_rejection_reason ?? undefined,
-    adminReviewedAt: raw.admin_reviewed_at ?? undefined,
-    adminRejectionReason: raw.admin_rejection_reason ?? undefined,
-    createdAt: raw.created_at ?? undefined,
-    updatedAt: raw.updated_at ?? undefined,
-    isCurrent: raw.is_current ?? true,
-    isManuallyUploaded: raw.is_manually_uploaded ?? false,
-    manuallyUploadedPdfUrl: raw.manually_uploaded_pdf_url ?? undefined,
-    role: raw.role ?? 'vendor',
-  };
-}
-
 // ─── Vendor Service ───────────────────────────────────────────────────────────
 
 export const VendorService = {
@@ -246,7 +173,7 @@ export const VendorService = {
     vendorType?: string;
     joinedOn?: string;
     schoolId: string;
-  }): Promise<{ vendorId: string; userId: string; inviteId: string; emailSent: boolean; message: string; offerLetterRequired?: boolean; offerLetterSent?: boolean }> {
+  }): Promise<{ vendorId: string; userId: string; inviteId: string; emailSent: boolean; message: string }> {
     const data = await authedFetch(
       {
         method: 'POST',
@@ -270,8 +197,6 @@ export const VendorService = {
       inviteId: data.invite_id,
       emailSent: data.email_sent,
       message: data.message,
-      offerLetterRequired: data.offer_letter_required ?? false,
-      offerLetterSent: data.offer_letter_sent ?? undefined,
     };
   },
 
@@ -577,214 +502,3 @@ export async function hardDeleteVendorFormAssignment(assignmentId: string, schoo
   }, z.any());
 }
 
-// ─── Vendor Offer Letter Service ──────────────────────────────────────────────
-
-export type VendorOfferLetterField = {
-  id: string;
-  label: string;
-  type: 'text' | 'number' | 'date';
-  filloutParam: string;
-  required: boolean;
-};
-
-export type CreateVendorOfferLetterRequest = {
-  schoolId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  customFields?: Record<string, string>;
-};
-
-export type UpdateVendorOfferLetterRequest = Partial<Omit<CreateVendorOfferLetterRequest, 'schoolId'>>;
-
-export type AdminVendorReviewRequest = {
-  approved: boolean;
-  rejectionReason?: string;
-};
-
-export const VendorOfferLetterService = {
-  async createOfferLetter(vendorId: string, req: CreateVendorOfferLetterRequest): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: `/vendors/${vendorId}/offer-letter`,
-        body: {
-          school_id: req.schoolId,
-          first_name: req.firstName,
-          last_name: req.lastName,
-          email: req.email,
-          phone: req.phone,
-          custom_fields: req.customFields && Object.keys(req.customFields).length > 0 ? req.customFields : undefined,
-        },
-      },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async updateOfferLetter(vendorId: string, schoolId: string, req: UpdateVendorOfferLetterRequest): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      {
-        method: 'PATCH',
-        url: `/vendors/${vendorId}/offer-letter?school_id=${schoolId}`,
-        body: {
-          first_name: req.firstName,
-          last_name: req.lastName,
-          phone: req.phone,
-          custom_fields: req.customFields && Object.keys(req.customFields).length > 0 ? req.customFields : undefined,
-        },
-      },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async getOfferLetter(vendorId: string, schoolId: string): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      { method: 'GET', url: `/vendors/${vendorId}/offer-letter?school_id=${schoolId}` },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async sendOfferLetter(vendorId: string, schoolId: string): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      { method: 'POST', url: `/vendors/${vendorId}/offer-letter/send?school_id=${schoolId}` },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async resendOfferLetter(vendorId: string, schoolId: string): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      { method: 'POST', url: `/vendors/${vendorId}/offer-letter/resend?school_id=${schoolId}` },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async markViewed(vendorId: string, schoolId: string): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      { method: 'POST', url: `/vendors/${vendorId}/offer-letter/view?school_id=${schoolId}` },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async adminReviewOffer(vendorId: string, schoolId: string, req: AdminVendorReviewRequest): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: `/vendors/${vendorId}/offer-letter/review?school_id=${schoolId}`,
-        body: { approved: req.approved, rejection_reason: req.rejectionReason },
-      },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async listOfferLetters(schoolId: string): Promise<VendorOfferLetter[]> {
-    const data = await authedFetch(
-      { method: 'GET', url: `/vendor-offer-letters?school_id=${schoolId}` },
-      z.array(z.any()),
-    );
-    return data.map(mapVendorOfferLetter);
-  },
-
-  async getOfferLetterHistory(vendorId: string, schoolId: string): Promise<VendorOfferLetter[]> {
-    const data = await authedFetch(
-      { method: 'GET', url: `/vendors/${vendorId}/offer-letter/history?school_id=${schoolId}` },
-      z.array(z.any()),
-    );
-    return data.map(mapVendorOfferLetter);
-  },
-
-  async inviteWithOfferLetter(params: {
-    schoolId: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone?: string;
-    vendorType?: string;
-    joinedOn?: string;
-    customFields?: Record<string, string>;
-  }): Promise<{ vendorId: string; userId: string; offerLetterId: string; offerSent: boolean; message: string }> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: '/vendors/invite-with-offer-letter',
-        body: {
-          school_id: params.schoolId,
-          first_name: params.firstName,
-          last_name: params.lastName,
-          email: params.email,
-          phone: params.phone,
-          vendor_type: params.vendorType,
-          joined_on: params.joinedOn,
-          custom_fields: params.customFields && Object.keys(params.customFields).length > 0 ? params.customFields : undefined,
-        },
-      },
-      z.any(),
-    );
-    return {
-      vendorId: data.vendor_id,
-      userId: data.user_id,
-      offerLetterId: data.offer_letter_id,
-      offerSent: data.offer_sent,
-      message: data.message,
-    };
-  },
-
-  async uploadOfferLetterIntent(vendorId: string, schoolId: string, contentType: string, fileSizeBytes: number): Promise<{ storageKey: string; uploadUrl: string; expiresInSeconds: number }> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: `/vendors/${vendorId}/offer-letter/manual-upload-intent`,
-        body: { school_id: schoolId, content_type: contentType, file_size_bytes: fileSizeBytes },
-      },
-      z.any(),
-    );
-    return { storageKey: data.storage_key, uploadUrl: data.upload_url, expiresInSeconds: data.expires_in_seconds };
-  },
-
-  async uploadOfferLetterComplete(vendorId: string, schoolId: string, storageKey: string, fileSizeBytes: number): Promise<VendorOfferLetter> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: `/vendors/${vendorId}/offer-letter/manual-upload-complete`,
-        body: { school_id: schoolId, storage_key: storageKey, file_size_bytes: fileSizeBytes },
-      },
-      z.any(),
-    );
-    return mapVendorOfferLetter(data);
-  },
-
-  async getOfferLetterManualPdfUrl(vendorId: string, schoolId: string): Promise<string> {
-    const data = await authedFetch(
-      { method: 'GET', url: `/vendors/${vendorId}/offer-letter/manual-pdf-url?school_id=${schoolId}` },
-      z.any(),
-    );
-    return data.url;
-  },
-
-  async getMyManualPdfUrl(schoolId: string): Promise<string> {
-    const data = await authedFetch(
-      { method: 'GET', url: `/vendors/me/offer-letter/manual-pdf-url?school_id=${schoolId}` },
-      z.any(),
-    );
-    return data.url;
-  },
-
-  async updateConfig(schoolId: string, filloutFormId?: string, fields?: VendorOfferLetterField[]): Promise<void> {
-    await authedFetch({
-      method: 'PATCH',
-      url: '/vendor-offer-letters/config',
-      body: {
-        school_id: schoolId,
-        ...(filloutFormId !== undefined ? { fillout_form_id: filloutFormId } : {}),
-        ...(fields !== undefined ? { offer_letter_fields: fields } : {}),
-      },
-    }, z.any());
-  },
-};

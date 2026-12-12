@@ -6,9 +6,8 @@ import { PhoneInput, validatePhoneNumber } from '../ui/phone-input';
 import { useToast } from '../../contexts/ToastContext';
 import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetterField } from '../../services/api/offerLetter';
-import { VendorOfferLetterService } from '../../services/api/vendor';
 import { PERMISSION_GROUPS } from '../../constants/permissions';
-import { UserCircle, Shield, Briefcase } from 'lucide-react';
+import { UserCircle, Shield } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -18,7 +17,7 @@ interface Props {
   onSuccess: () => void;
 }
 
-type Role = 'employee' | 'admin' | 'vendor';
+type Role = 'employee' | 'admin';
 
 // Steps: 0=role, 1=info, 2=permissions (admin only), 3=custom fields (if any)
 // For employee: 0 → 1 → [3 if custom fields]
@@ -27,7 +26,6 @@ type Role = 'employee' | 'admin' | 'vendor';
 export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLetterFields, onSuccess }: Props) {
   const { showToast } = useToast();
   const { schoolFeatures } = useUserContext();
-  const vendorManagementEnabled = schoolFeatures?.vendorManagementEnabled ?? false;
 
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<Role>('employee');
@@ -117,34 +115,19 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
           .filter(([, v]) => v !== null && (v as string).trim() !== '') as [string, string][]
       );
       const mergedCustomFields = { ...customFields, ...autoFields };
-      let offerSent = false;
-      if (role === 'vendor') {
-        const result = await VendorOfferLetterService.inviteWithOfferLetter({
-          schoolId,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          email: email.trim(),
-          phone: phone.trim() || undefined,
-          vendorType: employeeType || undefined,
-          joinedOn: joinedOn || undefined,
-          customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
-        });
-        offerSent = result.offerSent;
-      } else {
-        const result = await OfferLetterService.inviteWithOfferLetter({
-          schoolId,
-          role,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          email: email.trim(),
-          phone: phone.trim() || undefined,
-          employeeType: role === 'employee' ? employeeType : undefined,
-          joinedOn: joinedOn || undefined,
-          permissions: role === 'admin' ? permissions : undefined,
-          customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
-        });
-        offerSent = result.offerSent;
-      }
+      const result = await OfferLetterService.inviteWithOfferLetter({
+        schoolId,
+        role,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        employeeType: role === 'employee' ? employeeType : undefined,
+        joinedOn: joinedOn || undefined,
+        permissions: role === 'admin' ? permissions : undefined,
+        customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
+      });
+      const offerSent = result.offerSent;
       showToast('success', offerSent
         ? 'Offer letter invitation sent successfully'
         : 'Person added — set a Form URL to send the offer letter');
@@ -197,10 +180,9 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
 
           {/* Step 0: Role selection */}
           {step === 0 && (
-            <div className={`grid gap-3 py-2 ${vendorManagementEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <div className="grid gap-3 py-2 grid-cols-2">
               {([
                 { r: 'employee' as Role, label: 'Employee', sub: 'Staff / teacher role', icon: <UserCircle className={`w-8 h-8 ${role === 'employee' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
-                ...(vendorManagementEnabled ? [{ r: 'vendor' as Role, label: 'Vendor', sub: 'External contractor', icon: <Briefcase className={`w-8 h-8 ${role === 'vendor' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> }] : []),
                 { r: 'admin' as Role, label: 'Admin', sub: 'Administrator role', icon: <Shield className={`w-8 h-8 ${role === 'admin' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
               ]).map(({ r, label, sub, icon }) => (
                 <button

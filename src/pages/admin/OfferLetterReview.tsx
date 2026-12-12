@@ -12,7 +12,6 @@ import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
 import { EmployeeService, type Employee } from '../../services/api/employee';
 import { fetchAdminUsers, type AdminUser } from '../../services/api/admin';
-import { VendorService, VendorOfferLetterService, type Vendor, type VendorOfferLetter } from '../../services/api/vendor';
 import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { InviteOfferLetterDialog } from '../../components/admin/InviteOfferLetterDialog';
@@ -27,7 +26,7 @@ type UntrackedRow = {
   firstName: string;
   lastName: string;
   email: string;
-  role: 'employee' | 'admin' | 'vendor';
+  role: 'employee' | 'admin';
 };
 
 
@@ -75,13 +74,11 @@ export function OfferLetterReview() {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const schoolId = userData?.schoolId ?? '';
   const offerLetterEnabled = userData?.schoolData?.features?.offerLetterEnabled ?? false;
-  const vendorManagementEnabled = userData?.schoolData?.features?.vendorManagementEnabled ?? false;
   const offerLetterFields: OfferLetterField[] = ((userData?.schoolData?.settings as any)?.offer_letter_fields) ?? [];
 
   const [offers, setOffers] = useState<OfferLetter[]>([]);
   const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
   const [allAdmins, setAllAdmins] = useState<AdminUser[]>([]);
-  const [allVendors, setAllVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -95,7 +92,6 @@ export function OfferLetterReview() {
   // ── Upload PDF ────────────────────────────────────────────────────────────
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetEmployeeId, setUploadTargetEmployeeId] = useState<string | null>(null);
-  const [uploadTargetIsVendor, setUploadTargetIsVendor] = useState(false);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
 
   // ── Invite ────────────────────────────────────────────────────────────────
@@ -118,28 +114,25 @@ export function OfferLetterReview() {
     if (!schoolId) return;
     setIsLoading(true);
     try {
-      const [offerData, empData, adminData, vendorData] = await Promise.all([
+      const [offerData, empData, adminData] = await Promise.all([
         OfferLetterService.listOfferLetters(schoolId),
         EmployeeService.fetchEmployees(schoolId),
         fetchAdminUsers(schoolId),
-        vendorManagementEnabled ? VendorService.fetchVendors(schoolId) : Promise.resolve<Vendor[]>([]),
       ]);
       setOffers(offerData);
       setAllEmployees(empData);
       setAllAdmins(adminData);
-      setAllVendors(vendorData);
     } catch {
       showToast('error', 'Failed to load offer letters');
     } finally {
       setIsLoading(false);
     }
-  }, [schoolId, vendorManagementEnabled, showToast]);
+  }, [schoolId, showToast]);
 
   useEffect(() => { loadOffers(); }, [loadOffers]);
 
-  const handleUploadPdfClick = (employeeId: string, isVendor = false) => {
+  const handleUploadPdfClick = (employeeId: string) => {
     setUploadTargetEmployeeId(employeeId);
-    setUploadTargetIsVendor(isVendor);
     uploadInputRef.current?.click();
   };
 
@@ -148,19 +141,11 @@ export function OfferLetterReview() {
     if (!file || !uploadTargetEmployeeId || !schoolId) return;
     setIsUploadingPdf(true);
     try {
-      if (uploadTargetIsVendor) {
-        const { storageKey, uploadUrl } = await VendorOfferLetterService.uploadOfferLetterIntent(
-          uploadTargetEmployeeId, schoolId, file.type, file.size,
-        );
-        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        await VendorOfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
-      } else {
-        const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
-          uploadTargetEmployeeId, schoolId, file.type, file.size,
-        );
-        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        await OfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
-      }
+      const { storageKey, uploadUrl } = await OfferLetterService.uploadOfferLetterIntent(
+        uploadTargetEmployeeId, schoolId, file.type, file.size,
+      );
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      await OfferLetterService.uploadOfferLetterComplete(uploadTargetEmployeeId, schoolId, storageKey, file.size);
       await loadOffers();
       showToast('success', 'PDF uploaded successfully');
     } catch {
@@ -168,7 +153,6 @@ export function OfferLetterReview() {
     } finally {
       setIsUploadingPdf(false);
       setUploadTargetEmployeeId(null);
-      setUploadTargetIsVendor(false);
       if (uploadInputRef.current) uploadInputRef.current.value = '';
     }
   };
@@ -183,33 +167,16 @@ export function OfferLetterReview() {
       ...allAdmins
         .filter(a => a.employee_id && !trackedIds.has(a.employee_id!))
         .map(a => ({ employeeId: a.employee_id!, firstName: a.first_name, lastName: a.last_name, email: a.email, role: 'admin' as const })),
-      ...allVendors
-        .filter(v => v.status === 'active' && !trackedIds.has(v.id))
-        .map(v => ({ employeeId: v.id, firstName: v.firstName, lastName: v.lastName, email: v.email, role: 'vendor' as const })),
     ];
-  }, [offers, allEmployees, allAdmins, allVendors]);
+  }, [offers, allEmployees, allAdmins]);
 
   const handleViewHistory = async (offer: OfferLetter) => {
     setHistoryEmployee(offer);
     setOfferHistory([]);
     setIsLoadingHistory(true);
     try {
-      if (offer.role === 'vendor') {
-        const history = await VendorOfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
-        setOfferHistory(history.map((vol: VendorOfferLetter): OfferLetter => ({
-          id: vol.id, schoolId: vol.schoolId, employeeId: vol.vendorId,
-          firstName: vol.firstName, lastName: vol.lastName, email: vol.email, phone: vol.phone,
-          customFields: vol.customFields, filloutFormId: vol.filloutFormId, prefillUrl: vol.prefillUrl,
-          filloutSubmissionId: vol.filloutSubmissionId, filloutEditLink: vol.filloutEditLink, filloutPdfLink: vol.filloutPdfLink,
-          status: vol.status as any, sentAt: vol.sentAt, adminReviewedAt: vol.adminReviewedAt,
-          adminRejectionReason: vol.adminRejectionReason, createdAt: vol.createdAt, updatedAt: vol.updatedAt,
-          isCurrent: vol.isCurrent, isManuallyUploaded: vol.isManuallyUploaded,
-          manuallyUploadedPdfUrl: vol.manuallyUploadedPdfUrl, role: 'vendor',
-        })));
-      } else {
-        const history = await OfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
-        setOfferHistory(history);
-      }
+      const history = await OfferLetterService.getOfferLetterHistory(offer.employeeId, schoolId);
+      setOfferHistory(history);
     } catch {
       showToast('error', 'Failed to load offer history');
     } finally {
@@ -221,11 +188,7 @@ export function OfferLetterReview() {
     if (!sendingOffer) return;
     setIsSending(true);
     try {
-      if (sendingOffer.role === 'vendor') {
-        await VendorOfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
-      } else {
-        await OfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
-      }
+      await OfferLetterService.sendOfferLetter(sendingOffer.employeeId, schoolId);
       showToast('success', 'Offer letter sent');
       setSendingOffer(null);
       loadOffers();
@@ -238,11 +201,7 @@ export function OfferLetterReview() {
 
   const handleResend = async (offer: OfferLetter) => {
     try {
-      if (offer.role === 'vendor') {
-        await VendorOfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
-      } else {
-        await OfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
-      }
+      await OfferLetterService.resendOfferLetter(offer.employeeId, schoolId);
       showToast('success', 'Offer letter resent');
     } catch (err: any) {
       showToast('error', err.message || 'Failed to resend');
@@ -253,17 +212,10 @@ export function OfferLetterReview() {
     if (!reviewOffer) return;
     setIsReviewing(true);
     try {
-      if (reviewOffer.offer.role === 'vendor') {
-        await VendorOfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
-          approved: reviewOffer.action === 'approve',
-          rejectionReason: rejectionReason.trim() || undefined,
-        });
-      } else {
-        await OfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
-          approved: reviewOffer.action === 'approve',
-          rejectionReason: rejectionReason.trim() || undefined,
-        });
-      }
+      await OfferLetterService.adminReviewOffer(reviewOffer.offer.employeeId, schoolId, {
+        approved: reviewOffer.action === 'approve',
+        rejectionReason: rejectionReason.trim() || undefined,
+      });
       showToast('success', reviewOffer.action === 'approve' ? 'Offer approved' : 'Offer rejected');
       setReviewOffer(null);
       setRejectionReason('');
@@ -314,11 +266,7 @@ export function OfferLetterReview() {
     return order.filter(l => seenLabels.has(l));
   }, [offers, untrackedRows]);
 
-  const roleOptions = useMemo(() => {
-    const roles = ['employee', 'admin'];
-    if (vendorManagementEnabled) roles.push('vendor');
-    return roles;
-  }, [vendorManagementEnabled]);
+  const roleOptions = ['employee', 'admin'];
 
   const OFFER_SORT_OPTIONS: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
@@ -510,11 +458,9 @@ export function OfferLetterReview() {
                       <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         row.role === 'admin'
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : row.role === 'vendor'
-                          ? 'bg-teal-50 text-teal-700 border-teal-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
-                        {row.role === 'admin' ? 'Admin' : row.role === 'vendor' ? 'Vendor' : 'Employee'}
+                        {row.role === 'admin' ? 'Admin' : 'Employee'}
                       </span>
                     </td>
                     <td className="py-4 px-4">
@@ -534,7 +480,7 @@ export function OfferLetterReview() {
                           <DropdownMenuItem
                             className="cursor-pointer font-medium text-xs text-slate-700"
                             disabled={isUploadingPdf}
-                            onClick={() => handleUploadPdfClick(row.employeeId, row.role === 'vendor')}
+                            onClick={() => handleUploadPdfClick(row.employeeId)}
                           >
                             <Upload className="w-4 h-4 mr-2 text-slate-400" />
                             {isUploadingPdf && uploadTargetEmployeeId === row.employeeId ? 'Uploading…' : 'Upload PDF'}
@@ -565,11 +511,9 @@ export function OfferLetterReview() {
                     <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       offer.role === 'admin'
                         ? 'bg-blue-50 text-blue-700 border-blue-200'
-                        : offer.role === 'vendor'
-                        ? 'bg-teal-50 text-teal-700 border-teal-200'
                         : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {offer.role === 'admin' ? 'Admin' : offer.role === 'vendor' ? 'Vendor' : 'Employee'}
+                      {offer.role === 'admin' ? 'Admin' : 'Employee'}
                     </span>
                   </td>
                   <td className="py-4 px-4">
@@ -591,7 +535,7 @@ export function OfferLetterReview() {
                         <DropdownMenuItem
                           className="cursor-pointer font-medium text-xs text-slate-700"
                           disabled={isUploadingPdf}
-                          onClick={() => handleUploadPdfClick(offer.employeeId, offer.role === 'vendor')}
+                          onClick={() => handleUploadPdfClick(offer.employeeId)}
                         >
                           <Upload className="w-4 h-4 mr-2 text-slate-400" />
                           {isUploadingPdf && uploadTargetEmployeeId === offer.employeeId ? 'Uploading…' : 'Upload PDF'}
