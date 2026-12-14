@@ -84,6 +84,7 @@ const schoolDataSchema = z.object({
 
 const userContextSchema = z.object({
   role: z.string(),
+  id: z.string().optional(),
   school_id: z.string().nullable().optional(),
   schoolId: z.string().nullable().optional(),
   parent_id: z.string().nullable().optional(),
@@ -160,8 +161,8 @@ export async function fetchUserContext(): Promise<UserContext> {
       vendorId: data.vendor_id ?? null,
     };
 
-    if (!result.parentId && data.email) {
-      result.parentId = data.email;
+    if (!result.parentId && data.id) {
+      result.parentId = data.id;
     }
 
     return result;
