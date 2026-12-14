@@ -177,7 +177,7 @@ export function EmployeeDetails() {
         if (!isMounted) return;
 
         if (!empData) {
-          navigate(`/${schoolSlug}/admin/employees`);
+          navigate(`/${schoolSlug}/admin/teachers`);
           return;
         }
 
@@ -470,7 +470,7 @@ export function EmployeeDetails() {
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
           <h2 className="text-lg font-semibold mb-2">Employee Not Found</h2>
-          <Link to={`/${schoolSlug}/admin/employees`}>
+          <Link to={`/${schoolSlug}/admin/teachers`}>
             <Button variant="outline">Back to Employees</Button>
           </Link>
         </div>
@@ -497,7 +497,7 @@ export function EmployeeDetails() {
                 variant="outline"
                 size="icon"
                 className="h-9 w-9 flex-shrink-0 bg-white text-[#0F2D52] border border-slate-200 hover:bg-slate-50 rounded-xl transition-all"
-                onClick={() => navigate(`/${schoolSlug}/admin/employees`)}
+                onClick={() => navigate(`/${schoolSlug}/admin/teachers`)}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -660,7 +660,7 @@ export function EmployeeDetails() {
                                     <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
-                                    {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: employee.id, employeeName: empName, returnPath: `/${schoolSlug || 'goddard'}/admin/employees/${employee.id}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                    {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: employee.id, employeeName: empName, returnPath: `/${schoolSlug || 'goddard'}/admin/teachers/${employee.id}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
                                     {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
                                     {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: empName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
                                     {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
@@ -724,7 +724,7 @@ export function EmployeeDetails() {
                                         <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
                                       </DropdownMenuTrigger>
                                       <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
-                                        {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: employee.id, employeeName: empName, returnPath: `/${schoolSlug || 'goddard'}/admin/employees/${employee.id}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                        {status !== 'Approved' && <Link to={`/${schoolSlug || 'goddard'}/admin/forms/view/${form.formId}`} state={{ form, employeeId: employee.id, employeeName: empName, returnPath: `/${schoolSlug || 'goddard'}/admin/teachers/${employee.id}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, studentFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
                                         {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
                                         {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: empName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
                                         {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}

@@ -1765,7 +1765,7 @@ export async function bulkReviewStudentFormAssignments(schoolId: string, assignm
 export async function bulkReviewEmployeeFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string): Promise<{ updated_count: number }> {
   const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
   if (notes) body.notes = notes;
-  return authedFetch({ method: 'POST', url: '/employee-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+  return authedFetch({ method: 'POST', url: '/teacher-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
 }
 
 export async function bulkDeleteStudentFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
@@ -1773,5 +1773,5 @@ export async function bulkDeleteStudentFormAssignments(schoolId: string, assignm
 }
 
 export async function bulkDeleteEmployeeFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
-  return authedFetch({ method: 'DELETE', url: '/employee-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+  return authedFetch({ method: 'DELETE', url: '/teacher-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
 }

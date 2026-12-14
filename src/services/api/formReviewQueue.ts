@@ -65,7 +65,7 @@ async function fetchQueue(kind: 'student' | 'employee', options: ReviewQueueOpti
   if (options.search) params.set('search', options.search);
   if (options.sortBy) params.set('sort_by', options.sortBy);
   if (options.sortDirection) params.set('sort_direction', options.sortDirection);
-  const path = kind === 'student' ? '/student-form-assignments/review-queue' : '/employee-form-assignments/review-queue';
+  const path = kind === 'student' ? '/student-form-assignments/review-queue' : '/teacher-form-assignments/review-queue';
   const data = await authedFetch({ method: 'GET', url: `${path}?${params}` }, z.array(z.any()));
   return data.map((item: any) => mapItem(item, kind));
 }

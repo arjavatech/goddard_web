@@ -182,7 +182,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
     if (audience === 'student' && item.parent_id) {
       navigate(`/${schoolSlug}/admin/parents/${item.parent_id}?childId=${item.child_id}`);
     } else if (audience === 'employee' && item.employee_id) {
-      navigate(`/${schoolSlug}/admin/employees/${item.employee_id}`);
+      navigate(`/${schoolSlug}/admin/teachers/${item.employee_id}`);
     }
   };
 
@@ -429,7 +429,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
               )}
             </div>
             <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${audience === 'student' ? 'bg-[#EFF5FB] text-[#0F2D52]' : 'bg-purple-50 text-purple-700'}`}>
-              {audience === 'student' ? 'Students' : 'Employees'}
+              {audience === 'student' ? 'Students' : 'Teachers'}
             </span>
           </div>
         </div>
@@ -661,7 +661,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           <td className="p-4 text-slate-500 text-xs">{item.employee_email ?? '—'}</td>
                           <td className="p-4">
                             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                              {item.assignee_type === 'admin' ? 'Admin' : 'Employee'}
+                              {item.assignee_type === 'admin' ? 'Admin' : 'Teacher'}
                             </span>
                           </td>
                         </>
@@ -769,7 +769,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       {item.document_expires_on && <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />}
                       {audience === 'employee' && (
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                          {item.assignee_type === 'admin' ? 'Admin' : 'Employee'}
+                          {item.assignee_type === 'admin' ? 'Admin' : 'Teacher'}
                         </span>
                       )}
                       {item.derived_status === 'approved' && (

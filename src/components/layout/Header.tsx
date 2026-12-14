@@ -25,7 +25,7 @@ export function Header() {
 
   const roleLabel = (() => {
     const role = userData?.role?.toLowerCase();
-    if (role === 'employee') return 'Employee';
+    if (role === 'employee') return 'Teacher';
     if (role === 'admin') return 'Admin';
     return 'Parent';
   })();

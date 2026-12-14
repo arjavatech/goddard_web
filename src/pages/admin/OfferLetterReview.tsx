@@ -432,7 +432,7 @@ export function OfferLetterReview() {
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}
             columns={[
-              { header: 'Employee', className: 'w-1/4' },
+              { header: 'Teacher', className: 'w-1/4' },
               { header: 'Email', className: 'w-1/4' },
               { header: 'Role', className: 'w-24' },
               { header: 'Status', className: 'w-auto' },
@@ -460,7 +460,7 @@ export function OfferLetterReview() {
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
-                        {row.role === 'admin' ? 'Admin' : 'Employee'}
+                        {row.role === 'admin' ? 'Admin' : 'Teacher'}
                       </span>
                     </td>
                     <td className="py-4 px-4">
@@ -513,7 +513,7 @@ export function OfferLetterReview() {
                         ? 'bg-blue-50 text-blue-700 border-blue-200'
                         : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {offer.role === 'admin' ? 'Admin' : 'Employee'}
+                      {offer.role === 'admin' ? 'Admin' : 'Teacher'}
                     </span>
                   </td>
                   <td className="py-4 px-4">

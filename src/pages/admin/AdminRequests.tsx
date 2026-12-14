@@ -656,7 +656,7 @@ export function AdminRequests() {
               { key: 'superadmin' as const, label: 'SuperAdmin',   count: requests.filter(r => r.requesterRole === 'superadmin').length },
               { key: 'owner' as const,      label: 'Owner',        count: requests.filter(r => r.requesterRole === 'owner').length },
               { key: 'admin' as const,      label: 'Admin',        count: requests.filter(r => r.requesterRole === 'admin').length },
-              { key: 'employee' as const,   label: 'Employee',     count: requests.filter(r => r.requesterRole === 'employee').length },
+              { key: 'employee' as const,   label: 'Teacher',     count: requests.filter(r => r.requesterRole === 'employee').length },
               { key: 'mine' as const,       label: 'My Requests',  count: requests.filter(r => r.requesterId === user?.id).length },
             ]).map(tab => (
               <button

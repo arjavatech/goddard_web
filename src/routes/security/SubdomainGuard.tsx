@@ -165,7 +165,7 @@ export function SubdomainGuard() {
   // Prevent employee users from accessing parent dashboard
   const isParentDashboard = location.pathname === `/${schoolSubdomain}/dashboard`;
   if (isParentDashboard && role === 'employee') {
-    return <Navigate to={`/${schoolSubdomain}/employee/dashboard`} replace />;
+    return <Navigate to={`/${schoolSubdomain}/teacher/dashboard`} replace />;
   }
 
   return <Outlet />;

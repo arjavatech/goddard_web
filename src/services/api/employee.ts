@@ -154,7 +154,7 @@ export const EmployeeService = {
 
   async fetchEmployees(schoolId: string): Promise<Employee[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers?school_id=${schoolId}` },
       z.array(z.any()),
     );
     return data.map(mapEmployee);
@@ -162,7 +162,7 @@ export const EmployeeService = {
 
   async fetchCurrentEmployee(schoolId: string): Promise<Employee> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees/me?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers/me?school_id=${schoolId}` },
       z.any(),
     );
     return mapEmployee(data);
@@ -171,7 +171,7 @@ export const EmployeeService = {
   async fetchEmployeeDetails(id: string, schoolId: string): Promise<Employee | null> {
     try {
       const data = await authedFetch(
-        { method: 'GET', url: `/employees/${id}?school_id=${schoolId}` },
+        { method: 'GET', url: `/teachers/${id}?school_id=${schoolId}` },
         z.any(),
       );
       return mapEmployee(data);
@@ -197,7 +197,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: '/employees/invite',
+        url: '/teachers/invite',
         body: {
           school_id: employeeData.schoolId,
           first_name: employeeData.firstName,
@@ -231,7 +231,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'PATCH',
-        url: `/employees/${id}?school_id=${schoolId}`,
+        url: `/teachers/${id}?school_id=${schoolId}`,
         body: {
           phone: updates.phone,
           phone_country: updates.phoneCountry,
@@ -259,13 +259,13 @@ export const EmployeeService = {
   },
 
   async resendEmployeeInvite(employeeId: string, schoolId: string): Promise<{ emailSent: boolean; message: string }> {
-    const data = await authedFetch({ method: 'POST', url: `/employees/${employeeId}/resend-invite`, body: { school_id: schoolId } }, z.any());
+    const data = await authedFetch({ method: 'POST', url: `/teachers/${employeeId}/resend-invite`, body: { school_id: schoolId } }, z.any());
     return { emailSent: data.email_sent, message: data.message };
   },
 
   async deactivateEmployee(id: string, schoolId: string): Promise<void> {
     await authedFetch(
-      { method: 'DELETE', url: `/employees/${id}?school_id=${schoolId}` },
+      { method: 'DELETE', url: `/teachers/${id}?school_id=${schoolId}` },
       z.any(),
     );
   },
@@ -274,7 +274,7 @@ export const EmployeeService = {
 
   async fetchEmployeeFormTemplates(schoolId: string): Promise<EmployeeFormTemplate[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employee-form-templates?school_id=${schoolId}` },
+      { method: 'GET', url: `/teacher-form-templates?school_id=${schoolId}` },
       z.array(z.any()),
     );
     return data.map(mapFormTemplate);
@@ -293,7 +293,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: '/employee-form-templates',
+        url: '/teacher-form-templates',
         body: {
           school_id: req.schoolId,
           form_name: req.formName,
@@ -324,7 +324,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'PUT',
-        url: '/employee-form-templates',
+        url: '/teacher-form-templates',
         body: {
           id: req.id,
           school_id: req.schoolId,
@@ -344,32 +344,32 @@ export const EmployeeService = {
 
   async deleteEmployeeFormTemplate(formId: string, schoolId: string): Promise<void> {
     await authedFetch(
-      { method: 'DELETE', url: `/employee-form-templates?form_id=${formId}&school_id=${schoolId}` },
+      { method: 'DELETE', url: `/teacher-form-templates?form_id=${formId}&school_id=${schoolId}` },
       z.any(),
     );
   },
 
   async uploadEmployeeFormTemplatePdf(formId: string, schoolId: string, file: File): Promise<void> {
-    const intent = await authedFetch({ method: 'POST', url: `/employee-form-templates/${encodeURIComponent(formId)}/pdf/upload-intent?school_id=${encodeURIComponent(schoolId)}`, body: { file_name: file.name, content_type: file.type, file_size_bytes: file.size } }, z.any()) as { storage_key: string; upload_url: string };
+    const intent = await authedFetch({ method: 'POST', url: `/teacher-form-templates/${encodeURIComponent(formId)}/pdf/upload-intent?school_id=${encodeURIComponent(schoolId)}`, body: { file_name: file.name, content_type: file.type, file_size_bytes: file.size } }, z.any()) as { storage_key: string; upload_url: string };
     const uploaded = await fetch(intent.upload_url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
     if (!uploaded.ok) throw new Error('Failed to upload PDF template');
-    await authedFetch({ method: 'POST', url: `/employee-form-templates/${encodeURIComponent(formId)}/pdf/complete-upload?school_id=${encodeURIComponent(schoolId)}`, body: { storage_key: intent.storage_key, file_name: file.name, content_type: file.type, file_size_bytes: file.size } }, z.any());
+    await authedFetch({ method: 'POST', url: `/teacher-form-templates/${encodeURIComponent(formId)}/pdf/complete-upload?school_id=${encodeURIComponent(schoolId)}`, body: { storage_key: intent.storage_key, file_name: file.name, content_type: file.type, file_size_bytes: file.size } }, z.any());
   },
 
   async getEmployeeFormTemplatePdfUrl(formId: string, schoolId: string, download = false): Promise<string> {
-    const result = await authedFetch({ method: 'GET', url: `/employee-form-templates/${encodeURIComponent(formId)}/pdf?school_id=${encodeURIComponent(schoolId)}&download=${download}` }, z.any()) as { url: string };
+    const result = await authedFetch({ method: 'GET', url: `/teacher-form-templates/${encodeURIComponent(formId)}/pdf?school_id=${encodeURIComponent(schoolId)}&download=${download}` }, z.any()) as { url: string };
     return result.url;
   },
 
   async removeEmployeeFormTemplatePdf(formId: string, schoolId: string): Promise<void> {
-    await authedFetch({ method: 'DELETE', url: `/employee-form-templates/${encodeURIComponent(formId)}/pdf?school_id=${encodeURIComponent(schoolId)}` }, z.any());
+    await authedFetch({ method: 'DELETE', url: `/teacher-form-templates/${encodeURIComponent(formId)}/pdf?school_id=${encodeURIComponent(schoolId)}` }, z.any());
   },
 
   // ── Employee Form Assignments ─────────────────────────────────────────────
 
   async fetchEmployeeFormAssignments(employeeId: string): Promise<EmployeeFormAssignment[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employee-form-assignments?employee_id=${employeeId}` },
+      { method: 'GET', url: `/teacher-form-assignments?employee_id=${employeeId}` },
       z.array(z.any()),
     );
     return data.map(mapAssignment);
@@ -377,7 +377,7 @@ export const EmployeeService = {
 
   async fetchFormAssignmentsByUserId(userId: string): Promise<EmployeeFormAssignment[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employee-form-assignments?user_id=${userId}` },
+      { method: 'GET', url: `/teacher-form-assignments?user_id=${userId}` },
       z.array(z.any()),
     );
     return data.map(mapAssignment);
@@ -385,7 +385,7 @@ export const EmployeeService = {
 
   async fetchSchoolFormAssignments(schoolId: string): Promise<EmployeeFormAssignment[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employee-form-assignments?school_id=${schoolId}` },
+      { method: 'GET', url: `/teacher-form-assignments?school_id=${schoolId}` },
       z.array(z.any()),
     );
     return data.map(mapAssignment);
@@ -400,7 +400,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: '/employee-form-assignments',
+        url: '/teacher-form-assignments',
         body: {
           employee_id: employeeId,
           employee_form_template_id: formTemplateId,
@@ -420,7 +420,7 @@ export const EmployeeService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: '/employee-form-assignments/assign-to-school',
+        url: '/teacher-form-assignments/assign-to-school',
         body: {
           school_id: schoolId,
           employee_form_template_id: formTemplateId,
@@ -455,7 +455,7 @@ export const EmployeeService = {
       body.approved_form_name = approvedFormName;
     }
     const data = await authedFetch(
-      { method: 'PUT', url: '/employee-form-assignments/review', body },
+      { method: 'PUT', url: '/teacher-form-assignments/review', body },
       z.any(),
     );
     return mapAssignment(data);
@@ -463,7 +463,7 @@ export const EmployeeService = {
 
   async deleteEmployeeFormAssignment(assignmentId: string, schoolId: string): Promise<void> {
     await authedFetch(
-      { method: 'DELETE', url: `/employee-form-assignments?assignment_id=${assignmentId}&school_id=${schoolId}` },
+      { method: 'DELETE', url: `/teacher-form-assignments?assignment_id=${assignmentId}&school_id=${schoolId}` },
       z.any(),
     );
   },
@@ -471,7 +471,7 @@ export const EmployeeService = {
   async employeeManualPdfUploadIntent(assignmentId: string, schoolId: string, file: File): Promise<{ storage_key: string; upload_url: string }> {
     return await authedFetch({
       method: 'POST',
-      url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf/upload-intent?school_id=${encodeURIComponent(schoolId)}`,
+      url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf/upload-intent?school_id=${encodeURIComponent(schoolId)}`,
       body: {
         assignment_id: assignmentId,
         school_id: schoolId,
@@ -484,7 +484,7 @@ export const EmployeeService = {
   async employeeManualPdfCompleteUpload(assignmentId: string, schoolId: string, storageKey: string, fileName: string, fileSizeBytes: number, uploadedBy: string): Promise<void> {
     await authedFetch({
       method: 'POST',
-      url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf/complete-upload?school_id=${encodeURIComponent(schoolId)}`,
+      url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf/complete-upload?school_id=${encodeURIComponent(schoolId)}`,
       body: {
         storage_key: storageKey,
         file_name: fileName,
@@ -497,7 +497,7 @@ export const EmployeeService = {
   async getEmployeeManualPdfUrl(assignmentId: string, schoolId: string): Promise<string> {
     const result = await authedFetch({
       method: 'GET',
-      url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf?school_id=${encodeURIComponent(schoolId)}`
+      url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf?school_id=${encodeURIComponent(schoolId)}`
     }, z.object({ url: z.string() }));
     return result.url;
   },
@@ -505,7 +505,7 @@ export const EmployeeService = {
   async deleteEmployeeManualPdf(assignmentId: string, schoolId: string): Promise<void> {
     await authedFetch({
       method: 'DELETE',
-      url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf?school_id=${encodeURIComponent(schoolId)}`
+      url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/manual-pdf?school_id=${encodeURIComponent(schoolId)}`
     }, z.any());
   },
 
@@ -521,7 +521,7 @@ export const revokeEmployeeFormAssignment = (
   targetStatus: 'in_progress' | 'rejected' = 'in_progress',
 ) => authedFetch({
   method: 'POST',
-  url: '/employee-form-assignments/revoke',
+  url: '/teacher-form-assignments/revoke',
   body: { assignment_id: assignmentId, notes, revoked_by: revokedBy, target_status: targetStatus },
 }, z.any()) as Promise<EmployeeFormAssignment>;
 
@@ -531,7 +531,7 @@ export const updateApprovedEmployeeFormMetadata = (
   approvedFormName?: string,
 ) => authedFetch({
   method: 'PATCH',
-  url: `/employee-form-assignments/${assignmentId}/approved-metadata`,
+  url: `/teacher-form-assignments/${assignmentId}/approved-metadata`,
   body: { school_id: schoolId, ...(approvedFormName !== undefined && { approved_form_name: approvedFormName }) },
 }, z.any()) as Promise<EmployeeFormAssignment>;
 
@@ -556,7 +556,7 @@ export async function fetchEmployeeFormAssignmentsByTemplate(
   const params = new URLSearchParams({ school_id: schoolId, form_template_id: formTemplateId });
   if (status) params.set('status', status);
   if (search) params.set('search', search);
-  return authedFetch({ method: 'GET', url: `/employee-form-assignments/list?${params}` }, z.any());
+  return authedFetch({ method: 'GET', url: `/teacher-form-assignments/list?${params}` }, z.any());
 }
 
 export async function fetchMyFormAssignments(schoolId: string): Promise<EmployeeFormAssignment[]> {
@@ -577,13 +577,14 @@ export async function fetchAdminUsers(schoolId: string): Promise<{ id: string; f
   }));
 }
 
-export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; memberType: 'employee' | 'admin' | 'vendor' }[]> {
+export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; role: string; memberType: 'employee' | 'admin' | 'vendor' }[]> {
   const data = await authedFetch({ method: 'GET', url: `/school-members?school_id=${schoolId}` }, z.array(z.any()));
   return (data as any[]).map(u => ({
     id: u.id as string,
     firstName: (u.first_name || '') as string,
     lastName: (u.last_name || '') as string,
     email: (u.email || '') as string,
+    role: (u.role || '') as string,
     memberType: (u.member_type || 'employee') as 'employee' | 'admin' | 'vendor',
   }));
 }
@@ -632,7 +633,7 @@ export async function assignFormToAdmin(
 export async function hardDeleteEmployeeFormAssignment(assignmentId: string, schoolId: string, reason: string): Promise<void> {
   await authedFetch({
     method: 'DELETE',
-    url: `/employee-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
+    url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
     body: { school_id: schoolId, reason },
   }, z.any());
 }

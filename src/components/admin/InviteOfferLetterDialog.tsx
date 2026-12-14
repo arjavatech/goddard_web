@@ -182,7 +182,7 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
           {step === 0 && (
             <div className="grid gap-3 py-2 grid-cols-2">
               {([
-                { r: 'employee' as Role, label: 'Employee', sub: 'Staff / teacher role', icon: <UserCircle className={`w-8 h-8 ${role === 'employee' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
+                { r: 'employee' as Role, label: 'Teacher', sub: 'Staff / teacher role', icon: <UserCircle className={`w-8 h-8 ${role === 'employee' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
                 { r: 'admin' as Role, label: 'Admin', sub: 'Administrator role', icon: <Shield className={`w-8 h-8 ${role === 'admin' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
               ]).map(({ r, label, sub, icon }) => (
                 <button

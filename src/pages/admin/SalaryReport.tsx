@@ -118,7 +118,7 @@ export function SalaryReport() {
 
     autoTable(doc, {
       startY: 104,
-      head: [['Employee', 'PIN', 'Days', 'Time Worked', 'Total Hours']],
+      head: [['Teacher', 'PIN', 'Days', 'Time Worked', 'Total Hours']],
       body: reportData.items.map((item: any) => [
         item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—',
         item.pin || '—',
@@ -255,7 +255,7 @@ export function SalaryReport() {
             <>
               {/* Stats */}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Stat icon={Users} label="Employees" value={String(report?.totals?.employees || 0)} color="text-blue-600" />
+                <Stat icon={Users} label="Teachers" value={String(report?.totals?.employees || 0)} color="text-blue-600" />
                 <Stat icon={Clock3} label="Total Time" value={report?.totals?.time_worked || '—'} color="text-purple-600" />
               </div>
 
@@ -325,7 +325,7 @@ export function SalaryReport() {
                                   <table className="w-full min-w-[600px] text-sm">
                                     <thead className="bg-slate-50/80">
                                       <tr>
-                                        {['Employee', 'PIN', 'Days', 'Time Worked', 'Total Hours'].map((header) => (
+                                        {['Teacher', 'PIN', 'Days', 'Time Worked', 'Total Hours'].map((header) => (
                                           <th
                                             key={header}
                                             className="border-y border-slate-200/85 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500"
@@ -408,7 +408,7 @@ export function SalaryReport() {
                               <table className="w-full min-w-[600px] text-sm">
                                 <thead className="bg-slate-50/80">
                                   <tr>
-                                    {['Employee', 'PIN', 'Days', 'Time Worked', 'Total Hours'].map((header) => (
+                                    {['Teacher', 'PIN', 'Days', 'Time Worked', 'Total Hours'].map((header) => (
                                       <th
                                         key={header}
                                         className="border-y border-slate-200/85 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500"

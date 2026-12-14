@@ -20,6 +20,12 @@ const AUDIENCE_COLOR: Record<SurveyAudience, string> = {
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
+  owners_only: 'bg-amber-50 text-amber-700',
+  superadmin_only: 'bg-indigo-100 text-indigo-800',
+  admin_leadership: 'bg-violet-50 text-violet-700',
+  vendors: 'bg-teal-100 text-teal-800',
+  employee_vendors: 'bg-cyan-50 text-cyan-700',
+  all_staff_full: 'bg-slate-100 text-slate-700',
 };
 
 function formatDate(iso: string | undefined): string {
@@ -185,6 +191,12 @@ export function AdminSurveys() {
                     <SelectItem value="all">All</SelectItem>
                     <SelectItem value="admins">{AUDIENCE_LABELS['admins']}</SelectItem>
                     <SelectItem value="all_staff">{AUDIENCE_LABELS['all_staff']}</SelectItem>
+                    <SelectItem value="owners_only">{AUDIENCE_LABELS['owners_only']}</SelectItem>
+                    <SelectItem value="superadmin_only">{AUDIENCE_LABELS['superadmin_only']}</SelectItem>
+                    <SelectItem value="admin_leadership">{AUDIENCE_LABELS['admin_leadership']}</SelectItem>
+                    <SelectItem value="vendors">{AUDIENCE_LABELS['vendors']}</SelectItem>
+                    <SelectItem value="employee_vendors">{AUDIENCE_LABELS['employee_vendors']}</SelectItem>
+                    <SelectItem value="all_staff_full">{AUDIENCE_LABELS['all_staff_full']}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

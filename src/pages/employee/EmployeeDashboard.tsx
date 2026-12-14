@@ -277,7 +277,7 @@ function EmployeeAccountInfo({ employee, userData }: {
   employee: import('../../services/api/employee').Employee | null;
   userData: any;
 }) {
-  const name = `${userData?.firstName || ''} ${userData?.lastName || ''}`.trim() || userData?.email || 'Employee';
+  const name = `${userData?.firstName || ''} ${userData?.lastName || ''}`.trim() || userData?.email || 'Teacher';
   const initials = ((userData?.firstName?.[0] || '') + (userData?.lastName?.[0] || '')).toUpperCase();
   const phone = employee?.phone;
   const salaryDate = employee?.salaryDate;

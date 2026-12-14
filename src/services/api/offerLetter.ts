@@ -101,7 +101,7 @@ export const OfferLetterService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: `/employees/${employeeId}/offer-letter`,
+        url: `/teachers/${employeeId}/offer-letter`,
         body: {
           school_id: req.schoolId,
           first_name: req.firstName,
@@ -120,7 +120,7 @@ export const OfferLetterService = {
     const data = await authedFetch(
       {
         method: 'PATCH',
-        url: `/employees/${employeeId}/offer-letter?school_id=${schoolId}`,
+        url: `/teachers/${employeeId}/offer-letter?school_id=${schoolId}`,
         body: {
           first_name: req.firstName,
           last_name: req.lastName,
@@ -135,7 +135,7 @@ export const OfferLetterService = {
 
   async getOfferLetter(employeeId: string, schoolId: string): Promise<OfferLetter> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees/${employeeId}/offer-letter?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers/${employeeId}/offer-letter?school_id=${schoolId}` },
       z.any(),
     );
     return mapOfferLetter(data);
@@ -143,7 +143,7 @@ export const OfferLetterService = {
 
   async sendOfferLetter(employeeId: string, schoolId: string): Promise<OfferLetter> {
     const data = await authedFetch(
-      { method: 'POST', url: `/employees/${employeeId}/offer-letter/send?school_id=${schoolId}` },
+      { method: 'POST', url: `/teachers/${employeeId}/offer-letter/send?school_id=${schoolId}` },
       z.any(),
     );
     return mapOfferLetter(data);
@@ -151,7 +151,7 @@ export const OfferLetterService = {
 
   async resendOfferLetter(employeeId: string, schoolId: string): Promise<OfferLetter> {
     const data = await authedFetch(
-      { method: 'POST', url: `/employees/${employeeId}/offer-letter/resend?school_id=${schoolId}` },
+      { method: 'POST', url: `/teachers/${employeeId}/offer-letter/resend?school_id=${schoolId}` },
       z.any(),
     );
     return mapOfferLetter(data);
@@ -159,7 +159,7 @@ export const OfferLetterService = {
 
   async markViewed(employeeId: string, schoolId: string): Promise<OfferLetter> {
     const data = await authedFetch(
-      { method: 'POST', url: `/employees/${employeeId}/offer-letter/view?school_id=${schoolId}` },
+      { method: 'POST', url: `/teachers/${employeeId}/offer-letter/view?school_id=${schoolId}` },
       z.any(),
     );
     return mapOfferLetter(data);
@@ -169,7 +169,7 @@ export const OfferLetterService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: `/employees/${employeeId}/offer-letter/review?school_id=${schoolId}`,
+        url: `/teachers/${employeeId}/offer-letter/review?school_id=${schoolId}`,
         body: { approved: req.approved, rejection_reason: req.rejectionReason },
       },
       z.any(),
@@ -187,7 +187,7 @@ export const OfferLetterService = {
 
   async getOfferLetterHistory(employeeId: string, schoolId: string): Promise<OfferLetter[]> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees/${employeeId}/offer-letter/history?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers/${employeeId}/offer-letter/history?school_id=${schoolId}` },
       z.array(z.any()),
     );
     return data.map(mapOfferLetter);
@@ -251,7 +251,7 @@ export const OfferLetterService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: `/employees/${employeeId}/offer-letter/manual-upload-intent`,
+        url: `/teachers/${employeeId}/offer-letter/manual-upload-intent`,
         body: { school_id: schoolId, content_type: contentType, file_size_bytes: fileSizeBytes },
       },
       z.any(),
@@ -263,7 +263,7 @@ export const OfferLetterService = {
     const data = await authedFetch(
       {
         method: 'POST',
-        url: `/employees/${employeeId}/offer-letter/manual-upload-complete`,
+        url: `/teachers/${employeeId}/offer-letter/manual-upload-complete`,
         body: { school_id: schoolId, storage_key: storageKey, file_size_bytes: fileSizeBytes },
       },
       z.any(),
@@ -273,7 +273,7 @@ export const OfferLetterService = {
 
   async getOfferLetterManualPdfUrl(employeeId: string, schoolId: string): Promise<string> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees/${employeeId}/offer-letter/manual-pdf-url?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers/${employeeId}/offer-letter/manual-pdf-url?school_id=${schoolId}` },
       z.any(),
     );
     return data.url;
@@ -281,7 +281,7 @@ export const OfferLetterService = {
 
   async getMyManualPdfUrl(schoolId: string): Promise<string> {
     const data = await authedFetch(
-      { method: 'GET', url: `/employees/me/offer-letter/manual-pdf-url?school_id=${schoolId}` },
+      { method: 'GET', url: `/teachers/me/offer-letter/manual-pdf-url?school_id=${schoolId}` },
       z.any(),
     );
     return data.url;

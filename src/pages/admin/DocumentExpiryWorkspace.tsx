@@ -24,7 +24,7 @@ export function DocumentExpiryWorkspace({ audience }: { audience: Audience }) {
   const { userData } = useUserContext();
   const { showToast } = useToast();
   const schoolId = userData?.schoolId;
-  const audienceLabel = audience === 'student' ? 'Student' : 'Employee';
+  const audienceLabel = audience === 'student' ? 'Student' : 'Teacher';
 
   const [data, setData] = useState<ExpiringAssignmentsResponse>({ expired: [], expiring_today: [], expiring_tomorrow: [], expiring_in_2_days: [], expiring_soon: [] });
   const [loading, setLoading] = useState(true);
@@ -141,7 +141,7 @@ export function DocumentExpiryWorkspace({ audience }: { audience: Audience }) {
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <tr>
-                        <th className="p-4">{audience === 'student' ? 'Student / Parent' : 'Employee'}</th>
+                        <th className="p-4">{audience === 'student' ? 'Student / Parent' : 'Teacher'}</th>
                         <th className="p-4">Document</th>
                         <th className="p-4">Expires on</th>
                         <th className="p-4">Audience</th>

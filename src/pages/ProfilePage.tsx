@@ -26,7 +26,7 @@ function ProfileContent() {
     ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
     : (userData?.email?.[0]?.toUpperCase() ?? 'U');
 
-  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Employee' : 'Parent';
+  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Teacher' : 'Parent';
   const roleBadgeVariant: any = isAdmin ? 'default' : isEmployee ? 'info' : 'success';
 
   const joinedDate = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -109,7 +109,7 @@ function ProfileContent() {
   const dashboardPath = isAdmin
     ? `/${schoolSlug}/admin`
     : isEmployee
-    ? `/${schoolSlug}/employee/dashboard`
+    ? `/${schoolSlug}/teacher/dashboard`
     : `/${schoolSlug}/dashboard`;
 
   if (loadingExtra) {

@@ -77,7 +77,7 @@ export function ImpersonationProvider({ children }: { children: React.ReactNode 
       if (roleLower === 'parent') {
         navigate(`/${targetSchoolSubdomain}/dashboard`);
       } else if (roleLower === 'teacher' || roleLower === 'employee') {
-        navigate(`/${targetSchoolSubdomain}/employee/dashboard`);
+        navigate(`/${targetSchoolSubdomain}/teacher/dashboard`);
       } else if (roleLower === 'vendor') {
         navigate(`/${targetSchoolSubdomain}/vendor/dashboard`);
       } else {

@@ -364,7 +364,7 @@ export function EmployeeManagement() {
   };
 
   const handleViewEmployee = (emp: Employee) => {
-    navigate(`/${schoolSubdomain}/admin/employees/${emp.id}`);
+    navigate(`/${schoolSubdomain}/admin/teachers/${emp.id}`);
   };
 
   const handleDeleteEmployee = (emp: Employee) => {
@@ -748,7 +748,7 @@ export function EmployeeManagement() {
               onPageChange={setCurrentPage}
               tableLayout="auto"
               columns={[
-                { header: 'Employee', className: 'w-auto min-w-[200px]' },
+                { header: 'Teacher', className: 'w-auto min-w-[200px]' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-1/5' }] : []),
                 { header: 'Status', className: 'w-1/5' },
                 { header: 'Actions', className: 'w-[200px] text-center' },

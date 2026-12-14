@@ -233,7 +233,7 @@ export function EmployeeRequests() {
     setSubmitting(true);
     try {
       const requesterName = userData
-        ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() || userData.email || 'Employee'
+        ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() || userData.email || 'Teacher'
         : 'Sarah Jenkins';
 
       const requestPayload = {

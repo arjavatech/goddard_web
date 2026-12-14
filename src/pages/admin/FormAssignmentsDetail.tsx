@@ -232,7 +232,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     if (audience === 'student' && item.parentId) {
       navigate(`/${schoolSlug}/admin/parents/${item.parentId}?childId=${item.childId}`);
     } else if (audience === 'employee' && item.employeeId) {
-      navigate(`/${schoolSlug}/admin/employees/${item.employeeId}`);
+      navigate(`/${schoolSlug}/admin/teachers/${item.employeeId}`);
     }
   };
 
@@ -454,7 +454,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
               </h1>
             </div>
             <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${audience === 'student' ? 'bg-[#EFF5FB] text-[#0F2D52]' : 'bg-purple-50 text-purple-700'}`}>
-              {audience === 'student' ? 'Students' : 'Employees'}
+              {audience === 'student' ? 'Students' : 'Teachers'}
             </span>
           </div>
         </div>
@@ -701,7 +701,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                             <td className="p-4 text-slate-500 text-xs">{item.email ?? '—'}</td>
                             <td className="p-4">
                               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                                {item.assigneeType === 'admin' ? 'Admin' : 'Employee'}
+                                {item.assigneeType === 'admin' ? 'Admin' : 'Teacher'}
                               </span>
                             </td>
                           </>
@@ -793,7 +793,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </span>
                       {audience === 'employee' && (
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assigneeType === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                          {item.assigneeType === 'admin' ? 'Admin' : 'Employee'}
+                          {item.assigneeType === 'admin' ? 'Admin' : 'Teacher'}
                         </span>
                       )}
                     </div>

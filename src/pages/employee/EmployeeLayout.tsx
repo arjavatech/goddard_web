@@ -83,13 +83,13 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   useEffect(() => {
     if (employeeOfferStatus === undefined) return;
     if (!isOfferPending) return;
-    if (currentPath === '/employee/offer-letter') return;
-    navigate(`${schoolPrefix}/employee/offer-letter`, { replace: true });
+    if (currentPath === '/teacher/offer-letter') return;
+    navigate(`${schoolPrefix}/teacher/offer-letter`, { replace: true });
   }, [employeeOfferStatus, isOfferPending, currentPath, schoolPrefix, navigate]);
 
   const isNavItemActive = (normalizedItemPath: string) => {
-    if (normalizedItemPath === '/employee/dashboard') return currentPath === '/employee/dashboard';
-    if (normalizedItemPath === '/employee/requests') return currentPath === '/employee/requests';
+    if (normalizedItemPath === '/teacher/dashboard') return currentPath === '/teacher/dashboard';
+    if (normalizedItemPath === '/teacher/requests') return currentPath === '/teacher/requests';
     return currentPath === normalizedItemPath || currentPath.startsWith(normalizedItemPath + '/');
   };
 
@@ -97,21 +97,21 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const hasOfferStatus = schoolFeatures.offerLetterEnabled === true;
 
   const offerOnlyItems: Array<{ icon: React.ReactNode; label: string; path: string; badge?: number }> = [
-    { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` },
+    { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` },
   ];
 
   const fullItems = [
-    { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/employee/dashboard`, badge: formsPending },
-    ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/employee/surveys`, badge: surveysPending }] : []),
-    ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/employee/requests` }] : []),
+    { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/teacher/dashboard`, badge: formsPending },
+    ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/teacher/surveys`, badge: surveysPending }] : []),
+    ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/teacher/requests` }] : []),
     ...(schoolFeatures.taptimeEnabled
       ? [
-        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Attendance', path: `${schoolPrefix}/employee/attendance` },
-        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/employee/weekly-report` },
+        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Attendance', path: `${schoolPrefix}/teacher/attendance` },
+        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/teacher/weekly-report` },
       ]
       : []),
-    ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` }] : []),
-    { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/employee/profile` },
+    ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` }] : []),
+    { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/teacher/profile` },
   ];
 
   const navGroups = [
@@ -372,7 +372,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                       </div>
                     </div>
                     <div className="p-2 space-y-0.5">
-                      <DropdownMenuItem onClick={() => navigate(`${schoolPrefix}/employee/dashboard`)} className="rounded-lg text-sm text-slate-700 hover:bg-slate-50 py-2 cursor-pointer gap-2">
+                      <DropdownMenuItem onClick={() => navigate(`${schoolPrefix}/teacher/dashboard`)} className="rounded-lg text-sm text-slate-700 hover:bg-slate-50 py-2 cursor-pointer gap-2">
                         <Home className="w-4 h-4 text-slate-400" /> Dashboard
                       </DropdownMenuItem>
                     </div>

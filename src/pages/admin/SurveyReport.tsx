@@ -30,9 +30,16 @@ const STATUS_BADGE: Record<SurveyStatus, { variant: 'success' | 'warning' | 'sec
 const AUDIENCE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
   employees: 'bg-purple-50 text-purple-700',
+  admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
+  owners_only: 'bg-amber-50 text-amber-700',
+  superadmin_only: 'bg-indigo-100 text-indigo-800',
+  admin_leadership: 'bg-violet-50 text-violet-700',
+  vendors: 'bg-teal-100 text-teal-800',
+  employee_vendors: 'bg-cyan-50 text-cyan-700',
+  all_staff_full: 'bg-slate-100 text-slate-700',
 };
 
 function formatDate(iso: string | undefined | null): string {

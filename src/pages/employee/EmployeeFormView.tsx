@@ -128,7 +128,7 @@ export function EmployeeFormView() {
       const email = (userData?.email || '').trim().toLowerCase();
       const externalUserId = email || assignment.userId;
       if (externalUserId) {
-        const name = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || email || 'Employee';
+        const name = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || email || 'Teacher';
         const filloutCtx = await getFilloutUserContext({ externalUserId, email: email || `${externalUserId}@goddard.employee`, name });
         url = appendFilloutUserParams(url, filloutCtx);
       }
@@ -258,7 +258,7 @@ export function EmployeeFormView() {
 
   const employeeName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ')
     || [assignment.employeeFirstName, assignment.employeeLastName].filter(Boolean).join(' ')
-    || 'Employee';
+    || 'Teacher';
 
   const isReadOnly = assignment.normalizedStatus === 'Approved' || assignment.normalizedStatus === 'Submitted';
   const showSubmissionNavigation = isReadOnly || assignment.normalizedStatus === 'In Progress';

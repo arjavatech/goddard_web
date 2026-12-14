@@ -105,7 +105,7 @@ export function Login() {
     const defaultPath = isAdmin
       ? `/${userSubdomain}/admin`
       : isEmployee
-      ? `/${userSubdomain}/employee/dashboard`
+      ? `/${userSubdomain}/teacher/dashboard`
       : isVendor
       ? `/${userSubdomain}/vendor/dashboard`
       : `/${userSubdomain}/dashboard`;

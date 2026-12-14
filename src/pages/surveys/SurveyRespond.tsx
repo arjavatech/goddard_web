@@ -227,7 +227,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
   const surveysUrl = role === 'admin' || role === 'superadmin'
     ? `${schoolPrefix}/admin/my-surveys`
     : role === 'employee'
-      ? `${schoolPrefix}/employee/surveys`
+      ? `${schoolPrefix}/teacher/surveys`
       : `${schoolPrefix}/dashboard/surveys`;
 
   const Layout = (!isAuthenticated

@@ -18,7 +18,7 @@ export function DocumentSectionTabs({ audience, section }: { audience: Audience;
     { key: 'expiry' as const, label: 'Expiry', description: 'Track and remind expiring documents', path: `${basePath}/expiry`, count: 0 },
   ];
 
-  const audienceLabel = audience === 'student' ? 'Student' : 'Employee';
+  const audienceLabel = audience === 'student' ? 'Student' : 'Teacher';
   return <nav aria-label={`${audienceLabel} document sections`} className="overflow-x-auto border-b border-slate-200 bg-transparent">
       <div className="flex min-w-max gap-6 sm:gap-9">
       {tabs.map(tab => {

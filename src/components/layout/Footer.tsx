@@ -113,7 +113,7 @@ export function Footer() {
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest">
-              {userData?.role === 'Employee' ? 'Employee Portal' : 'Parent Portal'}
+              {userData?.role === 'Teacher' ? 'Employee Portal' : 'Parent Portal'}
             </span>
           </div>
         </div>

@@ -209,7 +209,7 @@ export function ManualUploadModal({
     try {
       const endpoint = formType === 'student'
         ? `/student-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`
-        : `/employee-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`;
+        : `/teacher-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`;
 
       const fd = new FormData();
       fd.append('file', file!);

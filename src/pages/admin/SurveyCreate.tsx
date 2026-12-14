@@ -34,14 +34,22 @@ const QUESTION_TYPES: { type: QuestionType; icon: React.ReactNode; label: string
 ];
 
 const ALL_AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
-  { value: 'parents', label: 'Parents Only' },
-  { value: 'classroom', label: 'Specific Classroom' },
-  { value: 'employees', label: 'Employees Only' },
-  { value: 'admins', label: 'Admins Only' },
-  { value: 'all_staff', label: 'All Staff (Employees + Admins)' },
+  { value: 'parents',          label: 'Parents Only' },
+  { value: 'classroom',        label: 'Specific Classroom' },
+  { value: 'employees',        label: 'Employees Only' },
+  { value: 'admins',           label: 'Admins Only' },
+  { value: 'all_staff',        label: 'All Staff (Employees + Admins)' },
+  { value: 'owners_only',      label: 'Owners Only' },
+  { value: 'superadmin_only',  label: 'SuperAdmin Only' },
+  { value: 'admin_leadership', label: 'Admin & Leadership' },
+  { value: 'vendors',          label: 'Vendors Only' },
+  { value: 'employee_vendors', label: 'Employees + Vendors' },
+  { value: 'all_staff_full',   label: 'All Staff (All Roles)' },
 ];
 const PARENT_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['parents', 'classroom'].includes(a.value));
-const EMPLOYEE_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['employees', 'admins', 'all_staff'].includes(a.value));
+const EMPLOYEE_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a =>
+  ['employees', 'admins', 'all_staff', 'owners_only', 'superadmin_only', 'admin_leadership', 'vendors', 'employee_vendors', 'all_staff_full'].includes(a.value)
+);
 
 function newQuestion(type: QuestionType, index: number): DraftQuestion {
   return {
@@ -307,7 +315,11 @@ export function SurveyCreate() {
   const editId = searchParams.get('edit');
   const fromGroup = searchParams.get('from');
   const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
-  const isEmployeeGroup = ['employees', 'admins', 'all_staff'].includes(audience);
+  const isEmployeeGroup = [
+    'employees', 'admins', 'all_staff',
+    'owners_only', 'superadmin_only', 'admin_leadership',
+    'vendors', 'employee_vendors', 'all_staff_full',
+  ].includes(audience);
   const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
   const listPath = isEmployeeGroup
     ? `${schoolPrefix}/admin/surveys/employees`
@@ -387,7 +399,7 @@ export function SurveyCreate() {
   }, [audience, classroomId, userData?.schoolId]);
 
   const groupAudiences = isEmployeeGroup
-    ? ['employees', 'admins', 'all_staff']
+    ? ['employees', 'admins', 'all_staff', 'owners_only', 'superadmin_only', 'admin_leadership', 'vendors', 'employee_vendors', 'all_staff_full']
     : ['parents', 'classroom'];
 
   const filteredTemplates = templates.filter(t =>

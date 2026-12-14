@@ -217,7 +217,7 @@ export function SetPassword() {
           const path = role === 'admin' || role === 'superadmin' || role === 'owner'
             ? `/${sub}/admin`
             : role === 'employee'
-            ? `/${sub}/employee/dashboard`
+            ? `/${sub}/teacher/dashboard`
             : `/${sub}/dashboard`;
           navigate(path, { replace: true });
         } catch (err) {
@@ -313,7 +313,7 @@ export function SetPassword() {
         const path = role === 'admin' || role === 'superadmin' || role === 'owner'
           ? `/${sub}/admin`
           : role === 'employee'
-          ? `/${sub}/employee/dashboard`
+          ? `/${sub}/teacher/dashboard`
           : `/${sub}/dashboard`;
         navigate(path, { replace: true });
       } catch {

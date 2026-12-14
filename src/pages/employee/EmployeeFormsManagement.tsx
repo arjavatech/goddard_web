@@ -552,7 +552,7 @@ export function EmployeeFormsManagement() {
               itemsPerPage={itemsPerPage}
               onPageChange={setCurrentPage}
               onPageSizeChange={setItemsPerPage}
-              onRowClick={(form) => navigate(`/${schoolSlug}/admin/employee-forms/${form.id}`)}
+              onRowClick={(form) => navigate(`/${schoolSlug}/admin/teacher-forms/${form.id}`)}
               gridClassName="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
               renderCard={(form) => (
                 <div key={form.id} className="relative rounded-2xl border border-slate-100 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
@@ -755,7 +755,7 @@ export function EmployeeFormsManagement() {
                             })}
                           </>}
                           {filteredAdmins.length > 0 && <>
-                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 bg-slate-50">Admins</div>
+                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 bg-slate-50">Admin & Leadership</div>
                             {filteredAdmins.map(admin => {
                               const isAssigned = assignedUserIds.has(admin.id);
                               return (
@@ -771,7 +771,7 @@ export function EmployeeFormsManagement() {
                                   </div>
                                   {isAssigned
                                     ? <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">Assigned</span>
-                                    : <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Admin</span>}
+                                    : <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${admin.role === 'Owner' ? 'bg-amber-50 text-amber-700' : admin.role === 'SuperAdmin' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}`}>{admin.role || 'Admin'}</span>}
                                 </button>
                               );
                             })}

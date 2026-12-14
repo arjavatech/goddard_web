@@ -33,7 +33,7 @@ interface LocalDueForm {
   employeeId: string;
   employeeName: string;
   employeeType: string;
-  assigneeRole: 'Employee' | 'Admin';
+  assigneeRole: 'Teacher' | 'Admin';
   employeeEmail: string;
   dueDate: string | null;
   status: DueFormStatus;
@@ -137,8 +137,8 @@ export function EmployeeDueForms() {
             employeeName: employee
               ? `${employee.firstName} ${employee.lastName}`
               : `${assignment.employeeFirstName ?? ''} ${assignment.employeeLastName ?? ''}`.trim(),
-            employeeType: employee?.employeeType || 'Employee',
-            assigneeRole: assignment.employeeId ? 'Employee' : 'Admin',
+            employeeType: employee?.employeeType || 'Teacher',
+            assigneeRole: assignment.employeeId ? 'Teacher' : 'Admin',
             employeeEmail: employee?.email || assignment.employeeEmail || '',
             dueDate,
             status,
@@ -211,7 +211,7 @@ export function EmployeeDueForms() {
     { label: 'Role A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
     { label: 'Role Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
   ];
-  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Employee', employeeType: 'Role' };
+  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Teacher', employeeType: 'Role' };
 
   useEffect(() => {
     const sorted = [...filteredFormsData].sort((a, b) => {
@@ -239,7 +239,7 @@ export function EmployeeDueForms() {
     setCurrentPage
   } = usePagination({ data: filteredForms, itemsPerPage });
 
-  const dueFormsExportHeaders = ['Form', 'Employee', 'Role', 'Email', 'Due Date', 'Status'];
+  const dueFormsExportHeaders = ['Form', 'Teacher', 'Role', 'Email', 'Due Date', 'Status'];
   
   const getDueFormsExportRows = () => filteredForms.map(form => [
     form.formName,
@@ -820,7 +820,7 @@ export function EmployeeDueForms() {
 
                           <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
                             {form.status === 'submitted' && (
-                              <Link to={`/${schoolSubdomain}/admin/employees/${form.employeeId}`} className="w-full">
+                              <Link to={`/${schoolSubdomain}/admin/teachers/${form.employeeId}`} className="w-full">
                                 <Button size="sm" className="w-full h-9 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 transition-all duration-200">
                                   Review Form
                                 </Button>
@@ -932,7 +932,7 @@ export function EmployeeDueForms() {
                               <td className="py-4 px-6 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
                                   {form.status === 'submitted' && (
-                                    <Link to={`/${schoolSubdomain}/admin/employees/${form.employeeId}`}>
+                                    <Link to={`/${schoolSubdomain}/admin/teachers/${form.employeeId}`}>
                                       <Button size="sm" className="h-8 px-3 text-xs rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 transition-all duration-200 font-bold">
                                         Review
                                       </Button>

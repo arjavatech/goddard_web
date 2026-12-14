@@ -683,7 +683,7 @@ export function SuperAdminRequests() {
               { key: 'superadmin' as const, label: 'SuperAdmin',   count: requests.filter(r => r.requesterRole === 'superadmin').length },
               { key: 'owner' as const,      label: 'Owner',        count: requests.filter(r => r.requesterRole === 'owner').length },
               { key: 'admin' as const,      label: 'Admin',        count: requests.filter(r => r.requesterRole === 'admin').length },
-              { key: 'employee' as const,   label: 'Employee',     count: requests.filter(r => r.requesterRole === 'employee').length },
+              { key: 'employee' as const,   label: 'Teacher',     count: requests.filter(r => r.requesterRole === 'employee').length },
               { key: 'mine' as const,       label: 'My Requests',  count: requests.filter(r => r.requesterId === user?.id).length },
             ]).map(tab => (
               <button
@@ -1461,7 +1461,7 @@ export function SuperAdminRequests() {
                 {([
                   { key: 'school', icon: <School className="w-4 h-4" />, label: 'School', sub: 'All classrooms' },
                   { key: 'classroom', icon: <GraduationCap className="w-4 h-4" />, label: 'Class', sub: 'Specific class' },
-                  { key: 'teacher', icon: <User className="w-4 h-4" />, label: 'Employee', sub: 'Specific teacher' },
+                  { key: 'teacher', icon: <User className="w-4 h-4" />, label: 'Teacher', sub: 'Specific teacher' },
                 ] as const).map(s => (
                   <button key={s.key} type="button"
                     onClick={() => setCreateFormData(prev => ({
