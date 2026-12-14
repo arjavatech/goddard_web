@@ -184,7 +184,7 @@ export function UploadDocumentModal({
 
   return (
     <Dialog open={open} onOpenChange={o => { if (!o && !isSubmitting) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] w-[calc(100vw-2rem)] sm:w-auto flex flex-col lg:w-[820px] lg:h-auto lg:p-8 lg:gap-6">
+      <DialogContent className="max-w-2xl max-h-[90vh] w-[calc(100vw-2rem)] sm:w-auto flex flex-col lg:w-[820px] lg:h-auto lg:p-8 lg:gap-6" onFocusOutside={e => e.preventDefault()}>
         <DialogHeader className="shrink-0 lg:p-0">
           <DialogTitle className="text-lg sm:text-xl lg:font-semibold pr-8 lg:pr-0">
             Upload Document
@@ -204,6 +204,7 @@ export function UploadDocumentModal({
                 <div
                   onDrop={handleDrop}
                   onDragOver={e => e.preventDefault()}
+                  onClick={() => fileInputRef.current?.click()}
                   className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer lg:p-12"
                 >
                   <Upload className="mx-auto mb-2 text-gray-400 lg:mb-3" size={32} />
@@ -215,11 +216,8 @@ export function UploadDocumentModal({
                     accept="application/pdf,image/jpeg,image/png"
                     onChange={e => { const f = e.target.files?.[0]; if (f) validateAndSetFile(f); e.currentTarget.value = ''; }}
                     className="hidden"
-                    id="doc-upload-input"
                   />
-                  <label htmlFor="doc-upload-input">
-                    <Button variant="outline" asChild><span>Choose File</span></Button>
-                  </label>
+                  <Button variant="outline" onClick={e => { e.stopPropagation(); fileInputRef.current?.click(); }}>Choose File</Button>
                   <p className="text-xs text-gray-400 mt-4 lg:mt-6">PDF, JPG, or PNG · Max 10 MB</p>
                 </div>
               ) : (

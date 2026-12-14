@@ -109,8 +109,11 @@ export function DocumentDueWorkspace({ audience }: { audience: Audience }) {
         await setDocumentExpiry(docUploading.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
       }
       setDocUploading(null);
+      showToast('success', 'Document uploaded and approved successfully.');
       await load();
-    } catch { /* silent */ }
+    } catch {
+      showToast('error', 'Upload failed. Please try again.');
+    }
     finally { setIsUploadingDoc(false); }
   };
   const toggle = (id: string, checked: boolean) => setSelected(previous => checked ? [...new Set([...previous, id])] : previous.filter(value => value !== id));

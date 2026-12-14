@@ -205,8 +205,11 @@ export function DocumentWorkspace({ audience, mode }:Props) {
         await setDocumentExpiry(docUploading.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
       }
       setDocUploading(null);
+      showToast('success', 'Document uploaded and approved successfully.');
       await load();
-    } catch { /* silently fail — load will refresh state */ }
+    } catch {
+      showToast('error', 'Upload failed. Please try again.');
+    }
     finally { setIsUploadingDoc(false); }
   };
   const handleRemind = async (assignmentId: string) => {
