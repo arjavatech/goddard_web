@@ -103,7 +103,6 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const fullItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/teacher/dashboard`, badge: formsPending },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/teacher/surveys`, badge: surveysPending }] : []),
-    ...(schoolFeatures.conferenceEnabled ? [{ icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/teacher/conferences` }] : []),
     ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/teacher/requests` }] : []),
     ...(schoolFeatures.taptimeEnabled
       ? [

@@ -79,7 +79,6 @@ export function VendorLayout({ children }: VendorLayoutProps) {
   const navItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/vendor/dashboard` },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/vendor/surveys`, badge: surveysPending }] : []),
-    ...(schoolFeatures.conferenceEnabled ? [{ icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/vendor/conferences` }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/vendor/profile` },
   ];
 

@@ -1,11 +1,19 @@
-import { z } from './common';
-import { getAuthToken } from '../auth/session';
+import { z, authedFetch } from './common';
+import { getAuthToken, getImpersonationToken } from '../auth/session';
 
 const tapTimeBaseUrl = (import.meta.env.VITE_TAPTIME_API_BASE_URL || '').replace(/\/$/, '');
 
 export type AttendanceReport = { emp_id?: string; name?: string; email?: string; pin?: string; date?: string; check_in_time?: string; check_out_time?: string; time_worked?: string; type?: string; last_modified_by?: string; check_in_snap?: string; check_out_snap?: string };
 
 async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
+  // During impersonation the browser holds a Goddard JWT which TapTime rejects.
+  // Route /me/* calls through the Goddard backend proxy (uses service credentials).
+  if (getImpersonationToken() && path.startsWith('/me/')) {
+    return authedFetch(
+      { method: (init.method || 'GET') as 'GET', url: `/taptime${path}` },
+      schema,
+    ) as Promise<T>;
+  }
   if (!tapTimeBaseUrl) throw new Error('TapTime integration is not configured for this environment.');
   const token = await getAuthToken();
   const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
