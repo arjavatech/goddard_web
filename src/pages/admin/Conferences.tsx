@@ -670,10 +670,9 @@ export function AdminConferences() {
   ];
   const conferenceSortLabels: Record<string, string> = { title: 'Title', conference_date: 'Date', total_slots: 'Slots' };
 
-  const conferenceBookingUrl = `${window.location.origin}/${schoolSubdomain || schoolSlug}/dashboard/conferences`;
-
   function copyConferenceLink(id: string) {
-    navigator.clipboard.writeText(conferenceBookingUrl);
+    const url = `${window.location.origin}/${schoolSubdomain || schoolSlug}/dashboard/conferences/${id}`;
+    navigator.clipboard.writeText(url);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   }

@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  BarChart2, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList
+  BarChart2, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList, CalendarDays
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -103,6 +103,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const fullItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/teacher/dashboard`, badge: formsPending },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/teacher/surveys`, badge: surveysPending }] : []),
+    ...(schoolFeatures.conferenceEnabled ? [{ icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/teacher/conferences` }] : []),
     ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/teacher/requests` }] : []),
     ...(schoolFeatures.taptimeEnabled
       ? [

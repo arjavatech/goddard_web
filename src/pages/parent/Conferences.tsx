@@ -17,9 +17,9 @@ import { useAuth } from '../../services/auth/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 import { cn } from '../../lib/utils';
 import {
-  listMyConferences, listMyBookings, getConferenceSlots,
+  listMyConferences, listMyBookings, getConferenceSlots, getStudentBookings,
   bookSlot, updateBooking, cancelBooking,
-  type ConferenceListItem, type BookingListItem, type SlotDetail,
+  type ConferenceListItem, type BookingListItem, type SlotDetail, type StudentBookingStatus,
 } from '../../services/api/conferences';
 import { fetchSingleParent } from '../../services/api/admin';
 
@@ -76,6 +76,7 @@ export interface SlotGridProps {
 export function SlotGrid({ conferenceId, classroomId, classroomName, childId, existingBookingId, schoolId, onBooked }: SlotGridProps) {
   const { showToast } = useToast();
   const [slots, setSlots] = useState<SlotDetail[]>([]);
+  const [studentStatuses, setStudentStatuses] = useState<StudentBookingStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
@@ -88,8 +89,12 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
   const loadSlots = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getConferenceSlots(conferenceId, classroomId, childId);
+      const [data, statuses] = await Promise.all([
+        getConferenceSlots(conferenceId, classroomId, childId),
+        getStudentBookings(conferenceId, classroomId),
+      ]);
       setSlots(data);
+      setStudentStatuses(statuses);
     } catch { } finally { setLoading(false); }
   }, [conferenceId, classroomId]);
 
@@ -135,6 +140,9 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
     }
   }
 
+  // Detect if the child has a booking made by the OTHER parent
+  const hasChildBooking = slots.some(s => !!s.child_booking_id);
+
   return (
     <div>
       <p className="text-sm font-semibold text-slate-700 mb-3">{classroomName}</p>
@@ -146,6 +154,30 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
         <p className="text-slate-400 text-sm">No time slots available.</p>
       ) : (
         <>
+          {/* Student booking status list */}
+          {studentStatuses.length > 0 && (
+            <div className="mb-4 bg-slate-50 rounded-xl border border-slate-200 p-4">
+              <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">Student Bookings in This Classroom</p>
+              <ol className="space-y-1.5 list-none">
+                {studentStatuses.map((s, i) => (
+                  <li key={i} className="flex items-center gap-2.5 text-sm">
+                    <span className="text-xs text-slate-400 w-5 text-right flex-shrink-0">{i + 1}.</span>
+                    <span className={cn('font-medium', s.is_booked ? 'text-slate-800' : 'text-slate-500')}>
+                      {s.child_name}
+                    </span>
+                    {s.is_booked ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-100 text-emerald-700 rounded-full px-2 py-0.5">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> Booked
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-slate-400">Not Yet Booked</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
             {slots.map(slot => {
               const isMyBooking = !!slot.my_booking_id;
@@ -153,6 +185,7 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
               const isFull = !slot.is_available && !isMyBooking && !isChildBooking;
               const isSelected = selected === slot.id;
               const timeLabel = `${formatTime(slot.start_time)} – ${formatTime(slot.end_time)}`;
+              const bookedName = slot.booked_child_name;
 
               return (
                 <div key={slot.id}
@@ -160,11 +193,17 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                     'flex items-center justify-between px-4 py-3 transition-all border-l-4',
                     isSelected ? 'bg-blue-50 border-l-blue-500' :
                     isMyBooking || isChildBooking ? 'bg-emerald-50 border-l-emerald-500' :
+                    isFull ? 'bg-slate-50 border-l-slate-200' :
                     'bg-white border-l-transparent'
                   )}>
-                  <span className={cn('text-sm font-semibold', isFull && !isMyBooking && !isChildBooking ? 'text-slate-400' : 'text-slate-900')}>
-                    {timeLabel}
-                  </span>
+                  <div className="flex flex-col gap-0.5">
+                    <span className={cn('text-sm font-semibold', isFull ? 'text-slate-400' : 'text-slate-900')}>
+                      {timeLabel}
+                    </span>
+                    {(isMyBooking || isChildBooking || isFull) && bookedName && (
+                      <span className="text-[11px] text-slate-500">{bookedName}</span>
+                    )}
+                  </div>
                   {isMyBooking ? (
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
@@ -182,11 +221,22 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                       </button>
                     </div>
                   ) : isChildBooking ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
-                      <CheckCircle2 className="h-3 w-3" /> Booked
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
+                        <CheckCircle2 className="h-3 w-3" /> Current Slot
+                      </span>
+                      <button
+                        disabled={booking}
+                        onClick={() => setSelected(id => id === slot.id ? null : slot.id)}
+                        className={cn(
+                          'text-xs font-semibold rounded-xl px-3 py-1 transition-all disabled:opacity-50',
+                          isSelected ? 'bg-blue-500 text-white' : 'bg-[#0F2D52] text-white hover:bg-[#1a3a6b]'
+                        )}>
+                        {isSelected ? 'Selected' : 'Change Slot'}
+                      </button>
+                    </div>
                   ) : isFull ? (
-                    <span className="text-xs font-semibold bg-slate-100 text-slate-400 rounded-full px-3 py-1">Full</span>
+                    <span className="text-xs font-semibold bg-slate-100 text-slate-400 rounded-full px-3 py-1">Already Booked</span>
                   ) : (
                     <button
                       disabled={booking}
@@ -195,7 +245,7 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                         'text-sm font-semibold rounded-xl px-4 py-1.5 transition-all disabled:opacity-50',
                         isSelected ? 'bg-blue-500 text-white' : 'bg-[#0F2D52] text-white hover:bg-[#1a3a6b]'
                       )}>
-                      {isSelected ? 'Selected' : currentBookingId ? 'Change Slot' : 'Book Now'}
+                      {isSelected ? 'Selected' : (currentBookingId || hasChildBooking) ? 'Change to This Slot' : 'Book Now'}
                     </button>
                   )}
                 </div>
@@ -205,14 +255,15 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
           {selected && (() => {
             const slot = slots.find(s => s.id === selected);
             const timeLabel = slot ? `${formatTime(slot.start_time)} – ${formatTime(slot.end_time)}` : '';
-            const actionLabel = currentBookingId ? 'Change Slot' : 'Confirm Booking';
+            const isChanging = !!(currentBookingId || hasChildBooking);
+            const actionLabel = isChanging ? 'Change Slot' : 'Confirm Booking';
             return (
               <div className="mt-4">
                 <Button
                   onClick={() => setConfirmAction({
                     title: actionLabel,
-                    description: currentBookingId
-                      ? `Change your booking to ${timeLabel}?`
+                    description: isChanging
+                      ? `Change the booking to ${timeLabel}?`
                       : `Book the ${timeLabel} slot?`,
                     onConfirm: handleConfirm,
                   })}

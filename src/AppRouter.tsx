@@ -109,8 +109,10 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 import { VendorLayout } from './pages/vendor/VendorLayout';
 import { VendorDashboard } from './pages/vendor/VendorDashboard';
 import { VendorSurveys } from './pages/vendor/VendorSurveys';
+import { VendorConferences } from './pages/vendor/VendorConferences';
 import { VendorFormView } from './pages/vendor/VendorFormView';
 import { VendorManagement } from './pages/admin/VendorManagement';
+import { EmployeeConferences } from './pages/employee/EmployeeConferences';
 
 function EmployeeLayoutRoute() {
   return <EmployeeLayout><Outlet /></EmployeeLayout>;
@@ -195,6 +197,8 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/teacher/dashboard" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeDashboard /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/requests" element={<FeatureRoute feature="expenseManagementEnabled"><EmployeeRequests /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/surveys" element={<FeatureRoute feature="surveyEnabled"><EmployeeSurveys /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/teacher/conferences" element={<FeatureRoute feature="conferenceEnabled"><EmployeeConferences /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/teacher/conferences/:conferenceId" element={<FeatureRoute feature="conferenceEnabled"><EmployeeConferences /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/attendance" element={<FeatureRoute feature="taptimeEnabled"><AttendanceReports /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><EmployeeWeeklyReport /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterPage /></FeatureRoute>} />
@@ -210,6 +214,8 @@ export function AppRouter() {
                   <Route element={<VendorLayoutRoute />}>
                     <Route path="/:schoolSlug/vendor/dashboard" element={<FeatureRoute feature="vendorManagementEnabled"><VendorDashboard /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/surveys" element={<FeatureRoute feature="surveyEnabled"><VendorSurveys /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/conferences" element={<FeatureRoute feature="conferenceEnabled"><VendorConferences /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/conferences/:conferenceId" element={<FeatureRoute feature="conferenceEnabled"><VendorConferences /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/surveys/:surveyId/respond" element={<FeatureRoute feature="surveyEnabled"><SurveyRespond noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/surveys/:surveyId/my-response" element={<FeatureRoute feature="surveyEnabled"><SurveyResponseView noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />

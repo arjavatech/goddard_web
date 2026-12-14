@@ -40,7 +40,7 @@ function SlotRow({ slot }: { slot: SlotReport }) {
       </span>
       <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium w-fit',
         full ? 'bg-green-50 text-green-700' : hasBookings ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500')}>
-        {full ? 'Full' : hasBookings ? 'Partial' : 'Empty'}
+        {full ? 'Fully Booked' : hasBookings ? 'Partial' : 'Empty'}
       </span>
       <div className="space-y-0.5">
         {slot.bookings.length === 0 ? (
