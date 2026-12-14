@@ -674,7 +674,7 @@ export function EmployeeManagement() {
                               className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
                             >
                               {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-                              View as Employee
+                              View as Teacher
                             </Button>
                           )}
                           <DropdownMenu>
@@ -779,7 +779,7 @@ export function EmployeeManagement() {
                         {userData?.role?.toLowerCase() === 'superadmin' && (
                           <Button variant="outline" size="sm" disabled={isImpersonationLoading} onClick={(e) => { e.stopPropagation(); void startImpersonation(emp.userId, `${emp.firstName} ${emp.lastName}`, 'teacher', schoolSubdomain ?? 'goddard'); }} className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1">
                             {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-                            View as Employee
+                            View as Teacher
                           </Button>
                         )}
                         <DropdownMenu>

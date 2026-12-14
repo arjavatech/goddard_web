@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { impersonateUser } from '../services/api/auth';
 import { IMPERSONATION_TOKEN_KEY } from '../services/auth/session';
 import { useUserContext } from './UserContext';
@@ -28,24 +28,36 @@ const ImpersonationContext = createContext<ImpersonationContextValue | undefined
 export function ImpersonationProvider({ children }: { children: React.ReactNode }) {
   const { refreshUserData, schoolSubdomain } = useUserContext();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const readMeta = (): ImpersonationMeta | null => {
     try {
       const raw = sessionStorage.getItem(IMPERSONATION_META_KEY);
       return raw ? (JSON.parse(raw) as ImpersonationMeta) : null;
-    } catch {
+    } catch (_e) {
       return null;
     }
   };
 
   const [meta, setMeta] = useState<ImpersonationMeta | null>(() => readMeta());
   const [isLoading, setIsLoading] = useState(false);
+  // Tracks the path we navigated to so we can clear isLoading only after the
+  // router has actually arrived there (avoids clearing before navigate fires).
+  const pendingTargetPath = useRef<string | null>(null);
 
   // Sync state from sessionStorage on page refresh
   useEffect(() => {
     const stored = readMeta();
     if (stored) setMeta(stored);
   }, []);
+
+  // Clear isLoading once the router has committed the target path.
+  useEffect(() => {
+    if (pendingTargetPath.current && location.pathname === pendingTargetPath.current) {
+      pendingTargetPath.current = null;
+      setIsLoading(false);
+    }
+  }, [location.pathname]);
 
   const startImpersonation = useCallback(async (
     userId: string,
@@ -74,17 +86,27 @@ export function ImpersonationProvider({ children }: { children: React.ReactNode 
       setMeta(newMeta);
 
       const roleLower = role.toLowerCase();
+      let targetPath: string;
       if (roleLower === 'parent') {
-        navigate(`/${targetSchoolSubdomain}/dashboard`);
-      } else if (roleLower === 'teacher' || roleLower === 'employee') {
-        navigate(`/${targetSchoolSubdomain}/teacher/dashboard`);
+        targetPath = `/${targetSchoolSubdomain}/dashboard`;
+      } else if (roleLower === 'teacher') {
+        targetPath = `/${targetSchoolSubdomain}/teacher/dashboard`;
       } else if (roleLower === 'vendor') {
-        navigate(`/${targetSchoolSubdomain}/vendor/dashboard`);
+        targetPath = `/${targetSchoolSubdomain}/vendor/dashboard`;
       } else {
-        navigate(`/${targetSchoolSubdomain}/admin`);
+        targetPath = `/${targetSchoolSubdomain}/admin`;
       }
-    } finally {
+
+      // Set the pending path BEFORE navigate so the useEffect can detect arrival.
+      // isLoading stays true until the router commits this path — prevents the
+      // SubdomainGuard from firing its role-based redirects on the old path.
+      pendingTargetPath.current = targetPath;
+      navigate(targetPath);
+    } catch (err) {
+      // On failure clear immediately (navigate was never called).
+      pendingTargetPath.current = null;
       setIsLoading(false);
+      throw err;
     }
   }, [refreshUserData, navigate, schoolSubdomain]);
 

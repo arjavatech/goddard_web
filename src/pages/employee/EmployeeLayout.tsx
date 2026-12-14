@@ -74,7 +74,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       });
   }, [isReady, userData?.schoolId]);
 
-  const currentPath = location.pathname.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+  const currentPath = location.pathname.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
 
   const schoolPrefix = `/${schoolSubdomain || 'goddard'}`;
 
@@ -195,7 +195,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500/70 px-3 mb-1.5">{group.label}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item, i) => {
-                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
                     const isActive = isNavItemActive(normalizedItemPath);
                     return (
                       <Link key={i} to={item.path} onClick={() => setIsSidebarOpen(false)}
@@ -257,7 +257,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500/70 px-3 mb-1.5">{group.label}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item, i) => {
-                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
                     const isActive = isNavItemActive(normalizedItemPath);
                     return (
                       <Link key={i} to={item.path}

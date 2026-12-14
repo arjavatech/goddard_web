@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/badge';
 import { AdminLayout } from './admin/AdminLayout';
 import { EmployeeLayout } from './employee/EmployeeLayout';
 import { ParentLayout } from './parent/ParentLayout';
+import { VendorLayout } from './vendor/VendorLayout';
 import { EmployeeService, type Employee } from '../services/api/employee';
 import { fetchSingleParent } from '../services/api/admin';
 import { useAuth } from '../services/auth/useAuth';
@@ -385,6 +386,7 @@ export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   const role = userData?.role?.toLowerCase() ?? '';
   const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
   const isEmployee = role === 'employee';
+  const isVendor = role === 'vendor';
 
   if (isAdmin) {
     const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
@@ -394,6 +396,11 @@ export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   if (isEmployee) {
     const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
     return noLayout ? inner : <EmployeeLayout>{inner}</EmployeeLayout>;
+  }
+
+  if (isVendor) {
+    const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
+    return noLayout ? inner : <VendorLayout>{inner}</VendorLayout>;
   }
 
   return (
