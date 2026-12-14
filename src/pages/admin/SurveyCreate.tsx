@@ -8,7 +8,7 @@ import {
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -33,23 +33,45 @@ const QUESTION_TYPES: { type: QuestionType; icon: React.ReactNode; label: string
   { type: 'rating', icon: <Star className="h-5 w-5" />, label: 'Rating', description: '1–5 star scale' },
 ];
 
-const ALL_AUDIENCE_OPTIONS: { value: SurveyAudience; label: string }[] = [
-  { value: 'parents',          label: 'Parents Only' },
-  { value: 'classroom',        label: 'Specific Classroom' },
-  { value: 'employees',        label: 'Employees Only' },
-  { value: 'admins',           label: 'Admins Only' },
-  { value: 'all_staff',        label: 'All Staff (Employees + Admins)' },
-  { value: 'owners_only',      label: 'Owners Only' },
-  { value: 'superadmin_only',  label: 'SuperAdmin Only' },
-  { value: 'admin_leadership', label: 'Admin & Leadership' },
-  { value: 'vendors',          label: 'Vendors Only' },
-  { value: 'employee_vendors', label: 'Employees + Vendors' },
-  { value: 'all_staff_full',   label: 'All Staff (All Roles)' },
+type AudienceOption = { value: SurveyAudience; label: string; description: string };
+type AudienceGroup = { group: string; options: AudienceOption[] };
+
+const PARENT_AUDIENCE_GROUPS: AudienceGroup[] = [
+  {
+    group: 'Parents',
+    options: [
+      { value: 'parents',   label: 'Parents Only',       description: 'All enrolled parents and guardians' },
+      { value: 'classroom', label: 'Specific Classroom', description: 'Parents in one selected classroom' },
+    ],
+  },
 ];
-const PARENT_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a => ['parents', 'classroom'].includes(a.value));
-const EMPLOYEE_AUDIENCE_OPTIONS = ALL_AUDIENCE_OPTIONS.filter(a =>
-  ['employees', 'admins', 'all_staff', 'owners_only', 'superadmin_only', 'admin_leadership', 'vendors', 'employee_vendors', 'all_staff_full'].includes(a.value)
-);
+
+const EMPLOYEE_AUDIENCE_GROUPS: AudienceGroup[] = [
+  {
+    group: 'Single Role',
+    options: [
+      { value: 'employees',       label: 'Teachers Only',    description: 'All teachers in the school' },
+      { value: 'admins',          label: 'Admins Only',      description: 'School administrators' },
+      { value: 'owners_only',     label: 'Owners Only',      description: 'School owners' },
+      { value: 'superadmin_only', label: 'SuperAdmin Only',  description: 'Platform super-administrators' },
+      { value: 'vendors',         label: 'Vendors Only',     description: 'External service vendors' },
+    ],
+  },
+  {
+    group: 'Combined Groups',
+    options: [
+      { value: 'admin_leadership', label: 'Admin & Leadership',         description: 'Admins, owners, and superadmins' },
+      { value: 'all_staff',        label: 'Teachers + Admins',          description: 'Teachers and administrators together' },
+      { value: 'employee_vendors', label: 'Teachers + Vendors',         description: 'Teachers and vendors together' },
+      { value: 'all_staff_full',   label: 'All Internal Roles',          description: 'Teachers, vendors, admins, owners, and superadmins' },
+    ],
+  },
+];
+
+// Flat lists kept for label lookups
+const ALL_AUDIENCE_OPTIONS = [...PARENT_AUDIENCE_GROUPS, ...EMPLOYEE_AUDIENCE_GROUPS].flatMap(g => g.options);
+const PARENT_AUDIENCE_OPTIONS = PARENT_AUDIENCE_GROUPS.flatMap(g => g.options);
+const EMPLOYEE_AUDIENCE_OPTIONS = EMPLOYEE_AUDIENCE_GROUPS.flatMap(g => g.options);
 
 function newQuestion(type: QuestionType, index: number): DraftQuestion {
   return {
@@ -321,6 +343,7 @@ export function SurveyCreate() {
     'vendors', 'employee_vendors', 'all_staff_full',
   ].includes(audience);
   const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
+  const audienceGroups = isEmployeeGroup ? EMPLOYEE_AUDIENCE_GROUPS : PARENT_AUDIENCE_GROUPS;
   const listPath = isEmployeeGroup
     ? `${schoolPrefix}/admin/surveys/employees`
     : `${schoolPrefix}/admin/surveys/parents`;
@@ -728,8 +751,20 @@ export function SurveyCreate() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {audienceOptions.map(a => (
-                      <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
+                    {audienceGroups.map((g, gi) => (
+                      <SelectGroup key={gi}>
+                        <SelectLabel className="text-[10px] font-bold uppercase tracking-widest text-slate-400 px-2 pt-2 pb-1">
+                          {g.group}
+                        </SelectLabel>
+                        {g.options.map(a => (
+                          <SelectItem key={a.value} value={a.value} className="py-2.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-medium text-sm leading-tight">{a.label}</span>
+                              <span className="text-[11px] text-slate-400 leading-tight">{a.description}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     ))}
                   </SelectContent>
                 </Select>
