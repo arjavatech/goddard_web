@@ -108,6 +108,7 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 // Vendor pages
 import { VendorLayout } from './pages/vendor/VendorLayout';
 import { VendorDashboard } from './pages/vendor/VendorDashboard';
+import { VendorSurveys } from './pages/vendor/VendorSurveys';
 import { VendorFormView } from './pages/vendor/VendorFormView';
 import { VendorManagement } from './pages/admin/VendorManagement';
 
@@ -208,6 +209,9 @@ export function AppRouter() {
                   {/* Vendor portal pages — shared sidebar layout */}
                   <Route element={<VendorLayoutRoute />}>
                     <Route path="/:schoolSlug/vendor/dashboard" element={<FeatureRoute feature="vendorManagementEnabled"><VendorDashboard /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/surveys" element={<FeatureRoute feature="surveyEnabled"><VendorSurveys /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/surveys/:surveyId/respond" element={<FeatureRoute feature="surveyEnabled"><SurveyRespond noLayout /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/surveys/:surveyId/my-response" element={<FeatureRoute feature="surveyEnabled"><SurveyResponseView noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />
                   </Route>
                   {/* Vendor full-screen views — own layout */}

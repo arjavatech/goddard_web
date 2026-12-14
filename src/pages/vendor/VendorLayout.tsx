@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  Home, LogOut, Menu, X, UserCog
+  Home, LogOut, Menu, X, UserCog, ClipboardList
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -13,6 +13,7 @@ import { NotificationBell } from '../../components/notifications/NotificationBel
 import { Loading } from '../../components/ui/loading';
 import { cn } from '../../lib/utils';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
+import { useNavCounts } from '../../contexts/NavCountsContext';
 import { Footer } from '../../components/layout/Footer';
 import { VendorService } from '../../services/api/vendor';
 
@@ -28,8 +29,9 @@ export function VendorLayout({ children }: VendorLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut } = useAuth();
-  const { userData, schoolName, schoolSubdomain, isReady } = useUserContext();
+  const { userData, schoolName, schoolSubdomain, schoolFeatures, isReady } = useUserContext();
   const { isImpersonating } = useImpersonation();
+  const { surveysPending } = useNavCounts();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -76,6 +78,7 @@ export function VendorLayout({ children }: VendorLayoutProps) {
 
   const navItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/vendor/dashboard` },
+    ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/vendor/surveys`, badge: surveysPending }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/vendor/profile` },
   ];
 
@@ -148,6 +151,11 @@ export function VendorLayout({ children }: VendorLayoutProps) {
                         {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#1a6fc4] rounded-r-full" />}
                         <span className={cn('flex-shrink-0 transition-colors', isActive ? 'text-[#1a6fc4]' : 'text-slate-400 group-hover:text-slate-700')}>{item.icon}</span>
                         <span className={cn('text-sm truncate', isActive ? 'font-semibold text-slate-900' : 'font-medium text-slate-600 group-hover:text-slate-900')}>{item.label}</span>
+                        {'badge' in item && !!item.badge && item.badge > 0 && (
+                          <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}
@@ -190,6 +198,11 @@ export function VendorLayout({ children }: VendorLayoutProps) {
                         {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#1a6fc4] rounded-r-full" />}
                         <span className={cn('flex-shrink-0 transition-colors', isActive ? 'text-blue-400' : 'text-slate-500 group-hover:text-slate-200')}>{item.icon}</span>
                         <span className={cn('text-sm truncate', isActive ? 'font-semibold text-white' : 'font-medium group-hover:text-white')}>{item.label}</span>
+                        {'badge' in item && !!item.badge && item.badge > 0 && (
+                          <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}

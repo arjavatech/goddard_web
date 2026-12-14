@@ -20,7 +20,7 @@ function ProfileContent() {
 
   const role = userData?.role?.toLowerCase() ?? '';
   const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
-  const isEmployee = role === 'employee';
+  const isEmployee = role === 'teacher';
 
   const displayName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || userData?.email || '—';
   const initials = userData?.firstName && userData?.lastName
@@ -385,7 +385,7 @@ export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   const { userData } = useUserContext();
   const role = userData?.role?.toLowerCase() ?? '';
   const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
-  const isEmployee = role === 'employee';
+  const isEmployee = role === 'teacher';
   const isVendor = role === 'vendor';
 
   if (isAdmin) {
