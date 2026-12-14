@@ -26,9 +26,18 @@ let isClearing = false;
 const REFRESH_THRESHOLD_MS = 5 * 60 * 1000;
 
 export const IMPERSONATION_TOKEN_KEY = 'sa_impersonation_token';
+export const IMPERSONATION_TAPTIME_EMP_KEY = 'sa_impersonation_taptime_emp_id';
 
 export function getImpersonationToken(): string | null {
   return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TOKEN_KEY) : null;
+}
+
+export function getImpersonationTapTimeEmpId(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TAPTIME_EMP_KEY) : null;
+}
+
+export function clearImpersonationTapTimeEmpId(): void {
+  sessionStorage.removeItem(IMPERSONATION_TAPTIME_EMP_KEY);
 }
 
 export function getImpersonationUserId(): string | null {
@@ -152,6 +161,12 @@ export async function clearSession(): Promise<void> {
   setTimeout(() => {
     window.location.href = '/';
   }, 100);
+}
+
+export async function getSupabaseToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
 }
 
 export async function getCurrentUser(): Promise<User | null> {
