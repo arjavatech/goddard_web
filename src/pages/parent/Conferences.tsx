@@ -14,6 +14,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
+import { getImpersonationUserId } from '../../services/auth/session';
 import { useToast } from '../../contexts/ToastContext';
 import { cn } from '../../lib/utils';
 import {
@@ -455,7 +456,7 @@ export function ParentConferences() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    const parentId = userData?.parentId || user?.id;
+    const parentId = userData?.parentId || getImpersonationUserId() || user?.id;
     if (!parentId || !schoolId) return;
     fetchSingleParent(parentId, schoolId)
       .then(pd => {

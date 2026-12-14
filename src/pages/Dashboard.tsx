@@ -8,6 +8,7 @@ import { fetchSingleParent } from '../services/api/admin';
 import { fetchMyDocumentAssignments, type DocumentAssignment } from '../services/api/documentRequests';
 import { useUserContext } from '../contexts/UserContext';
 import { useAuth } from '../services/auth/useAuth';
+import { getImpersonationUserId } from '../services/auth/session';
 import { COMPLETION_STATUSES, normalizeFormStatus, type NormalizedFormStatus } from '../lib/formStatus';
 type FormStatus = NormalizedFormStatus;
 type ChildFormCard = {
@@ -226,7 +227,7 @@ export function Dashboard() {
       return;
     }
 
-    const parentId = userData.parentId || user?.id;
+    const parentId = userData.parentId || getImpersonationUserId() || user?.id;
     if (!parentId) {
       setError('Parent ID not available.');
       setLoading(false);

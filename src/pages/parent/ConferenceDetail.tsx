@@ -4,6 +4,7 @@ import { CalendarDays, ArrowLeft, Users } from 'lucide-react';
 import { ParentLayout } from './ParentLayout';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
+import { getImpersonationUserId } from '../../services/auth/session';
 import { useToast } from '../../contexts/ToastContext';
 import { cn } from '../../lib/utils';
 import { listMyConferences, type ConferenceListItem } from '../../services/api/conferences';
@@ -41,7 +42,7 @@ export function ParentConferenceDetail() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    const parentId = userData?.parentId || user?.id;
+    const parentId = userData?.parentId || getImpersonationUserId() || user?.id;
     if (!parentId || !schoolId || !conference) return;
     fetchSingleParent(parentId, schoolId)
       .then(pd => {

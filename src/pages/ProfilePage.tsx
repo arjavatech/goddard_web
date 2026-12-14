@@ -11,6 +11,7 @@ import { VendorLayout } from './vendor/VendorLayout';
 import { EmployeeService, type Employee } from '../services/api/employee';
 import { fetchSingleParent } from '../services/api/admin';
 import { useAuth } from '../services/auth/useAuth';
+import { getImpersonationUserId } from '../services/auth/session';
 import { useNotificationsContext } from '../contexts/NotificationsContext';
 import { mirrorOwnTapTimePin } from '../services/api/user';
 import { TapTimeService } from '../services/api/tapTime';
@@ -86,7 +87,7 @@ function ProfileContent() {
         .catch(() => {})
         .finally(() => setLoadingExtra(false));
     } else if (!isEmployee && !isAdmin && userData?.schoolId) {
-      const parentId = userData.parentId || user?.id;
+      const parentId = userData.parentId || getImpersonationUserId() || user?.id;
       if (parentId) {
         fetchSingleParent(parentId, userData.schoolId)
           .then(data => {

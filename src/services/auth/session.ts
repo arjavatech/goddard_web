@@ -31,6 +31,17 @@ export function getImpersonationToken(): string | null {
   return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TOKEN_KEY) : null;
 }
 
+export function getImpersonationUserId(): string | null {
+  const token = getImpersonationToken();
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return (payload as { user_id?: string }).user_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAuthToken(): Promise<string | null> {
   if (isAuthBypassed) return 'bypass-token';
 
