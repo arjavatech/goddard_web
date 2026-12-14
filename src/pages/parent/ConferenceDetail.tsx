@@ -28,6 +28,7 @@ export function ParentConferenceDetail() {
   const [children, setChildren] = useState<ChildOption[]>([]);
   const [selectedChildId, setSelectedChildId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [childrenLoading, setChildrenLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!schoolId || !id) return;
@@ -58,8 +59,9 @@ export function ParentConferenceDetail() {
           setChildren(opts);
           if (opts.length > 0) setSelectedChildId(opts[0].id);
         }
+        setChildrenLoading(false);
       })
-      .catch(() => {});
+      .catch(() => { setChildrenLoading(false); });
   }, [userData?.parentId, user?.id, schoolId, conference]);
 
   const selectedChild = children.find(c => c.id === selectedChildId);
@@ -137,6 +139,10 @@ export function ParentConferenceDetail() {
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8 text-center">
               <CalendarDays className="h-8 w-8 mx-auto mb-3 text-slate-300" />
               <p className="font-semibold text-slate-500">Booking is closed for this conference.</p>
+            </div>
+          ) : childrenLoading ? (
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8 flex justify-center">
+              <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-[#0F2D52]" />
             </div>
           ) : children.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8 text-center">

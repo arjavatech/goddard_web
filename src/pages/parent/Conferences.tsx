@@ -948,6 +948,9 @@ export function ParentConferences() {
                           <div className="flex flex-wrap gap-1.5 mb-2">
                             <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
                             <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>
+                            {b.booked_by_name && (
+                              <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-semibold">By {b.booked_by_name}</span>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-2 mb-3 text-xs text-slate-500">
                             <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(b.conference_date)}</span>
@@ -989,7 +992,12 @@ export function ParentConferences() {
                               </div>
                             </td>
                             <td className="px-6 py-4">
-                              <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold w-fit">{b.child_name}</span>
+                                {b.booked_by_name && (
+                                  <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-semibold w-fit">By {b.booked_by_name}</span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-6 py-4">
                               <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>

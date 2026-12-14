@@ -66,6 +66,7 @@ export interface BookingListItem {
   classroom_name: string;
   booked_at: string;
   status: string;
+  booked_by_name?: string | null;
 }
 
 export interface BookingInfo {
@@ -223,6 +224,7 @@ const BookingListItemSchema = z.object({
   classroom_name: z.string(),
   booked_at: z.string(),
   status: z.string(),
+  booked_by_name: z.string().nullable().optional(),
 });
 
 const ConferenceStatsSchema = z.object({
