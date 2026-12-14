@@ -183,7 +183,8 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
             {slots.map(slot => {
               const isMyBooking = !!slot.my_booking_id;
               const isChildBooking = !!slot.child_booking_id && !isMyBooking;
-              const isFull = !slot.is_available && !isMyBooking && !isChildBooking;
+              const isAnyBooking = isMyBooking || isChildBooking;
+              const isFull = !slot.is_available && !isAnyBooking;
               const isSelected = selected === slot.id;
               const timeLabel = `${formatTime(slot.start_time)} – ${formatTime(slot.end_time)}`;
               const bookedName = slot.booked_child_name;
@@ -193,7 +194,7 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                   className={cn(
                     'flex items-center justify-between px-4 py-3 transition-all border-l-4',
                     isSelected ? 'bg-blue-50 border-l-blue-500' :
-                    isMyBooking || isChildBooking ? 'bg-emerald-50 border-l-emerald-500' :
+                    isAnyBooking ? 'bg-emerald-50 border-l-emerald-500' :
                     isFull ? 'bg-slate-50 border-l-slate-200' :
                     'bg-white border-l-transparent'
                   )}>
@@ -201,40 +202,40 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                     <span className={cn('text-sm font-semibold', isFull ? 'text-slate-400' : 'text-slate-900')}>
                       {timeLabel}
                     </span>
-                    {(isMyBooking || isChildBooking || isFull) && bookedName && (
+                    {isAnyBooking && slot.booked_by_name && (
+                      <span className="text-[11px] text-slate-500">{slot.booked_by_name}</span>
+                    )}
+                    {isFull && bookedName && (
                       <span className="text-[11px] text-slate-500">{bookedName}</span>
                     )}
                   </div>
-                  {isMyBooking ? (
+                  {isAnyBooking ? (
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
                         <CheckCircle2 className="h-3 w-3" /> Booked
                       </span>
-                      <button
-                        onClick={() => setConfirmAction({
-                          title: 'Cancel Booking',
-                          description: `Cancel your booking for ${timeLabel}?`,
-                          onConfirm: () => handleCancel(slot.my_booking_id!),
-                        })}
-                        disabled={booking}
-                        className="text-xs font-semibold text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded-full px-3 py-1 transition-colors disabled:opacity-40">
-                        Cancel
-                      </button>
-                    </div>
-                  ) : isChildBooking ? (
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">
-                        <CheckCircle2 className="h-3 w-3" /> Current Slot
-                      </span>
-                      <button
-                        disabled={booking}
-                        onClick={() => setSelected(id => id === slot.id ? null : slot.id)}
-                        className={cn(
-                          'text-xs font-semibold rounded-xl px-3 py-1 transition-all disabled:opacity-50',
-                          isSelected ? 'bg-blue-500 text-white' : 'bg-[#0F2D52] text-white hover:bg-[#1a3a6b]'
-                        )}>
-                        {isSelected ? 'Selected' : 'Change Slot'}
-                      </button>
+                      {isMyBooking ? (
+                        <button
+                          onClick={() => setConfirmAction({
+                            title: 'Cancel Booking',
+                            description: `Cancel your booking for ${timeLabel}?`,
+                            onConfirm: () => handleCancel(slot.my_booking_id!),
+                          })}
+                          disabled={booking}
+                          className="text-xs font-semibold text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded-full px-3 py-1 transition-colors disabled:opacity-40">
+                          Cancel
+                        </button>
+                      ) : (
+                        <button
+                          disabled={booking}
+                          onClick={() => setSelected(id => id === slot.id ? null : slot.id)}
+                          className={cn(
+                            'text-xs font-semibold rounded-xl px-3 py-1 transition-all disabled:opacity-50',
+                            isSelected ? 'bg-blue-500 text-white' : 'bg-[#0F2D52] text-white hover:bg-[#1a3a6b]'
+                          )}>
+                          {isSelected ? 'Selected' : 'Change Slot'}
+                        </button>
+                      )}
                     </div>
                   ) : isFull ? (
                     <span className="text-xs font-semibold bg-slate-100 text-slate-400 rounded-full px-3 py-1">Already Booked</span>

@@ -33,6 +33,7 @@ export interface SlotDetail {
   my_booking_id: string | null;
   child_booking_id: string | null;
   booked_child_name?: string | null;
+  booked_by_name?: string | null;
 }
 
 export interface StudentBookingStatus {
@@ -194,6 +195,7 @@ const SlotDetailSchema = z.object({
   my_booking_id: z.string().nullable(),
   child_booking_id: z.string().nullable(),
   booked_child_name: z.string().nullable().optional(),
+  booked_by_name: z.string().nullable().optional(),
 });
 
 const ClassroomSlotsResponseSchema = z.object({
