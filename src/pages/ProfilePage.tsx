@@ -22,13 +22,14 @@ function ProfileContent() {
   const role = userData?.role?.toLowerCase() ?? '';
   const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
   const isEmployee = role === 'teacher';
+  const isVendor = role === 'vendor';
 
   const displayName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || userData?.email || '—';
   const initials = userData?.firstName && userData?.lastName
     ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
     : (userData?.email?.[0]?.toUpperCase() ?? 'U');
 
-  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Teacher' : 'Parent';
+  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Teacher' : isVendor ? 'Vendor' : 'Parent';
   const roleBadgeVariant: any = isAdmin ? 'default' : isEmployee ? 'info' : 'success';
 
   const joinedDate = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -86,7 +87,7 @@ function ProfileContent() {
         .then(setEmployeeDetails)
         .catch(() => {})
         .finally(() => setLoadingExtra(false));
-    } else if (!isEmployee && !isAdmin && userData?.schoolId) {
+    } else if (!isEmployee && !isAdmin && !isVendor && userData?.schoolId) {
       const parentId = userData.parentId || getImpersonationUserId() || user?.id;
       if (parentId) {
         fetchSingleParent(parentId, userData.schoolId)
@@ -106,12 +107,14 @@ function ProfileContent() {
     } else {
       setLoadingExtra(false);
     }
-  }, [isEmployee, isAdmin, userData?.schoolId, userData?.parentId, user?.id]);
+  }, [isEmployee, isAdmin, isVendor, userData?.schoolId, userData?.parentId, user?.id]);
 
   const dashboardPath = isAdmin
     ? `/${schoolSlug}/admin`
     : isEmployee
     ? `/${schoolSlug}/teacher/dashboard`
+    : isVendor
+    ? `/${schoolSlug}/vendor/dashboard`
     : `/${schoolSlug}/dashboard`;
 
   if (loadingExtra) {
