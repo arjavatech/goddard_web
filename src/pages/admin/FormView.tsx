@@ -157,9 +157,11 @@ export function FormView() {
   const filloutFormUrl = location.state?.filloutFormUrl;
   const recentEditLink = location.state?.recentEditLink;
   // const filloutFormId = location.state?.filloutFormId;
-  const studentFormAssignmentId = location.state?.studentFormAssignmentId;
+  const studentFormAssignmentId = location.state?.studentFormAssignmentId
+    ?? location.state?.employeeFormAssignmentId;
   const recentPdfLink = location.state?.recentPdfLink;
   const isEmployeeForm = location.state?.isEmployeeForm as boolean | undefined;
+  const isVendorForm = location.state?.isVendorForm as boolean | undefined;
   const schoolId = location.state?.schoolId as string | undefined;
 
   // Fetch manual PDF URL if it's a manual upload
@@ -215,13 +217,26 @@ export function FormView() {
       }
     }
 
-    // Append student_form_assignment_id if available and not already in URL (skip for employee forms)
-    if (url && studentFormAssignmentId && !url.includes('student_form_assignment_id') && !isEmployeeForm) {
-      url += `${url.includes('?') ? '&' : '?'}student_form_assignment_id=${studentFormAssignmentId}`;
+    // Append assignment ID + person name params per form type
+    if (url && studentFormAssignmentId) {
+      if (isEmployeeForm || isVendorForm) {
+        // All non-student forms (teacher, vendor, admin, owner, super_admin) use the same params
+        if (!url.includes('employee_form_assignment_id')) {
+          url += `${url.includes('?') ? '&' : '?'}employee_form_assignment_id=${encodeURIComponent(studentFormAssignmentId)}`;
+        }
+        if (employeeName && !url.includes('employee_name')) {
+          url += `${url.includes('?') ? '&' : '?'}employee_name=${encodeURIComponent(employeeName)}`;
+        }
+      } else {
+        // Student forms
+        if (!url.includes('student_form_assignment_id')) {
+          url += `${url.includes('?') ? '&' : '?'}student_form_assignment_id=${encodeURIComponent(studentFormAssignmentId)}`;
+        }
+      }
     }
 
-    // Append child/parent params to all form URLs
-    if (url && url !== '#') {
+    // Append child/parent params for student forms
+    if (url && url !== '#' && !isEmployeeForm && !isVendorForm) {
       const toYMD = (v: string | undefined | null): string | null => {
         if (!v || v === '—') return null;
         if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;

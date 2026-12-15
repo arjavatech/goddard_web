@@ -148,7 +148,8 @@ export function FormReviewQueue({ kind }: Props) {
     childName: item.studentName, parentEmail: item.parentEmail, classDetails: item.classroomName, employeeName: item.employeeName,
     returnPath: `/${schoolSubdomain || 'goddard'}/admin/${kind === 'student' ? 'forms/review' : 'teacher-forms/review'}`,
     filloutFormId: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink,
-    studentFormAssignmentId: item.assignmentId, schoolId: item.schoolId, isEmployeeForm: kind === 'employee',
+    ...(kind === 'employee' ? { employeeFormAssignmentId: item.assignmentId } : { studentFormAssignmentId: item.assignmentId }),
+    schoolId: item.schoolId, isEmployeeForm: kind === 'employee',
     submissionSource: item.submissionSource,
   });
 

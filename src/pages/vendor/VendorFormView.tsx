@@ -88,13 +88,13 @@ export function VendorFormView() {
     if (!baseUrl) return;
     (async () => {
       let url = baseUrl;
-      if (!url.includes('vendor_form_assignment_id')) {
-        url += `${url.includes('?') ? '&' : '?'}vendor_form_assignment_id=${encodeURIComponent(assignment!.id)}`;
+      if (!url.includes('employee_form_assignment_id')) {
+        url += `${url.includes('?') ? '&' : '?'}employee_form_assignment_id=${encodeURIComponent(assignment!.id)}`;
       }
       const vendorName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ')
         || [assignment!.vendorFirstName, assignment!.vendorLastName].filter(Boolean).join(' ');
-      if (vendorName && !url.includes('vendor_name')) {
-        url += `${url.includes('?') ? '&' : '?'}vendor_name=${encodeURIComponent(vendorName)}`;
+      if (vendorName && !url.includes('employee_name')) {
+        url += `${url.includes('?') ? '&' : '?'}employee_name=${encodeURIComponent(vendorName)}`;
       }
       const email = (userData?.email || '').trim().toLowerCase();
       const externalUserId = email || assignment!.userId;
