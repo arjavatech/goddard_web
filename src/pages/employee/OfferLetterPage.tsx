@@ -380,7 +380,7 @@ export function OfferLetterPage() {
               </div>
               <StatusSection
                 offer={offer}
-                onOpenForm={() => navigate(`/${schoolSlug}/employee/offer-letter/view`, {
+                onOpenForm={() => navigate(`/${schoolSlug}/teacher/offer-letter/view`, {
                   state: {
                     prefillUrl: offer.status === 'offer_rejected'
                       ? (offer.filloutEditLink ?? offer.prefillUrl)

@@ -79,7 +79,7 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-[0_1px_3px_0_rgb(0_0_0/0.05)]">
+      <header style={{ top: 'var(--banner-h, 0px)' }} className="sticky z-40 w-full bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-[0_1px_3px_0_rgb(0_0_0/0.05)]">
         {/* Mobile: two-row layout — logo + school name stacked */}
         {schoolName && (
           <div className="sm:hidden flex items-center justify-between px-3 pt-2 pb-1">

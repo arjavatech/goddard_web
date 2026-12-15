@@ -33,7 +33,7 @@ export function EmployeeFormView() {
   };
 
   const isAdminContext = window.location.pathname.includes('/admin/');
-  const back = isAdminContext ? `/${schoolSlug}/admin/my-space` : `/${schoolSlug}/employee/dashboard`;
+  const back = isAdminContext ? `/${schoolSlug}/admin/my-space` : `/${schoolSlug}/teacher/dashboard`;
 
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [viewUrl, setViewUrl] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function EmployeeFormView() {
   const handleNavigateToSibling = (sibling: EnrichedAssignment) => {
     setDrawerOpen(false);
     if (sibling.id === assignment?.id) return;
-    navigate(`/${schoolSlug}/employee/form/${sibling.id}`, {
+    navigate(`/${schoolSlug}/teacher/form/${sibling.id}`, {
       state: {
         assignment: sibling,
         assignments,
@@ -342,7 +342,7 @@ export function EmployeeFormView() {
   }
 
   return (
-    <div className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
+    <div style={{ paddingTop: 'var(--banner-h, 0px)' }} className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
       <Header />
       <main className="flex-1 flex min-h-0 relative">
         

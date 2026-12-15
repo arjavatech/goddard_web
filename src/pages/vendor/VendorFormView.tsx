@@ -153,7 +153,7 @@ export function VendorFormView() {
     || [assignment.vendorFirstName, assignment.vendorLastName].filter(Boolean).join(' ') || 'Vendor';
 
   return (
-    <div className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
+    <div style={{ paddingTop: 'var(--banner-h, 0px)' }} className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
       <Header />
       <main className="flex-1 flex min-h-0 relative">
         {hasSidebar && drawerOpen && <div className="absolute inset-0 z-40 bg-black/40 lg:hidden backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />}

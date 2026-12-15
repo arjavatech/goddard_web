@@ -146,7 +146,7 @@ export function FormReviewQueue({ kind }: Props) {
   const reviewState = (item: ReviewQueueItem) => ({
     form: { id: item.assignmentId, title: item.formName, status: item.status, lastUpdated: item.submittedAt, link: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink },
     childName: item.studentName, parentEmail: item.parentEmail, classDetails: item.classroomName, employeeName: item.employeeName,
-    returnPath: `/${schoolSubdomain || 'goddard'}/admin/${kind === 'student' ? 'forms/review' : 'employee-forms/review'}`,
+    returnPath: `/${schoolSubdomain || 'goddard'}/admin/${kind === 'student' ? 'forms/review' : 'teacher-forms/review'}`,
     filloutFormId: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink,
     studentFormAssignmentId: item.assignmentId, schoolId: item.schoolId, isEmployeeForm: kind === 'employee',
     submissionSource: item.submissionSource,

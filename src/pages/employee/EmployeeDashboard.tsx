@@ -465,7 +465,7 @@ export function EmployeeDashboard() {
   const docNeedsAttentionPct = (docs.filter(d => { const s = docEffectiveStatus(d); return s === 'overdue' || s === 'expired' || s === 'rejected'; }).length / _dt) * 100;
 
   const handleOpenForm = (assignment: EnrichedAssignment) => {
-    navigate(`/${schoolSubdomain}/employee/form/${assignment.id}`, {
+    navigate(`/${schoolSubdomain}/teacher/form/${assignment.id}`, {
       state: { assignment, assignments, completedCount: completedForms, totalForms }
     });
   };
