@@ -11,6 +11,7 @@ import { StatusBadge } from '../../components/dashboard/StatusBadge';
 import { Loading } from '../../components/ui/loading';
 import { reviewStudentFormAssignment, revokeStudentFormAssignment, getFormResumeLink, getStudentManualPdfUrl, deleteStudentManualPdf } from '../../services/api/admin';
 import { EmployeeService } from '../../services/api/employee';
+import { VendorService } from '../../services/api/vendor';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { useAuth } from '../../services/auth/useAuth';
 import { useUserContext } from '../../contexts/UserContext';
@@ -280,7 +281,9 @@ export function FormView() {
     if (!studentFormAssignmentId || !user?.id) return;
     setIsApproving(true);
     try {
-      if (isEmployeeForm && schoolId) {
+      if (isVendorForm && schoolId) {
+        await VendorService.reviewVendorForm(studentFormAssignmentId, schoolId, 'approved', notes || undefined, data.approvedFormName);
+      } else if (isEmployeeForm && schoolId) {
         await EmployeeService.reviewEmployeeForm(studentFormAssignmentId, schoolId, 'approved', notes, data.approvedFormName);
       } else {
         await reviewStudentFormAssignment(studentFormAssignmentId, 'approved', notes, user.id, data.formAcademicYear, data.approvedFormName);
@@ -315,7 +318,9 @@ export function FormView() {
 
     setIsRejecting(true);
     try {
-      if (isEmployeeForm && schoolId) {
+      if (isVendorForm && schoolId) {
+        await VendorService.reviewVendorForm(studentFormAssignmentId, schoolId, 'rejected', notes || undefined);
+      } else if (isEmployeeForm && schoolId) {
         await EmployeeService.reviewEmployeeForm(studentFormAssignmentId, schoolId, 'rejected', notes);
       } else {
         await reviewStudentFormAssignment(studentFormAssignmentId, 'rejected', notes, user.id);
@@ -639,7 +644,7 @@ export function FormView() {
         open={isApproveModalOpen}
         onClose={() => setIsApproveModalOpen(false)}
         onConfirm={handleApproveConfirm}
-        isEmployee={!!isEmployeeForm}
+        isEmployee={!!isEmployeeForm || !!isVendorForm}
         formTemplateName={formData?.title || ''}
         personName={childName || employeeName || ''}
         isEditable={isEditable}
