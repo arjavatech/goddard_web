@@ -36,9 +36,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       const saved = localStorage.getItem('admin-sidebar-collapsed');
       return saved
         ? new Set(JSON.parse(saved) as string[])
-        : new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking']);
+        : new Set(['Student Management', 'Staff Management', 'My Space', 'Time Tracking']);
     } catch {
-      return new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking']);
+      return new Set(['Student Management', 'Staff Management', 'My Space', 'Time Tracking']);
     }
   });
   const [collapsedSubSections, setCollapsedSubSections] = useState<Set<string>>(() => {
@@ -280,7 +280,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses')) ||
       (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors'))
     ) ? [{
-      label: 'Employee Management',
+      label: 'Staff Management',
       items: [
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_employees') ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Teachers', path: `${schoolPrefix}/admin/teachers` },
@@ -289,7 +289,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Vendors', path: `${schoolPrefix}/admin/vendors` },
         ] : []),
         ...(hasElevatedAccess ? [
-          { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admin Employees', path: `${schoolPrefix}/admin/admin-management` },
+          { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admins', path: `${schoolPrefix}/admin/admin-management` },
         ] : []),
         ...(hasElevatedAccess ? [
           { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` },

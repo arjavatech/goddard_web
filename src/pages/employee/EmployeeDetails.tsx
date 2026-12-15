@@ -642,8 +642,8 @@ export function EmployeeDetails() {
                               <div className="min-w-0 flex-1">
                                 <div className="font-semibold text-sm text-slate-800 truncate">{form.formTitle}</div>
                                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
-                                    {status === 'Submitted' ? 'Pending Approval' : status}
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                                    {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                   </span>
                                   {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
                                 </div>
@@ -702,8 +702,8 @@ export function EmployeeDetails() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : status === 'In Progress' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
-                                    {status === 'Submitted' ? 'Pending Approval' : status}
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                                    {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
