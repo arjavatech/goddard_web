@@ -1127,7 +1127,7 @@ export function EmployeeDashboard() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <HelpCircle className="h-4 w-4 text-amazon-teal" />
-              Employee Guide
+              Teacher Guide
             </DialogTitle>
           </DialogHeader>
           <EmployeeGuideContent />

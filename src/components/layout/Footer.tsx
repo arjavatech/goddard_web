@@ -88,7 +88,7 @@ export function Footer() {
                 {isEmployee ? (
                   <button onClick={() => setShowEmployeeGuideModal(true)} className="flex items-center gap-2.5 text-sm text-slate-300/70 hover:text-white transition-colors group w-full text-left">
                     <BookOpen className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-300 transition-colors flex-shrink-0" />
-                    <span className="font-medium">Employee Guide</span>
+                    <span className="font-medium">Teacher Guide</span>
                   </button>
                 ) : isVendor ? (
                   <button onClick={() => setShowVendorGuideModal(true)} className="flex items-center gap-2.5 text-sm text-slate-300/70 hover:text-white transition-colors group w-full text-left">
@@ -124,7 +124,7 @@ export function Footer() {
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest">
-              {isEmployee ? 'Employee Portal' : isVendor ? 'Vendor Portal' : 'Parent Portal'}
+              {isEmployee ? 'Teacher Portal' : isVendor ? 'Vendor Portal' : 'Parent Portal'}
             </span>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function Footer() {
                 <BookOpen className="h-4 w-4 text-white" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 leading-tight">Employee Guide</DialogTitle>
+                <DialogTitle className="text-base font-bold text-slate-900 leading-tight">Teacher Guide</DialogTitle>
                 <p className="text-xs text-slate-400 mt-0.5">Everything you need to complete your assigned forms</p>
               </div>
             </div>

@@ -17,7 +17,7 @@ interface ManualUploadModalProps {
   schoolId: string;
   studentName: string;
   uploadedBy: string;
-  formType: 'student' | 'employee';
+  formType: 'student' | 'employee' | 'vendor';
   isReplacing?: boolean;
   formTemplateName: string;
   isEditable: boolean;
@@ -68,7 +68,7 @@ export function ManualUploadModal({
   const pageContainerRef = useRef<HTMLDivElement>(null);
   const previewWrapperRef = useRef<HTMLDivElement>(null);
 
-  const isEmployee = formType === 'employee';
+  const isEmployee = formType === 'employee' || formType === 'vendor';
   const presets = getPresetAcademicYears();
   const defaultYear = presets[3];
   const [academicYear, setAcademicYear] = useState(defaultYear);
@@ -209,6 +209,8 @@ export function ManualUploadModal({
     try {
       const endpoint = formType === 'student'
         ? `/student-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`
+        : formType === 'vendor'
+        ? `/vendor-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`
         : `/teacher-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`;
 
       const fd = new FormData();

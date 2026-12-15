@@ -24,7 +24,7 @@ import { OfferLetterService, type OfferLetter } from '../../services/api/offerLe
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
 export function EmployeeDetails() {
-  const { schoolSlug, employeeId } = useParams<{ schoolSlug: string; employeeId: string }>();
+  const { schoolSlug, teacherId: employeeId } = useParams<{ schoolSlug: string; teacherId: string }>();
   const navigate = useNavigate();
   const { userData } = useUserContext();
   const { user } = useAuth();

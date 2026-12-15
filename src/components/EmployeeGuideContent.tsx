@@ -6,7 +6,7 @@ const staticSections = [
     icon: UserCheck,
     title: 'Getting Started',
     items: [
-      'Log in to the Employee Portal using your registered email and password.',
+      'Log in to the Teacher Portal using your registered email and password.',
       'Your dashboard shows all forms assigned to you and your overall completion progress.',
       'Use the card or table view toggle to switch how your forms are displayed.',
     ],
