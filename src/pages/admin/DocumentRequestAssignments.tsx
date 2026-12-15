@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { StatCard } from '../../components/ui/stat-card';
 import { SortDropdown, SortOption, sortItems } from '../../components/ui/sort-dropdown';
 import { Pagination } from '../../components/ui/pagination';
+import { PageSizeSelector } from '../../components/ui/page-size-selector';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
@@ -96,7 +97,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [typeFilter, setTypeFilter] = useState('');
   const [sortBy, setSortBy] = useState('subject_name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [itemsPerPage, setItemsPerPage] = usePageSize(`doc-assignments-${audience}`, 25);
+  const [itemsPerPage, setItemsPerPage] = usePageSize(`doc-assignments-${audience}`, 10);
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem(`docAssignmentsViewMode-${audience}`) as 'card' | 'table') || 'table');
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<DocumentAssignment | null>(null);
@@ -541,8 +542,11 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       </SelectTrigger>
                       <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
                         <SelectItem value="all" className="cursor-pointer text-xs">All types</SelectItem>
-                        <SelectItem value="employee" className="cursor-pointer text-xs">Employee</SelectItem>
+                        <SelectItem value="employee" className="cursor-pointer text-xs">Teacher</SelectItem>
+                        <SelectItem value="vendor" className="cursor-pointer text-xs">Vendor</SelectItem>
                         <SelectItem value="admin" className="cursor-pointer text-xs">Admin</SelectItem>
+                        <SelectItem value="super_admin" className="cursor-pointer text-xs">SuperAdmin</SelectItem>
+                        <SelectItem value="owner" className="cursor-pointer text-xs">Owner</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -583,6 +587,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
                 <span className="hidden sm:inline">Card View</span>
               </button>
             </div>
+          </div>
+          <div className="flex justify-end px-5 py-2 border-b border-slate-100">
+            <PageSizeSelector pageSize={itemsPerPage} onPageSizeChange={size => { setItemsPerPage(size); setCurrentPage(1); }} />
           </div>
 
           {/* Table/Card View Content */}
@@ -660,8 +667,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         <>
                           <td className="p-4 text-slate-500 text-xs">{item.employee_email ?? '—'}</td>
                           <td className="p-4">
-                            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                              {item.assignee_type === 'admin' ? 'Admin' : 'Teacher'}
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${{ admin: 'bg-purple-50 text-purple-700', super_admin: 'bg-indigo-50 text-indigo-700', owner: 'bg-blue-50 text-blue-700', vendor: 'bg-orange-50 text-orange-700', employee: 'bg-teal-50 text-teal-700' }[item.assignee_type ?? 'employee'] ?? 'bg-teal-50 text-teal-700'}`}>
+                              {{ admin: 'Admin', super_admin: 'SuperAdmin', owner: 'Owner', vendor: 'Vendor', employee: 'Teacher' }[item.assignee_type ?? 'employee'] ?? 'Teacher'}
                             </span>
                           </td>
                         </>
@@ -768,8 +775,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       </span>
                       {item.document_expires_on && <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />}
                       {audience === 'employee' && (
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.assignee_type === 'admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
-                          {item.assignee_type === 'admin' ? 'Admin' : 'Teacher'}
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${{ admin: 'bg-purple-50 text-purple-700', super_admin: 'bg-indigo-50 text-indigo-700', owner: 'bg-blue-50 text-blue-700', vendor: 'bg-orange-50 text-orange-700', employee: 'bg-teal-50 text-teal-700' }[item.assignee_type ?? 'employee'] ?? 'bg-teal-50 text-teal-700'}`}>
+                          {{ admin: 'Admin', super_admin: 'SuperAdmin', owner: 'Owner', vendor: 'Vendor', employee: 'Teacher' }[item.assignee_type ?? 'employee'] ?? 'Teacher'}
                         </span>
                       )}
                       {item.derived_status === 'approved' && (
