@@ -4,7 +4,7 @@ export type DocumentRequest = { id:string; school_id:string; audience:'student'|
 export type ExpiryStatus = 'expired'|'expiring_today'|'expiring_tomorrow'|'expiring_in_2_days'|'expiring_soon'|'valid';
 export type DocumentAssignment = { id:string; request_id:string; school_id:string; audience:'student'|'employee'; document_name:string; instructions?:string; due_date?:string; request_status:string; status:string; derived_status:string; subject_name:string; parent_name?:string; parent_email?:string; classroom_name?:string; employee_email?:string; submitted_at?:string; reviewed_at?:string; rejection_reason?:string; latest_submission_id?:string; latest_file_name?:string; latest_content_type?:string; latest_file_size_bytes?:number; version_count:number; form_academic_year?:string|null; approved_form_name?:string|null; child_id?:string; employee_id?:string; admin_user_id?:string; assignee_type?:string; parent_id?:string; validity_period_value?:number|null; validity_period_unit?:string|null; document_issued_on?:string|null; document_expires_on?:string|null; expiry_status?:ExpiryStatus|null };
 export type AssignmentPage = { items:DocumentAssignment[]; total:number; page:number; limit:number };
-export type DocumentRecipient = { id:string; name:string; email?:string; classroom_name?:string; recipientType?:'student'|'employee'|'admin'|'vendor' };
+export type DocumentRecipient = { id:string; name:string; email?:string; classroom_name?:string; recipientType?:'student'|'employee'|'admin'|'vendor'; role?:string };
 export type DocumentReminderResponse = { total_sent:number; total_failed:number; failed_emails:string[]; message:string };
 export type ExpiringAssignmentsResponse = { expired:DocumentAssignment[]; expiring_today:DocumentAssignment[]; expiring_tomorrow:DocumentAssignment[]; expiring_in_2_days:DocumentAssignment[]; expiring_soon:DocumentAssignment[] };
 
@@ -24,6 +24,7 @@ export const fetchDocumentRecipients = async (schoolId:string, audience:'student
       email: r.email ?? undefined,
       classroom_name: r.classroom_name ?? undefined,
       recipientType: (r.recipient_type ?? (audience === 'student' ? 'student' : 'employee')) as 'student'|'employee'|'admin'|'vendor',
+      role: r.role ?? undefined,
     })).filter((r:DocumentRecipient) => r.id);
   } catch (error) {
     console.error('fetchDocumentRecipients error:', error);
@@ -59,6 +60,7 @@ export const fetchRecipientsForRequest = async (schoolId:string, audience:'stude
     email: r.email ?? undefined,
     classroom_name: r.classroom_name ?? undefined,
     recipientType: (r.recipient_type ?? (audience === 'student' ? 'student' : 'employee')) as 'student'|'employee'|'admin',
+    role: r.role ?? undefined,
     is_assigned: r.is_assigned ?? false,
   }));
 };
