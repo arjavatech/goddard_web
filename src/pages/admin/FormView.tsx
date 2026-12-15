@@ -645,7 +645,7 @@ export function FormView() {
         onClose={() => setIsApproveModalOpen(false)}
         onConfirm={handleApproveConfirm}
         isEmployee={!!isEmployeeForm || !!isVendorForm}
-        formTemplateName={formData?.title || ''}
+        formTemplateName={formData?.title || formData?.formName || ''}
         personName={childName || employeeName || ''}
         isEditable={isEditable}
         isSubmitting={isApproving}
