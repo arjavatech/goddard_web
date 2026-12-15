@@ -27,6 +27,7 @@ const REFRESH_THRESHOLD_MS = 5 * 60 * 1000;
 
 export const IMPERSONATION_TOKEN_KEY = 'sa_impersonation_token';
 export const IMPERSONATION_TAPTIME_EMP_KEY = 'sa_impersonation_taptime_emp_id';
+export const IMPERSONATION_TAPTIME_TOKEN_KEY = 'sa_impersonation_taptime_token';
 
 export function getImpersonationToken(): string | null {
   return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TOKEN_KEY) : null;
@@ -38,6 +39,14 @@ export function getImpersonationTapTimeEmpId(): string | null {
 
 export function clearImpersonationTapTimeEmpId(): void {
   sessionStorage.removeItem(IMPERSONATION_TAPTIME_EMP_KEY);
+}
+
+export function getImpersonationTapTimeToken(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TAPTIME_TOKEN_KEY) : null;
+}
+
+export function clearImpersonationTapTimeToken(): void {
+  sessionStorage.removeItem(IMPERSONATION_TAPTIME_TOKEN_KEY);
 }
 
 export function getImpersonationUserId(): string | null {

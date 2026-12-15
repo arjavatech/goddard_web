@@ -27,6 +27,7 @@ export async function activateAccount(supabaseToken: string): Promise<{ success:
 
 export interface ImpersonateResult {
   token: string;
+  taptime_token: string | null;
   taptime_employee_id: string | null;
   user: {
     id: string;
@@ -43,6 +44,7 @@ export async function impersonateUser(targetUserId: string): Promise<Impersonate
     { method: 'POST', url: '/auth/impersonate', body: { target_user_id: targetUserId } },
     z.object({
       token: z.string(),
+      taptime_token: z.string().nullable().optional().transform(v => v ?? null),
       taptime_employee_id: z.string().nullable().optional().transform(v => v ?? null),
       user: z.object({
         id: z.string(),

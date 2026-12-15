@@ -1,5 +1,5 @@
 import { z } from './common';
-import { getAuthToken, getImpersonationToken, getSupabaseToken, getImpersonationTapTimeEmpId } from '../auth/session';
+import { getAuthToken, getImpersonationToken, getImpersonationTapTimeToken } from '../auth/session';
 
 const tapTimeBaseUrl = (import.meta.env.VITE_TAPTIME_API_BASE_URL || '').replace(/\/$/, '');
 
@@ -8,26 +8,11 @@ export type AttendanceReport = { emp_id?: string; name?: string; email?: string;
 async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   if (!tapTimeBaseUrl) throw new Error('TapTime integration is not configured for this environment.');
 
-  if (getImpersonationToken() && path.startsWith('/me/')) {
-    // /me/* endpoints require the teacher's own Supabase JWT (not available during impersonation).
-    // Use the super admin's Supabase JWT + call the equivalent admin endpoint filtered by
-    // the teacher's TapTime employee_id — calls the real TapTime URL directly.
-    const empId = getImpersonationTapTimeEmpId();
-    const token = await getSupabaseToken();
-    if (!empId || !token) throw new Error('TapTime data not available in view-as mode.');
-    const adminPath = path.replace(/^\/me/, '');
-    const separator = adminPath.includes('?') ? '&' : '?';
-    const url = `${tapTimeBaseUrl}/v1/integrations${adminPath}${separator}employee_id=${empId}`;
-    const response = await fetch(url, {
-      ...init,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.detail || `TapTime request failed: ${response.status}`);
-    return schema.parse(body);
-  }
+  // During impersonation, use the teacher's real Supabase JWT so /me/* calls
+  // behave identically to a direct teacher login.
+  const taptimeToken = getImpersonationToken() ? getImpersonationTapTimeToken() : null;
+  const token = taptimeToken ?? await getAuthToken();
 
-  const token = await getAuthToken();
   const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },

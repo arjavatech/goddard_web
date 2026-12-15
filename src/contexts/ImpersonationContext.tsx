@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { impersonateUser } from '../services/api/auth';
-import { IMPERSONATION_TOKEN_KEY, IMPERSONATION_TAPTIME_EMP_KEY, clearImpersonationTapTimeEmpId } from '../services/auth/session';
+import { IMPERSONATION_TOKEN_KEY, IMPERSONATION_TAPTIME_EMP_KEY, clearImpersonationTapTimeEmpId, IMPERSONATION_TAPTIME_TOKEN_KEY, clearImpersonationTapTimeToken } from '../services/auth/session';
 import { useUserContext } from './UserContext';
 
 const IMPERSONATION_META_KEY = 'sa_impersonation_meta';
@@ -85,6 +85,11 @@ export function ImpersonationProvider({ children }: { children: React.ReactNode 
       } else {
         clearImpersonationTapTimeEmpId();
       }
+      if (result.taptime_token) {
+        sessionStorage.setItem(IMPERSONATION_TAPTIME_TOKEN_KEY, result.taptime_token);
+      } else {
+        clearImpersonationTapTimeToken();
+      }
 
       await refreshUserData();
       // Set meta AFTER refresh so banner only appears on the target screen, not the current one
@@ -121,6 +126,7 @@ export function ImpersonationProvider({ children }: { children: React.ReactNode 
     sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
     sessionStorage.removeItem(IMPERSONATION_META_KEY);
     clearImpersonationTapTimeEmpId();
+    clearImpersonationTapTimeToken();
     setMeta(null);
     void refreshUserData().then(() => {
       navigate(returnPath);
