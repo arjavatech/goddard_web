@@ -313,7 +313,7 @@ export function DocumentWorkspace({ audience, mode }:Props) {
           </thead>
           <tbody>{loading?<tr>
             <td colSpan={6} className="p-12 text-center text-slate-500">Loading document requests...</td>
-            </tr>:managePaginatedData.map(item=><tr key={item.id} className="border-t border-slate-100 cursor-pointer hover:bg-[#F8FAFC] transition-colors duration-150" onClick={()=>navigate(`/${schoolSlug}/admin/${audience==='student'?'documents':'employee-documents'}/${item.id}`)}>
+            </tr>:managePaginatedData.map(item=><tr key={item.id} className="border-t border-slate-100 cursor-pointer hover:bg-[#F8FAFC] transition-colors duration-150" onClick={()=>navigate(`/${schoolSlug}/admin/${audience==='student'?'documents':'staff-documents'}/${item.id}`)}>
               <td className="p-4">
                 <p className="font-bold text-slate-800">{item.document_name}</p>
                 <p className="max-w-md truncate text-xs text-slate-500">{item.instructions||'No instructions'}</p>

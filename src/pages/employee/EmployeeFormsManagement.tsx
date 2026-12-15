@@ -552,7 +552,7 @@ export function EmployeeFormsManagement() {
               itemsPerPage={itemsPerPage}
               onPageChange={setCurrentPage}
               onPageSizeChange={setItemsPerPage}
-              onRowClick={(form) => navigate(`/${schoolSlug}/admin/teacher-forms/${form.id}`)}
+              onRowClick={(form) => navigate(`/${schoolSlug}/admin/staff-forms/${form.id}`)}
               gridClassName="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
               renderCard={(form) => (
                 <div key={form.id} className="relative rounded-2xl border border-slate-100 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">

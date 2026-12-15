@@ -99,7 +99,7 @@ export function FormReviewQueue({ kind }: Props) {
   const title = kind === 'student' ? 'Student Forms to Review' : 'Employee Forms to Review';
   const subtitle = kind === 'student' ? 'Review submitted parent and guardian forms awaiting a decision' : 'Review submitted employee forms awaiting a decision';
   const reviewPath = kind === 'employee'
-    ? `/${schoolSubdomain || 'goddard'}/admin/teacher-forms/view`
+    ? `/${schoolSubdomain || 'goddard'}/admin/staff-forms/view`
     : `/${schoolSubdomain || 'goddard'}/admin/forms/view`;
   const clearFilters = () => { setFormId(''); setClassroomId(''); setRoleFilter(''); };
   const setViewMode = (next: 'table' | 'card') => { setView(next); localStorage.setItem(storageKey, next); };
@@ -148,7 +148,7 @@ export function FormReviewQueue({ kind }: Props) {
   const reviewState = (item: ReviewQueueItem) => ({
     form: { id: item.assignmentId, title: item.formName, status: item.status, lastUpdated: item.submittedAt, link: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink },
     childName: item.studentName, parentEmail: item.parentEmail, classDetails: item.classroomName, employeeName: item.employeeName,
-    returnPath: `/${schoolSubdomain || 'goddard'}/admin/${kind === 'student' ? 'forms/review' : 'teacher-forms/review'}`,
+    returnPath: `/${schoolSubdomain || 'goddard'}/admin/${kind === 'student' ? 'forms/review' : 'staff-forms/review'}`,
     filloutFormId: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink,
     ...(kind === 'employee' ? { employeeFormAssignmentId: item.assignmentId } : { studentFormAssignmentId: item.assignmentId }),
     schoolId: item.schoolId, isEmployeeForm: kind === 'employee',

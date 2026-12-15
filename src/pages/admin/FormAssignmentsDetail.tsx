@@ -309,7 +309,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     finally { setIsBulkLoading(false); }
   };
 
-  const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'teacher-forms'}`;
+  const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'staff-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
   const colSpan = audience === 'student' ? 7 : 6;
   const activeFilterCount = [statusFilter, typeFilter, classroomFilter].filter(Boolean).length;

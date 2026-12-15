@@ -254,7 +254,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
     finally { setIsBulkLoading(false); }
   };
 
-  const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
+  const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
   const colSpan = audience === 'student' ? 8 : 7;
   const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 

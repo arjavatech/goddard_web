@@ -8,7 +8,7 @@ export function DocumentSectionTabs({ audience, section }: { audience: Audience;
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const location = useLocation();
   const { studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview } = useNavCounts();
-  const basePath = `/${schoolSlug || 'goddard'}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
+  const basePath = `/${schoolSlug || 'goddard'}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
   const dueCount = audience === 'student' ? studentDocsDue : employeeDocsDue;
   const reviewCount = audience === 'student' ? studentDocsReview : employeeDocsReview;
   const tabs = [

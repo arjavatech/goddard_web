@@ -148,10 +148,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       );
     }
 
-    if (normalizedItemPath === '/admin/teacher-forms') {
+    if (normalizedItemPath === '/admin/staff-forms') {
       if (isEmployeeFormView) return true;
-      if (currentPath === '/admin/teacher-forms/due') return false;
-      return currentPath === '/admin/teacher-forms';
+      if (currentPath === '/admin/staff-forms/due') return false;
+      return currentPath === '/admin/staff-forms';
     }
 
     if (normalizedItemPath === '/admin/offer-letters') {
@@ -170,12 +170,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       );
     }
 
-    if (normalizedItemPath === '/admin/teacher-documents') {
-      return currentPath === '/admin/teacher-documents' || (
-        currentPath.startsWith('/admin/teacher-documents/') &&
-        currentPath !== '/admin/teacher-documents/due' &&
-        currentPath !== '/admin/teacher-documents/review' &&
-        !currentPath.startsWith('/admin/teacher-documents/review/')
+    if (normalizedItemPath === '/admin/staff-documents') {
+      return currentPath === '/admin/staff-documents' || (
+        currentPath.startsWith('/admin/staff-documents/') &&
+        currentPath !== '/admin/staff-documents/due' &&
+        currentPath !== '/admin/staff-documents/review' &&
+        !currentPath.startsWith('/admin/staff-documents/review/')
       );
     }
 
@@ -304,17 +304,17 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_forms') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
           children: [
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/teacher-forms` },
-            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/teacher-forms/due`, badge: employeeFormsDue },
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/teacher-forms/review`, badge: employeeFormsReview },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/staff-forms` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/staff-forms/due`, badge: employeeFormsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/staff-forms/review`, badge: employeeFormsReview },
           ],
         }] : []),
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_documents') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
           children: [
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/teacher-documents` },
-            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/teacher-documents/due`, badge: employeeDocsDue },
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/teacher-documents/review`, badge: employeeDocsReview },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/staff-documents` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/staff-documents/due`, badge: employeeDocsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/staff-documents/review`, badge: employeeDocsReview },
           ],
         }] : []),
         ...(schoolFeatures.surveyEnabled && hasPermission('employee_surveys') ? [
