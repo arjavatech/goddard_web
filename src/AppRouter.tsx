@@ -313,10 +313,10 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/profile" element={<ProfilePage noLayout />} />
                     <Route path="/:schoolSlug/admin/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
                     <Route path="/:schoolSlug/admin/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
+                    <Route path="/:schoolSlug/admin/my-form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
                   </Route>
                   {/* Full-screen views — own layout, must be outside AdminLayoutRoute */}
                   <Route path="/:schoolSlug/admin/offer-letter/view" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterFormView /></FeatureRoute>} />
-                  <Route path="/:schoolSlug/admin/my-form/:formId" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeFormView /></FeatureRoute>} />
                 </Route>
 
                 {/* SuperAdmin Routes */}
