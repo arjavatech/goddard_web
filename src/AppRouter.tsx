@@ -111,6 +111,7 @@ import { VendorDashboard } from './pages/vendor/VendorDashboard';
 import { VendorSurveys } from './pages/vendor/VendorSurveys';
 import { VendorFormView } from './pages/vendor/VendorFormView';
 import { VendorManagement } from './pages/admin/VendorManagement';
+import { VendorDetail } from './pages/admin/VendorDetail';
 
 function EmployeeLayoutRoute() {
   return <EmployeeLayout><Outlet /></EmployeeLayout>;
@@ -284,6 +285,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/offer-letters/review/:offerId" element={<FeatureRoute feature="offerLetterEnabled"><PermissionRoute permission="employee_offer_letters"><OfferLetterReviewDetail /></PermissionRoute></FeatureRoute>} />
                     {/* Admin vendor management */}
                     <Route path="/:schoolSlug/admin/vendors" element={<FeatureRoute feature="vendorManagementEnabled"><PermissionRoute permission="vendor_vendors"><VendorManagement /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/vendors/:vendorId" element={<FeatureRoute feature="vendorManagementEnabled"><PermissionRoute permission="vendor_vendors"><VendorDetail /></PermissionRoute></FeatureRoute>} />
                     {/* Admin own offer letter (first-login gate) */}
                     <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
                     {/* Admin self-service: unified forms & documents */}
