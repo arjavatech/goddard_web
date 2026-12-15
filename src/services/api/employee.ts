@@ -58,6 +58,8 @@ export type EmployeeFormAssignment = {
   submissionSource?: string;
   manualPdfUploadedAt?: string;
   approvedFormName?: string;
+  vendorId?: string | null;
+  userRole?: string;
   // Joined from employee_form_templates:
   formName?: string;
   filloutFormId?: string;
@@ -138,6 +140,8 @@ function mapAssignment(raw: any): EmployeeFormAssignment {
     submissionSource: raw.submission_source ?? undefined,
     manualPdfUploadedAt: raw.manual_pdf_uploaded_at ?? undefined,
     approvedFormName: raw.approved_form_name ?? undefined,
+    vendorId: raw.vendor_id ?? undefined,
+    userRole: raw.user_role ?? undefined,
     formName: raw.form_name ?? undefined,
     filloutFormId: raw.fillout_form_id ?? undefined,
     dueDate: raw.due_date ?? undefined,

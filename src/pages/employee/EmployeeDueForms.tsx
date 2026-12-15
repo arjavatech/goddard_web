@@ -33,7 +33,7 @@ interface LocalDueForm {
   employeeId: string;
   employeeName: string;
   employeeType: string;
-  assigneeRole: 'Teacher' | 'Admin';
+  assigneeRole: 'Teacher' | 'Admin' | 'Vendor' | 'Owner' | 'SuperAdmin';
   employeeEmail: string;
   dueDate: string | null;
   status: DueFormStatus;
@@ -138,7 +138,14 @@ export function EmployeeDueForms() {
               ? `${employee.firstName} ${employee.lastName}`
               : `${assignment.employeeFirstName ?? ''} ${assignment.employeeLastName ?? ''}`.trim(),
             employeeType: employee?.employeeType || 'Teacher',
-            assigneeRole: assignment.employeeId ? 'Teacher' : 'Admin',
+            assigneeRole: (() => {
+              if (assignment.employeeId) return 'Teacher';
+              if (assignment.vendorId)   return 'Vendor';
+              const role = assignment.userRole ?? '';
+              if (role === 'Owner')      return 'Owner';
+              if (role === 'SuperAdmin') return 'SuperAdmin';
+              return 'Admin';
+            })(),
             employeeEmail: employee?.email || assignment.employeeEmail || '',
             dueDate,
             status,
@@ -164,9 +171,9 @@ export function EmployeeDueForms() {
   }, [schoolId, refreshKey]);
 
   const allRoles = useMemo(() => {
-    const set = new Set<string>();
-    dueForms.forEach(f => set.add(f.assigneeRole));
-    return Array.from(set).sort();
+    const order = ['Teacher', 'Vendor', 'Admin', 'Owner', 'SuperAdmin'];
+    const present = new Set(dueForms.map(f => f.assigneeRole));
+    return order.filter(r => present.has(r as LocalDueForm['assigneeRole']));
   }, [dueForms]);
 
   const allFormNames = useMemo(() => {
@@ -914,7 +921,7 @@ export function EmployeeDueForms() {
                                 <div className="truncate">{form.employeeName}</div>
                               </td>
                               <td className="py-4 px-3 hidden sm:table-cell">
-                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${form.assigneeRole === 'Admin' ? 'bg-purple-50 text-purple-700' : 'bg-teal-50 text-teal-700'}`}>
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${{ Admin: 'bg-purple-50 text-purple-700', SuperAdmin: 'bg-indigo-50 text-indigo-700', Owner: 'bg-blue-50 text-blue-700', Vendor: 'bg-orange-50 text-orange-700', Teacher: 'bg-teal-50 text-teal-700' }[form.assigneeRole] ?? 'bg-teal-50 text-teal-700'}`}>
                                   {form.assigneeRole}
                                 </span>
                               </td>
