@@ -271,27 +271,29 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Employee Management ──────────────────────────────────────────────────
+    // ── Staff Management ─────────────────────────────────────────────────────
     ...((
-      (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
       hasElevatedAccess ||
+      schoolFeatures.employeeManagementEnabled ||
+      schoolFeatures.vendorManagementEnabled ||
+      hasPermission('staff_admins') ||
+      hasPermission('staff_owners') ||
       (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
       (schoolFeatures.surveyEnabled && hasPermission('employee_surveys')) ||
-      (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses')) ||
-      (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors'))
+      (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses'))
     ) ? [{
       label: 'Staff Management',
       items: [
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_employees') ? [
+        ...(schoolFeatures.employeeManagementEnabled ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Teachers', path: `${schoolPrefix}/admin/teachers` },
         ] : []),
-        ...(schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors') ? [
+        ...(schoolFeatures.vendorManagementEnabled ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Vendors', path: `${schoolPrefix}/admin/vendors` },
         ] : []),
-        ...(hasElevatedAccess ? [
+        ...(hasElevatedAccess || hasPermission('staff_admins') ? [
           { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admins', path: `${schoolPrefix}/admin/admin-management` },
         ] : []),
-        ...(hasElevatedAccess ? [
+        ...(hasElevatedAccess || hasPermission('staff_owners') ? [
           { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` },
         ] : []),
         ...(schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters') ? [{
@@ -331,14 +333,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     }] : []),
 
     // ── Time Tracking ────────────────────────────────────────────────────────
-    ...(schoolFeatures.taptimeEnabled && hasPermission('manage_taptime') ? [{
+    ...(schoolFeatures.taptimeEnabled ? [{
       label: 'Time Tracking',
       items: [
         { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Log', path: `${schoolPrefix}/admin/time-tracking` },
         { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Salary Report', path: `${schoolPrefix}/admin/salary-report` },
         { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/admin/weekly-report` },
-        ...(hasElevatedAccess ? [{ icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` }] : []),
-        ...(hasElevatedAccess ? [{ icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` }] : []),
+        { icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` },
+        { icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` },
       ],
     }] : []),
 

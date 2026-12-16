@@ -262,11 +262,11 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/parents/:parentId" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_parents"><ParentDetails /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/students" element={<FeatureRoute feature="parentManagementEnabled"><PermissionRoute permission="student_students"><StudentManagement /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/teachers" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_employees"><EmployeeManagement /></PermissionRoute></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/time-tracking" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><TimeTracking /></PermissionRoute></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/salary-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><SalaryReport /></PermissionRoute></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="manage_taptime"><WeeklyReport /></PermissionRoute></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/report-settings" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><ReportSettings /></SuperAdminOnly></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/taptime-integration" element={<FeatureRoute feature="taptimeEnabled"><SuperAdminOnly><TapTimeIntegration /></SuperAdminOnly></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/time-tracking" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="taptime_log"><TimeTracking /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/salary-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="taptime_salary_report"><SalaryReport /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="taptime_weekly_report"><WeeklyReport /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/report-settings" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="taptime_report_settings"><ReportSettings /></PermissionRoute></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/taptime-integration" element={<FeatureRoute feature="taptimeEnabled"><PermissionRoute permission="taptime_integration"><TapTimeIntegration /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/teachers/:teacherId" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_employees"><EmployeeDetails /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/staff-forms" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><EmployeeFormsManagement /></PermissionRoute></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/staff-forms/due" element={<FeatureRoute feature="employeeManagementEnabled"><PermissionRoute permission="employee_forms"><EmployeeDueForms /></PermissionRoute></FeatureRoute>} />
@@ -290,9 +290,9 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><AdminOfferLetterPage /></FeatureRoute>} />
                     {/* Admin self-service: unified forms & documents */}
                     <Route path="/:schoolSlug/admin/my-space" element={<FeatureRoute feature="employeeManagementEnabled"><AdminMySpace /></FeatureRoute>} />
-                    <Route path="/:schoolSlug/admin/admin-management" element={<AdminManagement />} />
-                    <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<AdminDetailPage />} />
-                    <Route path="/:schoolSlug/admin/owner-management" element={<SuperAdminOnly><OwnerManagement /></SuperAdminOnly>} />
+                    <Route path="/:schoolSlug/admin/admin-management" element={<PermissionRoute permission="staff_admins"><AdminManagement /></PermissionRoute>} />
+                    <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<PermissionRoute permission="staff_admins"><AdminDetailPage /></PermissionRoute>} />
+                    <Route path="/:schoolSlug/admin/owner-management" element={<PermissionRoute permission="staff_owners"><OwnerManagement /></PermissionRoute>} />
                     <Route path="/:schoolSlug/admin/super-admin-management" element={<SuperAdminManagement />} />
                     <Route path="/:schoolSlug/admin/users" element={<UserManagement />} />
                     <Route path="/:schoolSlug/admin/csv-upload" element={<AdminCSVUploadPage />} />

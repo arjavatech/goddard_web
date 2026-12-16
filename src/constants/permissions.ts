@@ -15,20 +15,22 @@ export const LEGACY_PERMISSION_MAP: Record<string, string[]> = {
   employee_surveys:        ['manage_employees', 'manage_surveys'],
   employee_expenses:       ['manage_employees', 'manage_expenses'],
   vendor_vendors:          ['manage_vendors'],
-  vendor_offer_letters:    ['manage_vendors'],
-  vendor_forms:            ['manage_vendors'],
-  vendor_documents:        ['manage_vendors'],
+  taptime_log:             ['manage_taptime'],
+  taptime_salary_report:   ['manage_taptime'],
+  taptime_weekly_report:   ['manage_taptime'],
+  taptime_report_settings: ['manage_taptime'],
+  taptime_integration:     ['manage_taptime'],
 };
 
 // Reverse: when editing an admin with legacy coarse perms, expand to granular equivalents
 export const LEGACY_EXPAND_MAP: Record<string, string[]> = {
   manage_parents:     ['student_students', 'student_parents', 'student_classrooms', 'student_forms', 'student_documents'],
   manage_employees:   ['employee_employees', 'employee_offer_letters', 'employee_forms', 'employee_documents'],
-  manage_vendors:     ['vendor_vendors', 'vendor_offer_letters', 'vendor_forms', 'vendor_documents'],
+  manage_vendors:     ['vendor_vendors', 'employee_offer_letters', 'employee_forms', 'employee_documents'],
   manage_expenses:    ['employee_expenses'],
   manage_conferences: ['student_conferences'],
   manage_surveys:     ['student_surveys', 'employee_surveys'],
-  manage_taptime:     ['manage_taptime'],
+  manage_taptime:     ['taptime_log', 'taptime_salary_report', 'taptime_weekly_report', 'taptime_report_settings', 'taptime_integration'],
   manage_drive:       ['manage_drive'],
 };
 
@@ -73,11 +75,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
-    id: 'employee_management',
-    label: 'Teacher Management',
+    id: 'staff_management',
+    label: 'Staff Management',
     sectionFeatureKey: null,
     permissions: [
       { key: 'employee_employees',     label: 'Teachers',      featureKey: 'employeeManagementEnabled' },
+      { key: 'vendor_vendors',         label: 'Vendors',       featureKey: 'vendorManagementEnabled' },
+      { key: 'staff_admins',           label: 'Admins',        featureKey: null },
+      { key: 'staff_owners',           label: 'Owners',        featureKey: null },
       { key: 'employee_offer_letters', label: 'Offer Letters', featureKey: 'offerLetterEnabled' },
       { key: 'employee_forms',         label: 'Forms',         featureKey: 'employeeManagementEnabled' },
       { key: 'employee_documents',     label: 'Documents',     featureKey: 'employeeManagementEnabled' },
@@ -86,22 +91,15 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
-    id: 'vendor_management',
-    label: 'Vendor Management',
-    sectionFeatureKey: 'vendorManagementEnabled',
-    permissions: [
-      { key: 'vendor_vendors',       label: 'Vendors',       featureKey: 'vendorManagementEnabled' },
-      { key: 'vendor_offer_letters', label: 'Offer Letters', featureKey: 'vendorManagementEnabled' },
-      { key: 'vendor_forms',         label: 'Forms',         featureKey: 'vendorManagementEnabled' },
-      { key: 'vendor_documents',     label: 'Documents',     featureKey: 'vendorManagementEnabled' },
-    ],
-  },
-  {
     id: 'time_tracking',
     label: 'Time Tracking',
     sectionFeatureKey: 'taptimeEnabled',
     permissions: [
-      { key: 'manage_taptime', label: 'Time Tracking', featureKey: 'taptimeEnabled' },
+      { key: 'taptime_log',             label: 'Attendance Log',  featureKey: 'taptimeEnabled' },
+      { key: 'taptime_salary_report',   label: 'Salary Report',   featureKey: 'taptimeEnabled' },
+      { key: 'taptime_weekly_report',   label: 'Weekly Report',   featureKey: 'taptimeEnabled' },
+      { key: 'taptime_report_settings', label: 'Report Settings', featureKey: 'taptimeEnabled' },
+      { key: 'taptime_integration',     label: 'Integration',     featureKey: 'taptimeEnabled' },
     ],
   },
 ];
