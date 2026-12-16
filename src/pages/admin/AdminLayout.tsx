@@ -274,8 +274,8 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     // ── Staff Management ─────────────────────────────────────────────────────
     ...((
       hasElevatedAccess ||
-      schoolFeatures.employeeManagementEnabled ||
-      schoolFeatures.vendorManagementEnabled ||
+      (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
+      (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors')) ||
       hasPermission('staff_admins') ||
       hasPermission('staff_owners') ||
       (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
@@ -284,10 +284,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     ) ? [{
       label: 'Staff Management',
       items: [
-        ...(schoolFeatures.employeeManagementEnabled ? [
+        ...(schoolFeatures.employeeManagementEnabled && (hasElevatedAccess || hasPermission('employee_employees')) ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Teachers', path: `${schoolPrefix}/admin/teachers` },
         ] : []),
-        ...(schoolFeatures.vendorManagementEnabled ? [
+        ...(schoolFeatures.vendorManagementEnabled && (hasElevatedAccess || hasPermission('vendor_vendors')) ? [
           { icon: <Users className="w-[18px] h-[18px]" />, label: 'Vendors', path: `${schoolPrefix}/admin/vendors` },
         ] : []),
         ...(hasElevatedAccess || hasPermission('staff_admins') ? [
