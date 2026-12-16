@@ -229,6 +229,8 @@ export function EmployeeFormsManagement() {
             if (a.employeeId) ids.add(a.employeeId);
             // admins: admin.id === users.id === a.userId
             if (a.userId) ids.add(a.userId);
+            // vendors: vendor.id === vendors.id === a.vendorId
+            if (a.vendorId) ids.add(a.vendorId);
           });
         setAssignedUserIds(ids);
       } catch {
