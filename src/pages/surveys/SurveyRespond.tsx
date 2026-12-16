@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils';
 import { AdminLayout } from '../admin/AdminLayout';
 import { EmployeeLayout } from '../employee/EmployeeLayout';
 import { ParentLayout } from '../parent/ParentLayout';
+import { VendorLayout } from '../vendor/VendorLayout';
 
 function PublicLayout({ children }: { children: ReactNode }) {
   return (
@@ -224,19 +225,23 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
   }, [surveyId, isAuthenticated, authLoading]);
 
   const role = userData?.role?.toLowerCase() ?? 'parent';
-  const surveysUrl = role === 'admin' || role === 'superadmin'
+  const surveysUrl = role === 'admin' || role === 'superadmin' || role === 'owner'
     ? `${schoolPrefix}/admin/my-surveys`
-    : role === 'employee'
+    : role === 'teacher'
       ? `${schoolPrefix}/teacher/surveys`
-      : `${schoolPrefix}/dashboard/surveys`;
+      : role === 'vendor'
+        ? `${schoolPrefix}/vendor/surveys`
+        : `${schoolPrefix}/dashboard/surveys`;
 
   const Layout = (!isAuthenticated
     ? PublicLayout
-    : role === 'admin' || role === 'superadmin'
+    : role === 'admin' || role === 'superadmin' || role === 'owner'
       ? AdminLayout
-      : role === 'employee'
+      : role === 'teacher'
         ? EmployeeLayout
-        : ParentLayout) as ComponentType<{ children: ReactNode }>;
+        : role === 'vendor'
+          ? VendorLayout
+          : ParentLayout) as ComponentType<{ children: ReactNode }>;
   const W = (noLayout ? Fragment : Layout) as ComponentType<{ children: ReactNode }>;
 
   if (authLoading || (!survey && !notFound && !requiresLogin && !surveyUnavailable)) {
