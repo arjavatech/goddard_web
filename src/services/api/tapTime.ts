@@ -1,26 +1,42 @@
-import { z } from './common';
+import { authedFetch, z } from './common';
 import { getAuthToken, getImpersonationToken, getImpersonationTapTimeToken } from '../auth/session';
+import { supabase } from '../auth/authClient';
 
 const tapTimeBaseUrl = (import.meta.env.VITE_TAPTIME_API_BASE_URL || '').replace(/\/$/, '');
 
 export type AttendanceReport = { emp_id?: string; name?: string; email?: string; pin?: string; date?: string; check_in_time?: string; check_out_time?: string; time_worked?: string; type?: string; last_modified_by?: string; check_in_snap?: string; check_out_snap?: string };
 
+// All TapTime calls go directly to the TapTime API with the user's Supabase JWT.
+// On first 403 "Integration role is not authorized" (Owner lacks taptime_role claim),
+// activates claims via POST /taptime/activate-access, refreshes the JWT, then retries once.
+// After activation Owner's JWT carries taptime_role: "super_admin" — same as SuperAdmin.
 async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   if (!tapTimeBaseUrl) throw new Error('TapTime integration is not configured for this environment.');
 
-  // During impersonation, use the teacher's real Supabase JWT so /me/* calls
-  // behave identically to a direct teacher login.
-  const taptimeToken = getImpersonationToken() ? getImpersonationTapTimeToken() : null;
-  const token = taptimeToken ?? await getAuthToken();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const taptimeToken = getImpersonationToken() ? getImpersonationTapTimeToken() : null;
+    const token = taptimeToken ?? await getAuthToken();
 
-  const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.detail || `TapTime request failed: ${response.status}`);
-  return schema.parse(body);
+    const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 403 && body.detail === 'Integration role is not authorized' && attempt === 0) {
+        try {
+          await authedFetch({ method: 'POST', url: '/taptime/activate-access' }, z.any());
+          await supabase?.auth.refreshSession();
+        } catch { /* fall through to throw on retry */ }
+        continue;
+      }
+      throw new Error(body.detail || `TapTime request failed: ${response.status}`);
+    }
+    return schema.parse(body);
+  }
+  throw new Error('TapTime authentication failed after refresh attempt');
 }
+
 
 export const TapTimeService = {
   connection: () => tapTimeFetch('/connection', z.any()),
@@ -31,34 +47,34 @@ export const TapTimeService = {
   pending: () => tapTimeFetch('/pending-checkouts', z.object({ items: z.array(z.any()) })),
   employmentTypes: () => tapTimeFetch('/attendance/employment-types', z.object({ items: z.array(z.string()) })),
   correctReport: (empId: string, body: { original_check_in_time: string; check_in_time: string; check_out_time: string | null; type_id: string | null }) =>
-    tapTimeFetch(`/attendance/reports/${encodeURIComponent(empId)}`, z.any(), { method: 'PATCH', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }),
+    tapTimeFetch(`/attendance/reports/${encodeURIComponent(empId)}`, z.any(), { method: 'PATCH', body: JSON.stringify(body) }),
   deleteReport: (empId: string, originalCheckInTime: string) =>
-    tapTimeFetch(`/attendance/reports/${encodeURIComponent(empId)}`, z.any(), { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ original_check_in_time: originalCheckInTime }) }),
-  createManualReport: (body: Record<string, unknown>) => tapTimeFetch('/attendance/reports', z.any(), { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }),
-  updateManualReport: (body: Record<string, unknown>) => tapTimeFetch('/attendance/reports', z.any(), { method: 'PATCH', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }),
+    tapTimeFetch(`/attendance/reports/${encodeURIComponent(empId)}`, z.any(), { method: 'DELETE', body: JSON.stringify({ original_check_in_time: originalCheckInTime }) }),
+  createManualReport: (body: Record<string, unknown>) => tapTimeFetch('/attendance/reports', z.any(), { method: 'POST', body: JSON.stringify(body) }),
+  updateManualReport: (body: Record<string, unknown>) => tapTimeFetch('/attendance/reports', z.any(), { method: 'PATCH', body: JSON.stringify(body) }),
   recipients: () => tapTimeFetch('/report-settings/recipients', z.object({ items: z.array(z.any()) })),
-  createRecipient: (body: Record<string, unknown>) => tapTimeFetch('/report-settings/recipients', z.any(), { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }),
-  updateRecipient: (email: string, body: Record<string, unknown>) => tapTimeFetch(`/report-settings/recipients/${encodeURIComponent(email)}`, z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }),
-  deleteRecipient: (email: string) => tapTimeFetch(`/report-settings/recipients/${encodeURIComponent(email)}`, z.any(), { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() } }),
+  createRecipient: (body: Record<string, unknown>) => tapTimeFetch('/report-settings/recipients', z.any(), { method: 'POST', body: JSON.stringify(body) }),
+  updateRecipient: (email: string, body: Record<string, unknown>) => tapTimeFetch(`/report-settings/recipients/${encodeURIComponent(email)}`, z.any(), { method: 'PUT', body: JSON.stringify(body) }),
+  deleteRecipient: (email: string) => tapTimeFetch(`/report-settings/recipients/${encodeURIComponent(email)}`, z.any(), { method: 'DELETE' }),
   viewFrequency: () => tapTimeFetch('/report-settings/view-frequency', z.object({ frequency: z.string(), salary_report_start_date: z.string().or(z.null()).transform(v => v || '') })),
-  updateViewFrequency: (frequency: string, salary_report_start_date?: string) => tapTimeFetch('/report-settings/view-frequency', z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ frequency, salary_report_start_date }) }),
+  updateViewFrequency: (frequency: string, salary_report_start_date?: string) => tapTimeFetch('/report-settings/view-frequency', z.any(), { method: 'PUT', body: JSON.stringify({ frequency, salary_report_start_date }) }),
   weeklyNotifications: () => tapTimeFetch('/report-settings/weekly-notifications', z.object({ enabled: z.boolean() })),
-  setWeeklyNotifications: (enabled: boolean) => tapTimeFetch('/report-settings/weekly-notifications', z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ enabled }) }),
+  setWeeklyNotifications: (enabled: boolean) => tapTimeFetch('/report-settings/weekly-notifications', z.any(), { method: 'PUT', body: JSON.stringify({ enabled }) }),
   companyCC: () => tapTimeFetch('/report-settings/company-cc', z.object({ items: z.array(z.any()) })),
-  addCompanyCC: (cc_email: string) => tapTimeFetch('/report-settings/company-cc', z.any(), { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ cc_email }) }),
-  removeCompanyCC: (ccId: string) => tapTimeFetch(`/report-settings/company-cc/${encodeURIComponent(ccId)}`, z.any(), { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() } }),
+  addCompanyCC: (cc_email: string) => tapTimeFetch('/report-settings/company-cc', z.any(), { method: 'POST', body: JSON.stringify({ cc_email }) }),
+  removeCompanyCC: (ccId: string) => tapTimeFetch(`/report-settings/company-cc/${encodeURIComponent(ccId)}`, z.any(), { method: 'DELETE' }),
   checkinReminder: () => tapTimeFetch('/report-settings/checkin-reminder', z.object({ enabled: z.boolean() })),
-  setCheckinReminder: (enabled: boolean) => tapTimeFetch('/report-settings/checkin-reminder', z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ enabled }) }),
+  setCheckinReminder: (enabled: boolean) => tapTimeFetch('/report-settings/checkin-reminder', z.any(), { method: 'PUT', body: JSON.stringify({ enabled }) }),
   checkinRecipients: () => tapTimeFetch('/report-settings/checkin-reminder/recipients', z.object({ to: z.array(z.object({ id: z.string(), email: z.string() })), cc: z.array(z.object({ id: z.string(), email: z.string() })) })),
-  addCheckinRecipient: (email: string, recipient_type: 'to' | 'cc') => tapTimeFetch('/report-settings/checkin-reminder/recipients', z.any(), { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ email, recipient_type }) }),
-  removeCheckinRecipient: (recipientId: string) => tapTimeFetch(`/report-settings/checkin-reminder/recipients/${encodeURIComponent(recipientId)}`, z.any(), { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() } }),
+  addCheckinRecipient: (email: string, recipient_type: 'to' | 'cc') => tapTimeFetch('/report-settings/checkin-reminder/recipients', z.any(), { method: 'POST', body: JSON.stringify({ email, recipient_type }) }),
+  removeCheckinRecipient: (recipientId: string) => tapTimeFetch(`/report-settings/checkin-reminder/recipients/${encodeURIComponent(recipientId)}`, z.any(), { method: 'DELETE' }),
   autoCheckout: () => tapTimeFetch('/report-settings/auto-checkout', z.object({ is_auto_checkout_enabled: z.boolean(), auto_checkout_time: z.string().or(z.null()) })),
-  setAutoCheckout: (enabled: boolean, auto_checkout_time?: string) => tapTimeFetch('/report-settings/auto-checkout', z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ enabled, auto_checkout_time }) }),
+  setAutoCheckout: (enabled: boolean, auto_checkout_time?: string) => tapTimeFetch('/report-settings/auto-checkout', z.any(), { method: 'PUT', body: JSON.stringify({ enabled, auto_checkout_time }) }),
   recoveryTracker: () => tapTimeFetch('/report-settings/recovery-tracker', z.object({ enabled: z.boolean() })),
-  setRecoveryTracker: (enabled: boolean) => tapTimeFetch('/report-settings/recovery-tracker', z.any(), { method: 'PUT', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ enabled }) }),
+  setRecoveryTracker: (enabled: boolean) => tapTimeFetch('/report-settings/recovery-tracker', z.any(), { method: 'PUT', body: JSON.stringify({ enabled }) }),
   recoveryTrackerRecipients: () => tapTimeFetch('/report-settings/recovery-tracker/recipients', z.object({ to: z.array(z.object({ id: z.string(), email: z.string() })), cc: z.array(z.object({ id: z.string(), email: z.string() })) })),
-  addRecoveryTrackerRecipient: (email: string, recipient_type: 'to' | 'cc') => tapTimeFetch('/report-settings/recovery-tracker/recipients', z.any(), { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ email, recipient_type }) }),
-  removeRecoveryTrackerRecipient: (recipientId: string) => tapTimeFetch(`/report-settings/recovery-tracker/recipients/${encodeURIComponent(recipientId)}`, z.any(), { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() } }),
+  addRecoveryTrackerRecipient: (email: string, recipient_type: 'to' | 'cc') => tapTimeFetch('/report-settings/recovery-tracker/recipients', z.any(), { method: 'POST', body: JSON.stringify({ email, recipient_type }) }),
+  removeRecoveryTrackerRecipient: (recipientId: string) => tapTimeFetch(`/report-settings/recovery-tracker/recipients/${encodeURIComponent(recipientId)}`, z.any(), { method: 'DELETE' }),
   salaryReportCurrent: () => tapTimeFetch('/salary-report/current', z.any()),
   salaryReportHistory: () => tapTimeFetch('/salary-report/history', z.any()),
   salaryReportPeriod: (start_date: string, end_date: string) => tapTimeFetch(`/salary-report/period?start_date=${start_date}&end_date=${end_date}`, z.any()),
