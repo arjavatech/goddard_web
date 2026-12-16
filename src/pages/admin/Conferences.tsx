@@ -585,7 +585,7 @@ function CreateWizard({ onClose, onCreated, schoolId, schoolSubdomain, editData 
                     <p className="font-semibold text-slate-900">{form.title}</p>
                     <p className="text-sm text-slate-500 mt-0.5">{form.description}</p>
                     <p className="text-sm text-slate-600 mt-1"><strong>Date:</strong> {formatDate(form.conference_date)}</p>
-                    {form.booking_close_at && <p className="text-sm text-slate-600"><strong>Booking Deadline:</strong> {new Date(form.booking_close_at).toLocaleDateString()}</p>}
+                    {form.booking_close_at && <p className="text-sm text-slate-600"><strong>Booking Deadline:</strong> {formatDate(form.booking_close_at)}</p>}
                   </div>
                 </div>
               </div>

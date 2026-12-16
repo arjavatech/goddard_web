@@ -51,9 +51,14 @@ export function ImpersonationProvider({ children }: { children: React.ReactNode 
     if (stored) setMeta(stored);
   }, []);
 
-  // Clear isLoading once the router has committed the target path.
+  // Clear isLoading once the router has navigated into the target school's context.
+  // We use a prefix check rather than exact-path match because the impersonated user
+  // may be immediately redirected (e.g. to an offer-letter page) before reaching the
+  // originally requested path, which would otherwise leave isLoading true forever.
   useEffect(() => {
-    if (pendingTargetPath.current && location.pathname === pendingTargetPath.current) {
+    if (!pendingTargetPath.current) return;
+    const targetSchoolPrefix = '/' + pendingTargetPath.current.split('/')[1] + '/';
+    if (location.pathname.startsWith(targetSchoolPrefix)) {
       pendingTargetPath.current = null;
       setIsLoading(false);
     }
