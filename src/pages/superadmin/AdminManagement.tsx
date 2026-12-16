@@ -80,7 +80,8 @@ export function AdminManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
-  const canManageAdministratorPins = isTapTimeEnabled && (userData?.role?.toLowerCase() === 'superadmin' || userData?.role?.toLowerCase() === 'owner');
+  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin' || userData?.role?.toLowerCase() === 'owner';
+  const canManageAdministratorPins = isTapTimeEnabled && hasElevatedAccess;
 
   const [invitePermissions, setInvitePermissions] = useState<string[]>([]);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
@@ -467,22 +468,19 @@ export function AdminManagement() {
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Admin Management</h1>
             <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">
-              Manage system administrator accounts and access
+              {hasElevatedAccess ? 'Manage system administrator accounts and access' : 'View system administrator accounts'}
             </p>
           </div>
-          <div>
-             <Button 
-            className="bg-[#0F2D52] hover:bg-[#1c477c] text-white rounded-xl shadow-sm transition-all duration-200 font-semibold px-4 h-10 flex items-center gap-2" 
-            size="sm" 
-            onClick={() => {
-              setEmailError('');
-              setIsAddDialogOpen(true);
-            }}
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Invite Admin
-          </Button>
-          </div>
+          {hasElevatedAccess && (
+            <Button
+              className="bg-[#0F2D52] hover:bg-[#1c477c] text-white rounded-xl shadow-sm transition-all duration-200 font-semibold px-4 h-10 flex items-center gap-2"
+              size="sm"
+              onClick={() => { setEmailError(''); setIsAddDialogOpen(true); }}
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Invite Admin
+            </Button>
+          )}
         </div>
 
         {loadError && (
@@ -682,15 +680,17 @@ export function AdminManagement() {
                               <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
                                 <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                               </DropdownMenuItem>
-                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                                <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                              </DropdownMenuItem>
+                              {hasElevatedAccess && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                                  <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
+                                </DropdownMenuItem>
+                              )}
                               {canManageAdministratorPins && admin.taptime_employee_id && (
                                 <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
                                   <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
                                 </DropdownMenuItem>
                               )}
-                              {!admin.is_verified && (
+                              {hasElevatedAccess && !admin.is_verified && (
                                 <DropdownMenuItem
                                   className="cursor-pointer font-medium text-xs text-slate-700"
                                   disabled={resendingAdminId === admin.id}
@@ -703,9 +703,11 @@ export function AdminManagement() {
                                   )}
                                 </DropdownMenuItem>
                               )}
-                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                                <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                              </DropdownMenuItem>
+                              {hasElevatedAccess && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                                  <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
+                                </DropdownMenuItem>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
@@ -789,14 +791,14 @@ export function AdminManagement() {
                       {admin.taptime_employee_id && <span className="font-mono text-sm font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>}
                     </td>}
                     <td
-                      className="py-4 px-4 cursor-pointer group"
-                      onClick={(e) => handleOpenPermissionsModal(admin, e)}
-                      title="Click to edit permissions"
+                      className={`py-4 px-4 ${hasElevatedAccess ? 'cursor-pointer group' : ''}`}
+                      onClick={hasElevatedAccess ? (e) => handleOpenPermissionsModal(admin, e) : undefined}
+                      title={hasElevatedAccess ? 'Click to edit permissions' : undefined}
                     >
                       {(() => {
                         const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 group-hover:opacity-80 transition-opacity">
+                          <div className={`flex flex-wrap gap-1 ${hasElevatedAccess ? 'group-hover:opacity-80 transition-opacity' : ''}`}>
                             {visiblePerms.slice(0, 3).map(perm => (
                               <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
                                 {getPermissionLabel(perm)}
@@ -807,11 +809,11 @@ export function AdminManagement() {
                                 +{visiblePerms.length - 3}
                               </span>
                             )}
-                            <Edit className="w-3 h-3 text-slate-300 group-hover:text-[#0F2D52] opacity-0 group-hover:opacity-100 transition-all ml-0.5 self-center" />
+                            {hasElevatedAccess && <Edit className="w-3 h-3 text-slate-300 group-hover:text-[#0F2D52] opacity-0 group-hover:opacity-100 transition-all ml-0.5 self-center" />}
                           </div>
-                        ) : (
+                        ) : hasElevatedAccess ? (
                           <span className="text-xs text-slate-400 group-hover:text-[#0F2D52] transition-colors">+ Add permissions</span>
-                        );
+                        ) : null;
                       })()}
                     </td>
                     <td className="py-4 px-4">
@@ -843,15 +845,17 @@ export function AdminManagement() {
                             <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
                               <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                              <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                            </DropdownMenuItem>
+                            {hasElevatedAccess && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                                <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
+                              </DropdownMenuItem>
+                            )}
                             {canManageAdministratorPins && admin.taptime_employee_id && (
                               <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
                                 <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
                               </DropdownMenuItem>
                             )}
-                            {!admin.is_verified && (
+                            {hasElevatedAccess && !admin.is_verified && (
                               <DropdownMenuItem
                                 className="cursor-pointer font-medium text-xs text-slate-700"
                                 disabled={resendingAdminId === admin.id}
@@ -864,14 +868,16 @@ export function AdminManagement() {
                                 )}
                               </DropdownMenuItem>
                             )}
-                            {isOfferLetterEnabled && !!admin.offer_status && (
+                            {hasElevatedAccess && isOfferLetterEnabled && !!admin.offer_status && (
                               <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(admin); }}>
                                 <FileText className="w-4 h-4 mr-2 text-slate-400" /> View Offer Letter
                               </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                            </DropdownMenuItem>
+                            {hasElevatedAccess && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
