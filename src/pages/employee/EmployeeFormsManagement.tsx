@@ -93,6 +93,7 @@ export function EmployeeFormsManagement() {
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
   const [adminUsers, setAdminUsers] = useState<{ id: string; firstName: string; lastName: string; email: string }[]>([]);
   const [assignedUserIds, setAssignedUserIds] = useState<Set<string>>(new Set());
+  const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem('empFormsViewMode') as 'card' | 'table') || 'table');
@@ -217,6 +218,7 @@ export function EmployeeFormsManagement() {
     setSelectedFormForAssign(form);
     setSelectedEmployeeId('');
     setAssignedUserIds(new Set());
+    setIsLoadingAssignments(true);
     setIsAssignDialogOpen(true);
     if (schoolId) {
       try {
@@ -225,17 +227,18 @@ export function EmployeeFormsManagement() {
         allAssignments
           .filter(a => a.formId === form.id)
           .forEach(a => {
-            // employees: m.id === employees.id === a.employeeId
             if (a.employeeId) ids.add(a.employeeId);
-            // admins: admin.id === users.id === a.userId
-            if (a.userId) ids.add(a.userId);
-            // vendors: vendor.id === vendors.id === a.vendorId
-            if (a.vendorId) ids.add(a.vendorId);
+            if (a.userId)     ids.add(a.userId);
+            if (a.vendorId)   ids.add(a.vendorId);
           });
         setAssignedUserIds(ids);
       } catch {
         // non-fatal — dialog still works without already-assigned state
+      } finally {
+        setIsLoadingAssignments(false);
       }
+    } else {
+      setIsLoadingAssignments(false);
     }
   };
 
@@ -263,7 +266,7 @@ export function EmployeeFormsManagement() {
     if (!selectedFormForAssign || !schoolId) return;
     setIsAssigningToAll(true);
     try {
-      const response = await EmployeeService.assignFormToAllEmployees(schoolId, selectedFormForAssign.id, true);
+      const response = await EmployeeService.assignFormToAllStaff(schoolId, selectedFormForAssign.id, true);
       if (response.newlyAssigned === 0) {
         showToast('success', 'All staff already have this form assigned');
       } else {
@@ -707,7 +710,11 @@ export function EmployeeFormsManagement() {
                       />
                     </div>
                     <div className="max-h-64 overflow-y-auto pb-1">
-                      {(() => {
+                      {isLoadingAssignments ? (
+                        <div className="flex items-center justify-center py-6">
+                          <div className="animate-spin h-5 w-5 rounded-full border-b-2 border-[#0F2D52]" />
+                        </div>
+                      ) : (() => {
                         const q = employeeSearchQuery.toLowerCase();
                         const filteredEmps = members.filter(m => m.memberType === 'employee' && `${m.firstName} ${m.lastName}`.toLowerCase().includes(q));
                         const filteredVendors = members.filter(m => m.memberType === 'vendor' && `${m.firstName} ${m.lastName}`.toLowerCase().includes(q));
@@ -781,6 +788,7 @@ export function EmployeeFormsManagement() {
                         </>;
                       })()}
                     </div>
+
                   </div>
                 )}
               </div>

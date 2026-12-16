@@ -442,6 +442,32 @@ export const EmployeeService = {
     };
   },
 
+  async assignFormToAllStaff(
+    schoolId: string,
+    formTemplateId: string,
+    isRequired = true,
+  ): Promise<AssignEmployeeFormToSchoolResponse> {
+    const data = await authedFetch(
+      {
+        method: 'POST',
+        url: '/staff-form-assignments/assign-to-school',
+        body: {
+          school_id: schoolId,
+          employee_form_template_id: formTemplateId,
+          is_required: isRequired,
+        },
+      },
+      z.any(),
+    );
+    return {
+      schoolId: data.school_id,
+      employeeFormTemplateId: data.employee_form_template_id,
+      totalActiveStaff: data.total_active_staff,
+      alreadyAssigned: data.already_assigned,
+      newlyAssigned: data.newly_assigned,
+    };
+  },
+
   async reviewEmployeeForm(
     assignmentId: string,
     schoolId: string,
