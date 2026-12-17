@@ -1,3 +1,4 @@
+import React from 'react';
 import { CheckCircle, Trash2, X, XCircle } from 'lucide-react';
 import { Button } from './button';
 
@@ -12,11 +13,12 @@ type Props = {
   showApprove?: boolean;
   showReject?: boolean;
   showDelete?: boolean;
+  extraActions?: React.ReactNode;
 };
 
 export function BulkActionBar({
   count, reviewableCount, onApprove, onReject, onDelete, onClear, loading,
-  showApprove = true, showReject = true, showDelete = true,
+  showApprove = true, showReject = true, showDelete = true, extraActions,
 }: Props) {
   if (count === 0) return null;
   const noReviewable = reviewableCount !== undefined && reviewableCount === 0;
@@ -49,6 +51,7 @@ export function BulkActionBar({
               <Trash2 className="h-4 w-4 mr-1.5" /> Delete
             </Button>
           )}
+          {extraActions}
           <Button size="sm" variant="outline" className="rounded-xl" onClick={onClear} disabled={loading}>
             <X className="h-4 w-4 mr-1.5" /> Clear
           </Button>

@@ -1738,6 +1738,7 @@ export type FormAssignmentDetailItem = {
   parent_email: string;
   classroom_name: string | null;
   assigned_at: string | null;
+  is_secure?: boolean;
 };
 
 export async function fetchFormAssignmentsByTemplate(
@@ -1759,6 +1760,30 @@ export async function hardDeleteStudentFormAssignment(assignmentId: string, scho
     url: `/student-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
     body: { school_id: schoolId, reason },
   }, z.any());
+}
+
+export async function updateStudentFormAssignmentSecure(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/student-form-assignments/${encodeURIComponent(id)}/secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function updateStudentFormAssignmentSecureSelf(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/student-form-assignments/${encodeURIComponent(id)}/my-secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function bulkSecureStudentFormAssignments(assignmentIds: string[], schoolId: string, isSecure: boolean): Promise<{ updated_count: number }> {
+  return authedFetch({
+    method: 'PATCH',
+    url: '/student-form-assignments/bulk-secure',
+    body: { assignment_ids: assignmentIds, school_id: schoolId, is_secure: isSecure },
+  }, z.object({ updated_count: z.number() }));
 }
 
 export async function bulkReviewStudentFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string, formAcademicYear?: string, approvedFormName?: string): Promise<{ updated_count: number }> {

@@ -66,7 +66,6 @@ export function FormsManagement() {
   const [formDueDate, setFormDueDate] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [copiedFormId, setCopiedFormId] = useState<string | null>(null);
-  const [isSecureForm, setIsSecureForm] = useState(false);
 
   const [selectedForm, setSelectedForm] = useState<Form | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,7 +103,6 @@ export function FormsManagement() {
     setPdfFile(null);
     setFormErrors({});
     setHasTriedAddFormSubmit(false);
-    setIsSecureForm(false);
   };
 
   useEffect(() => {
@@ -202,25 +200,9 @@ export function FormsManagement() {
         <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
-          {hasElevatedAccess ? (
-            <button type="button" onClick={async (e) => {
-              e.stopPropagation();
-              if (!schoolId) return;
-              const newVal = !form.isSecure;
-              setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: newVal } : f));
-              try {
-                await updateFormTemplate(form.id, form.name, form.link, schoolId, form.status, form.dueDate, newVal);
-                showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
-              } catch {
-                setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: !newVal } : f));
-                showToast('error', 'Failed to update');
-              }
-            }} title={form.isSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-              <ShieldCheck className="h-3 w-3"/>{form.isSecure ? 'Secure' : 'Not Secure'}
-            </button>
-          ) : form.isSecure ? (
+          {form.isSecure && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
-          ) : null}
+          )}
         </div>
       )
     },
@@ -380,7 +362,7 @@ export function FormsManagement() {
       // const user = await fetchUserContext();
       if (!schoolId) return;
       
-      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, isSecureForm);
+      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, false);
       if (pdfFile) await uploadFormTemplatePdf(created.id, schoolId, pdfFile);
       showToast('success', 'Form created successfully');
       resetAddFormState();
@@ -422,7 +404,7 @@ export function FormsManagement() {
       // Don't send due date if status is inactive
       const dueDateToSend = formStatus === 'inactive' ? undefined : formDueDate;
       
-      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, isSecureForm);
+      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, undefined);
       if (pdfFile) await uploadFormTemplatePdf(selectedForm.id, schoolId, pdfFile);
       
       showToast('success', 'Form updated successfully');
@@ -440,7 +422,6 @@ export function FormsManagement() {
     setFormDueDate('');
     setPdfFile(null);
     setFormErrors({});
-    setIsSecureForm(false);
   };
   const openEditDialog = (form: Form) => {
     setSelectedForm(form);
@@ -449,7 +430,6 @@ export function FormsManagement() {
     setFormStatus(form.status);
     setFormDueDate(form.dueDate || '');
     setPdfFile(null);
-    setIsSecureForm(form.isSecure ?? false);
     setIsEditDialogOpen(true);
   };
 
@@ -788,25 +768,9 @@ export function FormsManagement() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
-                            {hasElevatedAccess ? (
-                              <button type="button" onClick={async (e) => {
-                                e.stopPropagation();
-                                if (!schoolId) return;
-                                const newVal = !form.isSecure;
-                                setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: newVal } : f));
-                                try {
-                                  await updateFormTemplate(form.id, form.name, form.link, schoolId, form.status, form.dueDate, newVal);
-                                  showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
-                                } catch {
-                                  setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: !newVal } : f));
-                                  showToast('error', 'Failed to update');
-                                }
-                              }} title={form.isSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                                <ShieldCheck className="h-3 w-3"/>{form.isSecure ? 'Secure' : 'Not Secure'}
-                              </button>
-                            ) : form.isSecure ? (
+                            {form.isSecure && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
-                            ) : null}
+                            )}
                           </div>
                           <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                             Due: {form.dueDate ? parseLocalDate(form.dueDate).toLocaleDateString('en-US') : 'No due date'}
@@ -899,8 +863,6 @@ export function FormsManagement() {
         isSubmitting={isAddingForm}
         pdfFile={pdfFile}
         setPdfFile={setPdfFile}
-        isSecure={isSecureForm}
-        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Edit Form Modal — reuses AddFormModal for consistent responsive behaviour */}
@@ -928,8 +890,6 @@ export function FormsManagement() {
         setPdfFile={setPdfFile}
         existingPdfFileName={selectedForm?.pdfFileName ?? undefined}
         onRemoveExistingPdf={async () => { if (!selectedForm || !schoolId) return; await removeFormTemplatePdf(selectedForm.id, schoolId); setSelectedForm({ ...selectedForm, pdfFileName: null }); showToast('success', 'PDF template removed'); }}
-        isSecure={isSecureForm}
-        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Assign to All Students Dialog */}

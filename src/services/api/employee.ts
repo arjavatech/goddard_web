@@ -583,6 +583,7 @@ export type EmployeeFormAssignmentDetailItem = {
   employee_email: string | null;
   assigned_at: string | null;
   assignee_type?: string;
+  is_secure?: boolean;
 };
 
 export async function fetchEmployeeFormAssignmentsByTemplate(
@@ -674,4 +675,28 @@ export async function hardDeleteEmployeeFormAssignment(assignmentId: string, sch
     url: `/teacher-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
     body: { school_id: schoolId, reason },
   }, z.any());
+}
+
+export async function updateEmployeeFormAssignmentSecure(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/teacher-form-assignments/${encodeURIComponent(id)}/secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function updateEmployeeFormAssignmentSecureSelf(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/teacher-form-assignments/${encodeURIComponent(id)}/my-secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function bulkSecureEmployeeFormAssignments(assignmentIds: string[], schoolId: string, isSecure: boolean): Promise<{ updated_count: number }> {
+  return authedFetch({
+    method: 'PATCH',
+    url: '/teacher-form-assignments/bulk-secure',
+    body: { assignment_ids: assignmentIds, school_id: schoolId, is_secure: isSecure },
+  }, z.object({ updated_count: z.number() }));
 }

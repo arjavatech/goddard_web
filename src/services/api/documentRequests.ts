@@ -84,3 +84,7 @@ export const bulkReviewDocumentAssignments = (schoolId: string, assignmentIds: s
 };
 export const bulkDeleteDocumentAssignments = (schoolId: string, assignmentIds: string[]) =>
   authedFetch({ method: 'DELETE', url: '/document-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+export const updateDocumentAssignmentSecureSelf = (id: string, schoolId: string, isSecure: boolean): Promise<void> =>
+  authedFetch({ method: 'PATCH', url: `/document-assignments/${encodeURIComponent(id)}/my-secure`, body: { school_id: schoolId, is_secure: isSecure } }, z.any()) as Promise<void>;
+export const bulkSecureDocumentAssignments = (assignmentIds: string[], schoolId: string, isSecure: boolean): Promise<{ updated_count: number }> =>
+  authedFetch({ method: 'PATCH', url: '/document-assignments/bulk-secure', body: { assignment_ids: assignmentIds, school_id: schoolId, is_secure: isSecure } }, z.any()) as Promise<{ updated_count: number }>;

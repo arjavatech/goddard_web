@@ -26,8 +26,6 @@ interface AddFormModalProps {
   setPdfFile?: (file: File | null) => void;
   existingPdfFileName?: string;
   onRemoveExistingPdf?: () => Promise<void>;
-  isSecure?: boolean;
-  setIsSecure?: (value: boolean) => void;
 }
 
 export function AddFormModal({
@@ -51,8 +49,6 @@ export function AddFormModal({
   setPdfFile,
   existingPdfFileName,
   onRemoveExistingPdf,
-  isSecure,
-  setIsSecure,
 }: AddFormModalProps) {
   return (
     <Dialog
@@ -152,17 +148,6 @@ export function AddFormModal({
             {formErrors.formDueDate && <p className="text-xs text-red-500 mt-1">{formErrors.formDueDate}</p>}
           </div>
 
-          {setIsSecure !== undefined && (
-            <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Mark as Secure</p>
-                <p className="text-xs text-slate-500">Only SuperAdmin and Owner can view secure forms.</p>
-              </div>
-              <button type="button" role="switch" aria-checked={isSecure} onClick={() => setIsSecure(!isSecure)} className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isSecure ? 'bg-amber-600' : 'bg-slate-200'}`}>
-                <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isSecure ? 'translate-x-5' : 'translate-x-0'}`} />
-              </button>
-            </div>
-          )}
         </div>
 
         <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-1">

@@ -16,8 +16,8 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, updateFormTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
-import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
+import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, updateStudentFormAssignmentSecure, bulkSecureStudentFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, updateEmployeeFormAssignmentSecure, bulkSecureEmployeeFormAssignments, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
 
@@ -33,6 +33,7 @@ type RowItem = {
   childId: string | null;
   employeeId: string | null;
   assigneeType?: string;
+  isSecure: boolean;
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -89,6 +90,7 @@ function mapStudentItem(item: FormAssignmentDetailItem): RowItem {
     parentId: item.parent_id ?? null,
     childId: item.child_id,
     employeeId: null,
+    isSecure: item.is_secure ?? false,
   };
 }
 
@@ -105,6 +107,7 @@ function mapEmployeeItem(item: EmployeeFormAssignmentDetailItem): RowItem {
     childId: null,
     employeeId: item.employee_id,
     assigneeType: item.assignee_type ?? undefined,
+    isSecure: item.is_secure ?? false,
   };
 }
 
@@ -124,10 +127,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
   );
 
   const [formName, setFormName] = useState<string | null>(null);
-  const [formIsSecure, setFormIsSecure] = useState(false);
-  const [formFilloutId, setFormFilloutId] = useState<string | null>(null);
-  const [formTemplateStatus, setFormTemplateStatus] = useState<string | null>(null);
-  const [formTemplateDueDate, setFormTemplateDueDate] = useState<string | null>(null);
   const [rows, setRows] = useState<RowItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -151,6 +150,9 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const [bulkCustomYearInput, setBulkCustomYearInput] = useState('');
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
+  const [bulkSecureTarget, setBulkSecureTarget] = useState<boolean | null>(null);
+  const [pendingRowSecure, setPendingRowSecure] = useState<{ rowId: string; name: string; newVal: boolean } | null>(null);
+  const [isRowSecureLoading, setIsRowSecureLoading] = useState(false);
 
   const effectiveBulkYear = bulkIsCustomYear
     ? (isValidCustomYear(bulkCustomYearInput) ? bulkCustomYearInput : '')
@@ -171,10 +173,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
       ]).then(([templates, items]) => {
         const tpl = templates.find(t => t.id === formId);
         setFormName(tpl?.formName ?? null);
-        setFormIsSecure(tpl?.isSecure ?? false);
-        setFormFilloutId(tpl?.filloutFormUrl ?? null);
-        setFormTemplateStatus(tpl?.status ?? null);
-        setFormTemplateDueDate(tpl?.due_date ?? null);
         setRows(items.map(mapStudentItem));
       }).finally(() => setLoading(false));
     } else {
@@ -184,10 +182,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
       ]).then(([templates, items]) => {
         const tpl = templates.find(t => t.id === formId);
         setFormName(tpl?.formName ?? null);
-        setFormIsSecure(tpl?.isSecure ?? false);
-        setFormFilloutId(tpl?.filloutFormId ?? null);
-        setFormTemplateStatus(tpl?.status ?? null);
-        setFormTemplateDueDate(tpl?.dueDate ?? null);
         setRows(items.map(mapEmployeeItem));
       }).finally(() => setLoading(false));
     }
@@ -322,20 +316,62 @@ export function FormAssignmentsDetail({ audience }: Props) {
     finally { setIsBulkLoading(false); }
   };
 
-  const handleToggleSecure = async () => {
-    if (!schoolId || !formId || !formName) return;
-    const newVal = !formIsSecure;
-    setFormIsSecure(newVal);
+  const handleToggleRowSecure = async (rowId: string, current: boolean) => {
+    if (!schoolId || !isSuperAdminOrOwner) return;
+    const newVal = !current;
+    setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: newVal } : r));
     try {
       if (audience === 'student') {
-        await updateFormTemplate(formId, formName, formFilloutId ?? '', schoolId, formTemplateStatus ?? undefined, formTemplateDueDate ?? undefined, newVal);
+        await updateStudentFormAssignmentSecure(rowId, schoolId, newVal);
       } else {
-        await EmployeeService.updateEmployeeFormTemplate({ id: formId, schoolId, formName, filloutFormId: formFilloutId ?? undefined, status: formTemplateStatus ?? undefined, dueDate: formTemplateDueDate ?? undefined, isSecure: newVal });
+        await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
       }
-      showToast('success', newVal ? 'Form marked as Secure' : 'Secure flag removed');
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
     } catch {
-      setFormIsSecure(!newVal);
+      setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: !newVal } : r));
       showToast('error', 'Failed to update secure flag');
+    }
+  };
+
+  const handleBulkSecure = async (isSecure: boolean) => {
+    if (!schoolId || !selectedIds.length || !isSuperAdminOrOwner) return;
+    setIsBulkLoading(true);
+    const prev = rows.map(r => ({ ...r }));
+    setRows(r => r.map(row => selectedIds.includes(row.id) ? { ...row, isSecure } : row));
+    try {
+      if (audience === 'student') {
+        await bulkSecureStudentFormAssignments(selectedIds, schoolId, isSecure);
+      } else {
+        await bulkSecureEmployeeFormAssignments(selectedIds, schoolId, isSecure);
+      }
+      setBulkSecureTarget(null);
+      showToast('success', isSecure ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setRows(prev);
+      showToast('error', 'Failed to update secure flag');
+    } finally {
+      setIsBulkLoading(false);
+    }
+  };
+
+  const handleConfirmRowSecure = async () => {
+    if (!pendingRowSecure || !schoolId) return;
+    const { rowId, newVal } = pendingRowSecure;
+    setIsRowSecureLoading(true);
+    setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: newVal } : r));
+    try {
+      if (audience === 'student') {
+        await updateStudentFormAssignmentSecure(rowId, schoolId, newVal);
+      } else {
+        await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
+      }
+      setPendingRowSecure(null);
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: !newVal } : r));
+      showToast('error', 'Failed to update secure flag');
+    } finally {
+      setIsRowSecureLoading(false);
     }
   };
 
@@ -482,15 +518,6 @@ export function FormAssignmentsDetail({ audience }: Props) {
               <h1 className="text-lg font-extrabold text-[#0F2D52] truncate">
                 {loading && !formName ? 'Loading...' : (formName ?? 'Form Assignments')}
               </h1>
-              {isSuperAdminOrOwner ? (
-                <button type="button" onClick={handleToggleSecure} title={formIsSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${formIsSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                  <ShieldCheck className="h-3 w-3"/>{formIsSecure ? 'Secure' : 'Not Secure'}
-                </button>
-              ) : formIsSecure ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0">
-                  <ShieldCheck className="h-3 w-3"/>Secure
-                </span>
-              ) : null}
             </div>
             <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${audience === 'student' ? 'bg-[#EFF5FB] text-[#0F2D52]' : 'bg-purple-50 text-purple-700'}`}>
               {audience === 'student' ? 'Students' : 'Teachers'}
@@ -758,6 +785,20 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         </td>
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            {isSuperAdminOrOwner ? (
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure }); }}
+                                title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                              >
+                                <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
+                              </button>
+                            ) : item.isSecure ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                <ShieldCheck className="h-3 w-3" />Secure
+                              </span>
+                            ) : null}
                             {canRevoke && (
                               <button
                                 type="button"
@@ -832,15 +873,31 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         {item.classroom && <p className="text-slate-500">Class: <span className="text-slate-700 font-semibold">{item.classroom}</span></p>}
                       </div>
                     )}
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between flex-wrap gap-1">
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_COLORS[item.status ?? ''] ?? 'bg-slate-100 text-slate-600'}`}>
                         {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                       </span>
-                      {audience === 'employee' && (
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${{ admin: 'bg-purple-50 text-purple-700', super_admin: 'bg-indigo-50 text-indigo-700', owner: 'bg-blue-50 text-blue-700', vendor: 'bg-orange-50 text-orange-700', employee: 'bg-teal-50 text-teal-700' }[item.assigneeType ?? 'employee'] ?? 'bg-teal-50 text-teal-700'}`}>
-                          {{ admin: 'Admin', super_admin: 'SuperAdmin', owner: 'Owner', vendor: 'Vendor', employee: 'Teacher' }[item.assigneeType ?? 'employee'] ?? 'Teacher'}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                        {isSuperAdminOrOwner ? (
+                          <button
+                            type="button"
+                            onClick={() => setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure })}
+                            title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                          >
+                            <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
+                          </button>
+                        ) : item.isSecure ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                            <ShieldCheck className="h-3 w-3" />Secure
+                          </span>
+                        ) : null}
+                        {audience === 'employee' && (
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${{ admin: 'bg-purple-50 text-purple-700', super_admin: 'bg-indigo-50 text-indigo-700', owner: 'bg-blue-50 text-blue-700', vendor: 'bg-orange-50 text-orange-700', employee: 'bg-teal-50 text-teal-700' }[item.assigneeType ?? 'employee'] ?? 'bg-teal-50 text-teal-700'}`}>
+                            {{ admin: 'Admin', super_admin: 'SuperAdmin', owner: 'Owner', vendor: 'Vendor', employee: 'Teacher' }[item.assigneeType ?? 'employee'] ?? 'Teacher'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -875,7 +932,61 @@ export function FormAssignmentsDetail({ audience }: Props) {
         showApprove={approveableIds.length > 0}
         showReject
         showDelete
+        extraActions={isSuperAdminOrOwner ? (
+          <>
+            <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>
+              <ShieldCheck className="h-4 w-4 mr-1.5" /> Mark Secure
+            </Button>
+            <Button size="sm" variant="outline" className="rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50" onClick={() => setBulkSecureTarget(false)} disabled={isBulkLoading}>
+              <ShieldCheck className="h-4 w-4 mr-1.5" /> Remove Secure
+            </Button>
+          </>
+        ) : undefined}
       />
+
+      {/* Bulk Secure Dialog */}
+      {bulkSecureTarget !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {bulkSecureTarget ? `Mark ${selectedIds.length} Assignment(s) as Secure` : `Remove Secure from ${selectedIds.length} Assignment(s)`}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {bulkSecureTarget
+                ? 'These assignments will be hidden from regular Admins and marked as confidential.'
+                : 'These assignments will become visible to regular Admins.'}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkSecureTarget(null)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${bulkSecureTarget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleBulkSecure(bulkSecureTarget)} disabled={isBulkLoading}>
+                {isBulkLoading ? 'Saving...' : bulkSecureTarget ? 'Mark Secure' : 'Remove Secure'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Per-Row Secure Dialog */}
+      {pendingRowSecure !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {pendingRowSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {pendingRowSecure.newVal
+                ? <>This will mark <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment as confidential, hiding it from regular Admins.</>
+                : <>This will remove the confidential flag from <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment.</>}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingRowSecure(null)} disabled={isRowSecureLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${pendingRowSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmRowSecure()} disabled={isRowSecureLoading}>
+                {isRowSecureLoading ? 'Saving...' : pendingRowSecure.newVal ? 'Mark Secure' : 'Remove Secure'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

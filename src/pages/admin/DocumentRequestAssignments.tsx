@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarClock, CheckCircle, ChevronRight, Clock, FileText, Pencil, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CheckCircle, ChevronRight, Clock, FileText, Pencil, Search, ShieldCheck, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { BulkActionBar } from '../../components/ui/BulkActionBar';
@@ -22,6 +22,7 @@ import {
   setDocumentExpiry,
   bulkReviewDocumentAssignments,
   bulkDeleteDocumentAssignments,
+  bulkSecureDocumentAssignments,
   type DocumentAssignment,
   type DocumentRequest,
 } from '../../services/api/documentRequests';
@@ -115,6 +116,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [bulkCustomYearInput, setBulkCustomYearInput] = useState('');
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
+  const [bulkSecureTarget, setBulkSecureTarget] = useState<boolean | null>(null);
 
   const effectiveBulkYear = bulkIsCustomYear
     ? (isValidCustomYear(bulkCustomYearInput) ? bulkCustomYearInput : '')
@@ -253,6 +255,20 @@ export function DocumentRequestAssignments({ audience }: Props) {
       showToast('success', `${bulkSelectedIds.length} assignment(s) deleted`);
     } catch { showToast('error', 'Failed to delete assignments'); }
     finally { setIsBulkLoading(false); }
+  };
+  const handleBulkSecure = async (isSecure: boolean) => {
+    if (!schoolId || !bulkSelectedIds.length || !isSuperAdminOrOwner) return;
+    setIsBulkLoading(true);
+    const prev = assignments.map(a => ({ ...a }));
+    setAssignments(a => a.map(x => bulkSelectedIds.includes(x.id) ? { ...x, is_secure: isSecure } : x));
+    try {
+      await bulkSecureDocumentAssignments(bulkSelectedIds, schoolId, isSecure);
+      setBulkSecureTarget(null);
+      showToast('success', isSecure ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setAssignments(prev);
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsBulkLoading(false); }
   };
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
@@ -814,7 +830,39 @@ export function DocumentRequestAssignments({ audience }: Props) {
         onClear={() => setBulkSelectedIds([])}
         loading={isBulkLoading}
         showApprove={approveableIds.length > 0}
+        extraActions={isSuperAdminOrOwner ? (
+          <>
+            <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>
+              <ShieldCheck className="h-4 w-4 mr-1.5" /> Mark Secure
+            </Button>
+            <Button size="sm" variant="outline" className="rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50" onClick={() => setBulkSecureTarget(false)} disabled={isBulkLoading}>
+              <ShieldCheck className="h-4 w-4 mr-1.5" /> Remove Secure
+            </Button>
+          </>
+        ) : undefined}
       />
+
+      {/* Bulk Secure Dialog */}
+      {bulkSecureTarget !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {bulkSecureTarget ? `Mark ${bulkSelectedIds.length} Assignment(s) as Secure` : `Remove Secure from ${bulkSelectedIds.length} Assignment(s)`}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {bulkSecureTarget
+                ? 'These assignments will be hidden from regular Admins and marked as confidential.'
+                : 'These assignments will become visible to regular Admins.'}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkSecureTarget(null)} disabled={isBulkLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${bulkSecureTarget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleBulkSecure(bulkSecureTarget)} disabled={isBulkLoading}>
+                {isBulkLoading ? 'Saving...' : bulkSecureTarget ? 'Mark Secure' : 'Remove Secure'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
