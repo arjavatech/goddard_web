@@ -32,6 +32,7 @@ export type EmployeeFormTemplate = {
   dueDate?: string;
   status?: string;
   isRequired?: boolean;
+  isSecure?: boolean;
   displayOrder?: number;
   pdfFileName?: string;
   pdfContentType?: string;
@@ -113,6 +114,7 @@ function mapFormTemplate(raw: any): EmployeeFormTemplate {
     dueDate: raw.due_date ?? undefined,
     status: raw.status ?? undefined,
     isRequired: raw.is_required ?? undefined,
+    isSecure: raw.is_secure ?? false,
     displayOrder: raw.display_order ?? undefined,
     pdfFileName: raw.pdf_file_name ?? undefined,
     pdfContentType: raw.pdf_content_type ?? undefined,
@@ -292,6 +294,7 @@ export const EmployeeService = {
     dueDate?: string;
     status?: string;
     isRequired?: boolean;
+    isSecure?: boolean;
     displayOrder?: number;
   }): Promise<EmployeeFormTemplate> {
     const data = await authedFetch(
@@ -306,6 +309,7 @@ export const EmployeeService = {
           due_date: req.dueDate || undefined,
           status: req.status,
           is_required: req.isRequired,
+          is_secure: req.isSecure,
           display_order: req.displayOrder,
         },
       },
@@ -323,6 +327,7 @@ export const EmployeeService = {
     dueDate?: string;
     status?: string;
     isRequired?: boolean;
+    isSecure?: boolean;
     displayOrder?: number;
   }): Promise<EmployeeFormTemplate> {
     const data = await authedFetch(
@@ -338,6 +343,7 @@ export const EmployeeService = {
           due_date: req.dueDate || undefined,
           status: req.status,
           is_required: req.isRequired,
+          is_secure: req.isSecure,
           display_order: req.displayOrder,
         },
       },

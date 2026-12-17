@@ -18,6 +18,7 @@ export type FormTemplate = {
   formType: string | null;
   filloutFormUrl: string | null;
   isRequired: boolean | null;
+  isSecure?: boolean;
   createdAt: string | null;
   due_date?: string | null;
   pdfFileName?: string | null;
@@ -253,6 +254,7 @@ export async function fetchFormTemplates(schoolId: string): Promise<FormTemplate
         formType: template.form_type || template.formType || template.type || null,
         filloutFormUrl: template.fillout_form_id || template.fillout_form_id || template.fillout_form_id || null,
         isRequired: template.is_required ?? template.isRequired ?? null,
+        isSecure: template.is_secure ?? false,
         createdAt: template.created_at || template.createdAt || template.dateCreated || null,
         due_date: template.due_date || null
         ,pdfFileName: template.pdf_file_name || null

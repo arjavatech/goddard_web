@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, FileText, UserPlus, School, LayoutGrid, List, Eye, CheckCircle, AlertCircle, Download, Printer, ChevronsUpDown, Check } from 'lucide-react';
+import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, FileText, UserPlus, School, LayoutGrid, List, Eye, CheckCircle, AlertCircle, Download, Printer, ShieldCheck, ChevronsUpDown, Check } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -28,6 +28,7 @@ interface Form {
   status: FormStatus;
   dueDate?: string;
   pdfFileName?: string;
+  isSecure?: boolean;
 }
 
 const mapStatus = (status: string | null | undefined): FormStatus => {
@@ -80,6 +81,7 @@ export function EmployeeFormsManagement() {
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [isAddingForm, setIsAddingForm] = useState(false);
+  const [isSecureForm, setIsSecureForm] = useState(false);
 
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isAssignToAllDialogOpen, setIsAssignToAllDialogOpen] = useState(false);
@@ -113,6 +115,7 @@ export function EmployeeFormsManagement() {
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const schoolId = userData?.schoolId;
+  const hasElevatedAccess = userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
     localStorage.setItem('empFormsViewMode', mode);
@@ -134,7 +137,8 @@ export function EmployeeFormsManagement() {
         link: t.filloutFormId ?? '#',
         status: mapStatus(t.status),
         dueDate: t.dueDate || '',
-        pdfFileName: t.pdfFileName
+        pdfFileName: t.pdfFileName,
+        isSecure: t.isSecure ?? false,
       })));
     } catch {
       showToast('error', 'Failed to load forms');
@@ -178,7 +182,7 @@ export function EmployeeFormsManagement() {
     try {
       if (!schoolId) return;
       setIsAddingForm(true);
-      const created = await EmployeeService.createEmployeeFormTemplate({ schoolId, formName, filloutFormId: formLink || undefined, dueDate: formDueDate || undefined, status: formStatus });
+      const created = await EmployeeService.createEmployeeFormTemplate({ schoolId, formName, filloutFormId: formLink || undefined, dueDate: formDueDate || undefined, status: formStatus, isSecure: isSecureForm });
       if (pdfFile) await EmployeeService.uploadEmployeeFormTemplatePdf(created.id, schoolId, pdfFile);
       showToast('success', 'Form created successfully');
       setIsAddDialogOpen(false);
@@ -194,7 +198,7 @@ export function EmployeeFormsManagement() {
   const handleEditForm = async () => {
     if (!selectedForm || !formName.trim() || !schoolId) return;
     try {
-      await EmployeeService.updateEmployeeFormTemplate({ id: selectedForm.id, schoolId, formName: formName.trim(), filloutFormId: formLink.trim() || undefined, status: formStatus, dueDate: formDueDate || undefined });
+      await EmployeeService.updateEmployeeFormTemplate({ id: selectedForm.id, schoolId, formName: formName.trim(), filloutFormId: formLink.trim() || undefined, status: formStatus, dueDate: formDueDate || undefined, isSecure: isSecureForm });
       if (pdfFile) await EmployeeService.uploadEmployeeFormTemplatePdf(selectedForm.id, schoolId, pdfFile);
       showToast('success', 'Form updated successfully');
       setIsEditDialogOpen(false);
@@ -211,6 +215,7 @@ export function EmployeeFormsManagement() {
     setFormStatus(form.status);
     setFormDueDate(form.dueDate || '');
     setPdfFile(null);
+    setIsSecureForm(form.isSecure ?? false);
     setIsEditDialogOpen(true);
   };
 
@@ -287,6 +292,7 @@ export function EmployeeFormsManagement() {
     setFormStatus('school_default');
     setPdfFile(null);
     setFormErrors({});
+    setIsSecureForm(false);
   };
 
   const formColumns = useMemo<ColumnDef<Form>[]>(() => [
@@ -296,9 +302,10 @@ export function EmployeeFormsManagement() {
       className: 'w-[20%]',
       hideInCardBody: true,
       cell: (form) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
+          {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
         </div>
       )
     },
@@ -389,7 +396,7 @@ export function EmployeeFormsManagement() {
             )}
             {form.status !== 'inactive' && (
               <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => openAssignDialog(form)}>
-                <UserPlus className="h-4 w-4 mr-2 text-slate-400" /> Assign to Employee
+                <UserPlus className="h-4 w-4 mr-2 text-slate-400" /> Assign to Teacher
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -426,8 +433,8 @@ export function EmployeeFormsManagement() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-16 sm:mt-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-100 shadow-xs">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Employee Forms Management</h1>
-            <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">Manage and assign form templates to employees</p>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Teacher Forms Management</h1>
+            <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">Manage and assign form templates to teachers</p>
           </div>
           <Button
             onClick={() => { resetForm(); setIsAddDialogOpen(true); }}
@@ -566,7 +573,10 @@ export function EmployeeFormsManagement() {
                       <FileText className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                        {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
+                      </div>
                       <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                         Due: {form.dueDate ? new Date(form.dueDate).toLocaleDateString('en-US') : 'No due date'}
                       </p>
@@ -593,7 +603,7 @@ export function EmployeeFormsManagement() {
                         )}
                         {form.status !== 'inactive' && (
                           <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => openAssignDialog(form)}>
-                            <UserPlus className="h-4 w-4 mr-2 text-slate-400" /> Assign to Employee
+                            <UserPlus className="h-4 w-4 mr-2 text-slate-400" /> Assign to Teacher
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -639,6 +649,8 @@ export function EmployeeFormsManagement() {
         isSubmitting={isAddingForm}
         pdfFile={pdfFile}
         setPdfFile={setPdfFile}
+        isSecure={isSecureForm}
+        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Edit Form Modal */}
@@ -663,6 +675,8 @@ export function EmployeeFormsManagement() {
         setPdfFile={setPdfFile}
         existingPdfFileName={selectedForm?.pdfFileName}
         onRemoveExistingPdf={async () => { if (!selectedForm || !schoolId) return; await EmployeeService.removeEmployeeFormTemplatePdf(selectedForm.id, schoolId); setSelectedForm({ ...selectedForm, pdfFileName: undefined }); showToast('success', 'PDF template removed'); }}
+        isSecure={isSecureForm}
+        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Assign Form Dialog */}

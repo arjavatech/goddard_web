@@ -481,7 +481,7 @@ export async function deleteForm(formId: string, schoolId: string): Promise<void
     url: `/form-templates?form_id=${encodeURIComponent(validFormId)}&school_id=${encodeURIComponent(schoolId)}`
   }, z.object({}));
 }
-export async function createFormTemplate(formName: string, filloutFormId: string, schoolId: string, dueDate: string, status?: string): Promise<{ id: string }> {
+export async function createFormTemplate(formName: string, filloutFormId: string, schoolId: string, dueDate: string, status?: string, isSecure?: boolean): Promise<{ id: string }> {
   const body: any = {
     id: crypto.randomUUID(),
     school_id: schoolId,
@@ -494,13 +494,17 @@ export async function createFormTemplate(formName: string, filloutFormId: string
     body.status = status;
   }
 
+  if (isSecure !== undefined) {
+    body.is_secure = isSecure;
+  }
+
   return await authedFetch({
     method: 'POST',
     url: '/form-templates',
     body
   }, z.object({ id: z.string() }).passthrough());
 }
-export async function updateFormTemplate(formId: string, formName: string, filloutFormId: string, schoolId: string, status?: string, dueDate?: string): Promise<void> {
+export async function updateFormTemplate(formId: string, formName: string, filloutFormId: string, schoolId: string, status?: string, dueDate?: string, isSecure?: boolean): Promise<void> {
   const body: any = {
     id: formId,
     school_id: schoolId,
@@ -514,6 +518,10 @@ export async function updateFormTemplate(formId: string, formName: string, fillo
 
   if (dueDate) {
     body.due_date = dueDate;
+  }
+
+  if (isSecure !== undefined) {
+    body.is_secure = isSecure;
   }
 
   await authedFetch({

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer, UserPlus, ChevronsUpDown } from 'lucide-react';
+import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer, ShieldCheck, UserPlus, ChevronsUpDown } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -22,6 +22,7 @@ import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
 import { PageLoader } from '../../components/ui/page-loader';
 import { AddFormModal } from '../../components/admin/AddFormModal';
 import { validateAddFormFields } from '../../lib/addFormValidation';
+import { useUserContext } from '../../contexts/UserContext';
 
 type FormStatus = 'school_default' | 'active' | 'inactive' | 'archived' | 'draft' | 'available';
 interface Form {
@@ -32,6 +33,7 @@ interface Form {
   classroomsCount: number;
   dueDate?: string;
   pdfFileName?: string | null;
+  isSecure?: boolean;
 }
 const parseLocalDate = (s: string) => {
   const [y, m, d] = s.split('-').map(Number);
@@ -50,6 +52,8 @@ const mapStatus = (status: string | null | undefined): FormStatus => {
 export function FormsManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
+  const { userData } = useUserContext();
+  const hasElevatedAccess = userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
   const [forms, setForms] = useState<Form[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -62,6 +66,7 @@ export function FormsManagement() {
   const [formDueDate, setFormDueDate] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [copiedFormId, setCopiedFormId] = useState<string | null>(null);
+  const [isSecureForm, setIsSecureForm] = useState(false);
 
   const [selectedForm, setSelectedForm] = useState<Form | null>(null);
   const [loading, setLoading] = useState(true);
@@ -99,6 +104,7 @@ export function FormsManagement() {
     setPdfFile(null);
     setFormErrors({});
     setHasTriedAddFormSubmit(false);
+    setIsSecureForm(false);
   };
 
   useEffect(() => {
@@ -124,7 +130,8 @@ export function FormsManagement() {
           status: mapStatus(template.status),
           classroomsCount: 0,
           dueDate: template.due_date || ['2024-01-15', '2024-01-20', '2024-01-25', '2024-02-01'][index % 4],
-          pdfFileName: template.pdfFileName
+          pdfFileName: template.pdfFileName,
+          isSecure: template.isSecure ?? false,
         }));
         setForms(mappedForms);
       } catch (error) {
@@ -192,9 +199,10 @@ export function FormsManagement() {
       className: 'w-[20%]',
       hideInCardBody: true,
       cell: (form) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
+          {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
         </div>
       )
     },
@@ -353,7 +361,7 @@ export function FormsManagement() {
       // const user = await fetchUserContext();
       if (!schoolId) return;
       
-      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus);
+      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, isSecureForm);
       if (pdfFile) await uploadFormTemplatePdf(created.id, schoolId, pdfFile);
       showToast('success', 'Form created successfully');
       resetAddFormState();
@@ -395,7 +403,7 @@ export function FormsManagement() {
       // Don't send due date if status is inactive
       const dueDateToSend = formStatus === 'inactive' ? undefined : formDueDate;
       
-      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend);
+      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, isSecureForm);
       if (pdfFile) await uploadFormTemplatePdf(selectedForm.id, schoolId, pdfFile);
       
       showToast('success', 'Form updated successfully');
@@ -413,6 +421,7 @@ export function FormsManagement() {
     setFormDueDate('');
     setPdfFile(null);
     setFormErrors({});
+    setIsSecureForm(false);
   };
   const openEditDialog = (form: Form) => {
     setSelectedForm(form);
@@ -421,6 +430,7 @@ export function FormsManagement() {
     setFormStatus(form.status);
     setFormDueDate(form.dueDate || '');
     setPdfFile(null);
+    setIsSecureForm(form.isSecure ?? false);
     setIsEditDialogOpen(true);
   };
 
@@ -757,7 +767,10 @@ export function FormsManagement() {
                           <FileText className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                            {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
+                          </div>
                           <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                             Due: {form.dueDate ? parseLocalDate(form.dueDate).toLocaleDateString('en-US') : 'No due date'}
                           </p>
@@ -849,6 +862,8 @@ export function FormsManagement() {
         isSubmitting={isAddingForm}
         pdfFile={pdfFile}
         setPdfFile={setPdfFile}
+        isSecure={isSecureForm}
+        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Edit Form Modal — reuses AddFormModal for consistent responsive behaviour */}
@@ -876,6 +891,8 @@ export function FormsManagement() {
         setPdfFile={setPdfFile}
         existingPdfFileName={selectedForm?.pdfFileName ?? undefined}
         onRemoveExistingPdf={async () => { if (!selectedForm || !schoolId) return; await removeFormTemplatePdf(selectedForm.id, schoolId); setSelectedForm({ ...selectedForm, pdfFileName: null }); showToast('success', 'PDF template removed'); }}
+        isSecure={isSecureForm}
+        setIsSecure={hasElevatedAccess ? setIsSecureForm : undefined}
       />
 
       {/* Assign to All Students Dialog */}
