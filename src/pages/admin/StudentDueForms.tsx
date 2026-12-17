@@ -6,7 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { Search, Mail, Calendar, AlertTriangle, CheckCircle, Clock, Filter, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
+import { Search, Mail, Calendar, AlertTriangle, CheckCircle, Clock, Filter, ShieldCheck, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DueForm, bulkReviewStudentFormAssignments } from '../../services/api/admin';
 import { useToast } from '../../contexts/ToastContext';
@@ -22,6 +22,7 @@ import { downloadCSV, printAsPDF } from '../../lib/export';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
+import { fetchFormTemplates } from '../../services/api/dashboard';
 
 type DueFormStatus = 'pending' | 'completed' | 'overdue' | 'submitted' | 'in_progress';
 type LocalDueForm = Omit<DueForm, 'status'> & { status: DueFormStatus };
@@ -164,19 +165,22 @@ export function DueForms() {
         // const user = await fetchUserContext();
         if (!schoolId) return;
 
-        // Use new enrollments API
-        const response = await fetch(`${apiBaseUrl}/enrollments?school_id=${schoolId}`, {
-          method: 'GET',
-          headers: {
-            'X-API-Key': 'test-owner-key-2024',
-            'Content-Type': 'application/json'
-          }
-        });
-        
+        const [response, formTemplates] = await Promise.all([
+          fetch(`${apiBaseUrl}/enrollments?school_id=${schoolId}`, {
+            method: 'GET',
+            headers: {
+              'X-API-Key': 'test-owner-key-2024',
+              'Content-Type': 'application/json'
+            }
+          }),
+          fetchFormTemplates(schoolId).catch(() => []),
+        ]);
+        const templateSecureMap = new Map(formTemplates.map(t => [t.formName, t.isSecure ?? false]));
+
         if (response.ok) {
           const data = await response.json();
           const enrollments = data.enrollments || [];
-          
+
           // Map enrollments to due forms
           const mappedForms: LocalDueForm[] = [];
           
@@ -233,7 +237,8 @@ export function DueForms() {
                 parentEmail,
                 dueDate: formData.due_date || null,
                 status,
-                assignedDate: formData.assigned_at || ''
+                assignedDate: formData.assigned_at || '',
+                isSecure: templateSecureMap.get(formName) ?? false,
               });
             });
           });
@@ -972,6 +977,7 @@ export function DueForms() {
                               />
                             </th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Form</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Student</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell">Classroom</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell">Parent</th>
@@ -998,6 +1004,11 @@ export function DueForms() {
                                 <div className="text-xs font-semibold text-slate-400 truncate lg:hidden sm:hidden">
                                   {formatDate(form.dueDate)}
                                 </div>
+                              </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                {form.isSecure
+                                  ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3"/>Secure</span>
+                                  : <span className="text-slate-300">—</span>}
                               </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.studentName}</div>

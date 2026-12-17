@@ -6,7 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { Search, Mail, Calendar, AlertTriangle, Clock, Filter, X, Download, LayoutGrid, List, Upload } from 'lucide-react';
+import { Search, Mail, Calendar, AlertTriangle, Clock, Filter, ShieldCheck, X, Download, LayoutGrid, List, Upload } from 'lucide-react';
 import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { useToast } from '../../contexts/ToastContext';
@@ -38,6 +38,7 @@ interface LocalDueForm {
   dueDate: string | null;
   status: DueFormStatus;
   assignedDate: string;
+  isSecure: boolean;
 }
 
 const parseDueDate = (dateString: string | null): Date | null => {
@@ -149,7 +150,8 @@ export function EmployeeDueForms() {
             employeeEmail: employee?.email || assignment.employeeEmail || '',
             dueDate,
             status,
-            assignedDate: assignment.assignedOn ?? ''
+            assignedDate: assignment.assignedOn ?? '',
+            isSecure: assignment.isSecure ?? false,
           });
         });
 
@@ -893,6 +895,7 @@ export function EmployeeDueForms() {
                               />
                             </th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Form</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Teacher</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Role</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell w-48">Email</th>
@@ -916,6 +919,11 @@ export function EmployeeDueForms() {
                                 <div className="text-[10px] font-semibold text-slate-400 truncate lg:hidden sm:hidden">
                                   {formatDate(form.dueDate)}
                                 </div>
+                              </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                {form.isSecure
+                                  ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3"/>Secure</span>
+                                  : <span className="text-slate-300">—</span>}
                               </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.employeeName}</div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, CheckCircle, ChevronRight, Clock, FileText, Search, ShieldCheck, Trash2, Users, X, XCircle, Filter, ArrowUp, ArrowDown, List, LayoutGrid } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
@@ -16,7 +16,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { fetchFormAssignmentsByTemplate, updateFormTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
 import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
@@ -124,6 +124,10 @@ export function FormAssignmentsDetail({ audience }: Props) {
   );
 
   const [formName, setFormName] = useState<string | null>(null);
+  const [formIsSecure, setFormIsSecure] = useState(false);
+  const [formFilloutId, setFormFilloutId] = useState<string | null>(null);
+  const [formTemplateStatus, setFormTemplateStatus] = useState<string | null>(null);
+  const [formTemplateDueDate, setFormTemplateDueDate] = useState<string | null>(null);
   const [rows, setRows] = useState<RowItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -167,6 +171,10 @@ export function FormAssignmentsDetail({ audience }: Props) {
       ]).then(([templates, items]) => {
         const tpl = templates.find(t => t.id === formId);
         setFormName(tpl?.formName ?? null);
+        setFormIsSecure(tpl?.isSecure ?? false);
+        setFormFilloutId(tpl?.filloutFormUrl ?? null);
+        setFormTemplateStatus(tpl?.status ?? null);
+        setFormTemplateDueDate(tpl?.due_date ?? null);
         setRows(items.map(mapStudentItem));
       }).finally(() => setLoading(false));
     } else {
@@ -176,6 +184,10 @@ export function FormAssignmentsDetail({ audience }: Props) {
       ]).then(([templates, items]) => {
         const tpl = templates.find(t => t.id === formId);
         setFormName(tpl?.formName ?? null);
+        setFormIsSecure(tpl?.isSecure ?? false);
+        setFormFilloutId(tpl?.filloutFormId ?? null);
+        setFormTemplateStatus(tpl?.status ?? null);
+        setFormTemplateDueDate(tpl?.dueDate ?? null);
         setRows(items.map(mapEmployeeItem));
       }).finally(() => setLoading(false));
     }
@@ -308,6 +320,23 @@ export function FormAssignmentsDetail({ audience }: Props) {
       showToast('success', `${selectedIds.length} assignment(s) deleted`);
     } catch { showToast('error', 'Failed to delete assignments'); }
     finally { setIsBulkLoading(false); }
+  };
+
+  const handleToggleSecure = async () => {
+    if (!schoolId || !formId || !formName) return;
+    const newVal = !formIsSecure;
+    setFormIsSecure(newVal);
+    try {
+      if (audience === 'student') {
+        await updateFormTemplate(formId, formName, formFilloutId ?? '', schoolId, formTemplateStatus ?? undefined, formTemplateDueDate ?? undefined, newVal);
+      } else {
+        await EmployeeService.updateEmployeeFormTemplate({ id: formId, schoolId, formName, filloutFormId: formFilloutId ?? undefined, status: formTemplateStatus ?? undefined, dueDate: formTemplateDueDate ?? undefined, isSecure: newVal });
+      }
+      showToast('success', newVal ? 'Form marked as Secure' : 'Secure flag removed');
+    } catch {
+      setFormIsSecure(!newVal);
+      showToast('error', 'Failed to update secure flag');
+    }
   };
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'staff-forms'}`;
@@ -449,10 +478,19 @@ export function FormAssignmentsDetail({ audience }: Props) {
             <Button variant="outline" size="sm" onClick={() => navigate(backPath)} className="rounded-xl shrink-0">
               <ArrowLeft className="h-4 w-4 mr-1" />Back
             </Button>
-            <div className="min-w-0">
+            <div className="min-w-0 flex items-center gap-2">
               <h1 className="text-lg font-extrabold text-[#0F2D52] truncate">
                 {loading && !formName ? 'Loading...' : (formName ?? 'Form Assignments')}
               </h1>
+              {isSuperAdminOrOwner ? (
+                <button type="button" onClick={handleToggleSecure} title={formIsSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${formIsSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                  <ShieldCheck className="h-3 w-3"/>{formIsSecure ? 'Secure' : 'Not Secure'}
+                </button>
+              ) : formIsSecure ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0">
+                  <ShieldCheck className="h-3 w-3"/>Secure
+                </span>
+              ) : null}
             </div>
             <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${audience === 'student' ? 'bg-[#EFF5FB] text-[#0F2D52]' : 'bg-purple-50 text-purple-700'}`}>
               {audience === 'student' ? 'Students' : 'Teachers'}

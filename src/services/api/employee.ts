@@ -65,6 +65,7 @@ export type EmployeeFormAssignment = {
   formName?: string;
   filloutFormId?: string;
   dueDate?: string;
+  isSecure?: boolean;
   // Joined from users:
   employeeFirstName?: string;
   employeeLastName?: string;
@@ -147,6 +148,7 @@ function mapAssignment(raw: any): EmployeeFormAssignment {
     formName: raw.form_name ?? undefined,
     filloutFormId: raw.fillout_form_id ?? undefined,
     dueDate: raw.due_date ?? undefined,
+    isSecure: raw.is_secure ?? false,
     employeeFirstName: raw.employee_first_name ?? undefined,
     employeeLastName: raw.employee_last_name ?? undefined,
     employeeEmail: raw.employee_email ?? undefined,

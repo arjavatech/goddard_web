@@ -305,7 +305,25 @@ export function EmployeeFormsManagement() {
         <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
-          {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
+          {hasElevatedAccess ? (
+            <button type="button" onClick={async (e) => {
+              e.stopPropagation();
+              if (!schoolId) return;
+              const newVal = !form.isSecure;
+              setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: newVal } : f));
+              try {
+                await EmployeeService.updateEmployeeFormTemplate({ id: form.id, schoolId, formName: form.name, filloutFormId: form.link !== '#' ? form.link : undefined, status: form.status, dueDate: form.dueDate || undefined, isSecure: newVal });
+                showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+              } catch {
+                setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: !newVal } : f));
+                showToast('error', 'Failed to update');
+              }
+            }} title={form.isSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+              <ShieldCheck className="h-3 w-3"/>{form.isSecure ? 'Secure' : 'Not Secure'}
+            </button>
+          ) : form.isSecure ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
+          ) : null}
         </div>
       )
     },
@@ -404,7 +422,7 @@ export function EmployeeFormsManagement() {
         </div>
       )
     }
-  ], [schoolId, showToast]);
+  ], [schoolId, showToast, hasElevatedAccess]);
 
   if (loading && forms.length === 0) {
     return (
@@ -575,7 +593,25 @@ export function EmployeeFormsManagement() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
-                        {form.isSecure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
+                        {hasElevatedAccess ? (
+                          <button type="button" onClick={async (e) => {
+                            e.stopPropagation();
+                            if (!schoolId) return;
+                            const newVal = !form.isSecure;
+                            setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: newVal } : f));
+                            try {
+                              await EmployeeService.updateEmployeeFormTemplate({ id: form.id, schoolId, formName: form.name, filloutFormId: form.link !== '#' ? form.link : undefined, status: form.status, dueDate: form.dueDate || undefined, isSecure: newVal });
+                              showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+                            } catch {
+                              setForms(prev => prev.map(f => f.id === form.id ? { ...f, isSecure: !newVal } : f));
+                              showToast('error', 'Failed to update');
+                            }
+                          }} title={form.isSecure ? 'Click to remove Secure flag' : 'Click to mark as Secure'} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded flex-shrink-0 cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                            <ShieldCheck className="h-3 w-3"/>{form.isSecure ? 'Secure' : 'Not Secure'}
+                          </button>
+                        ) : form.isSecure ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
+                        ) : null}
                       </div>
                       <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                         Due: {form.dueDate ? new Date(form.dueDate).toLocaleDateString('en-US') : 'No due date'}

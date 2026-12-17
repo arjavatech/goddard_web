@@ -1430,6 +1430,7 @@ export type DueForm = {
   dueDate: string | null;
   status: 'pending' | 'completed' | 'overdue' | 'submitted';
   assignedDate: string;
+  isSecure?: boolean;
 };
 
 export function calculateFormDueDate(form: any, formTemplates: any[]): string | null {
