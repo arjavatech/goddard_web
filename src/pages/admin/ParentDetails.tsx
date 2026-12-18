@@ -9,7 +9,7 @@ import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment } from '../../services/api/admin';
+import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment, updateStudentFormAssignmentSecure } from '../../services/api/admin';
 import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
@@ -174,6 +174,8 @@ export function ParentDetails() {
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
   const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
   const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
+  const [securingForm, setSecuringForm] = useState<{ id: string; name: string; currentIsSecure: boolean; targetValue: boolean } | null>(null);
+  const [isUpdatingSecure, setIsUpdatingSecure] = useState(false);
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const { user } = useAuth();
@@ -771,6 +773,25 @@ export function ParentDetails() {
     finally { setIsChangingDocStatus(false); }
   };
 
+  const handleSecureUpdate = async (newValue: boolean) => {
+    if (!securingForm) return;
+    setIsUpdatingSecure(true);
+    try {
+      await updateStudentFormAssignmentSecure(securingForm.id, schoolId!, newValue);
+      setParent(prev => !prev ? prev : ({
+        ...prev,
+        children: prev.children.map(c => ({
+          ...c,
+          forms: c.forms.map(f => f.studentFormAssignmentId === securingForm.id ? { ...f, isSecure: newValue } : f)
+        })),
+        familyForms: prev.familyForms.map(f => f.studentFormAssignmentId === securingForm.id ? { ...f, isSecure: newValue } : f)
+      }));
+      setSecuringForm(null);
+      showToast('success', `Form marked as ${newValue ? 'Secure' : 'Not Secure'}`);
+    } catch { showToast('error', 'Failed to update secure status'); }
+    finally { setIsUpdatingSecure(false); }
+  };
+
   const handleRevokeAssignment = async () => {
     if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
     setIsRevokingAssignment(true);
@@ -1225,10 +1246,16 @@ export function ParentDetails() {
                                           </span>
                                         </td>
                                         <td className="py-3 px-4">
-                                          {form.isSecure
-                                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
-                                            : <span className="text-[10px] text-slate-400">—</span>
-                                          }
+                                          <button
+                                            disabled={!isAdminOrSuperAdmin || !form.studentFormAssignmentId}
+                                            onClick={() => isAdminOrSuperAdmin && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
+                                            className={isAdminOrSuperAdmin && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}
+                                          >
+                                            {form.isSecure
+                                              ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                              : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
+                                            }
+                                          </button>
                                         </td>
                                         <td className="py-3 px-4">
                                           <div className="flex items-center justify-end gap-1.5">
@@ -1359,7 +1386,16 @@ export function ParentDetails() {
                                       <div className="min-w-0 flex-1">
                                         <div className="font-semibold text-sm text-slate-800 truncate">{form.title}</div>
                                         {form.formAcademicYear && <div className="text-[10px] text-slate-400 mt-0.5">{form.formAcademicYear}</div>}
-                                        {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700 mt-1"><ShieldCheck className="h-3 w-3" />Secure</span>}
+                                        <button
+                                          disabled={!isAdminOrSuperAdmin || !form.studentFormAssignmentId}
+                                          onClick={() => isAdminOrSuperAdmin && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
+                                          className={`mt-1 ${isAdminOrSuperAdmin && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}`}
+                                        >
+                                          {form.isSecure
+                                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                            : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
+                                          }
+                                        </button>
                                       </div>
                                       <span className={`flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusColor}`}>
                                         {status === 'Submitted' ? 'Pending' : status}
@@ -2138,6 +2174,35 @@ export function ParentDetails() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!securingForm} onOpenChange={open => { if (!open && !isUpdatingSecure) setSecuringForm(null); }}>
+        <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
+          <DialogTitle className="text-base font-bold text-slate-900 mb-2">
+            {securingForm?.targetValue ? 'Mark as Secure' : 'Mark as Not Secure'}
+          </DialogTitle>
+          <p className="text-sm text-slate-600 mb-6">
+            {securingForm?.targetValue
+              ? <>This will mark <strong>{securingForm?.name}</strong> as confidential.</>
+              : <>This will remove the confidential marking from <strong>{securingForm?.name}</strong>.</>
+            }
+          </p>
+          <div className="flex items-center justify-end gap-3">
+            <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-medium" onClick={() => setSecuringForm(null)} disabled={isUpdatingSecure}>
+              Cancel
+            </Button>
+            <button
+              onClick={() => void handleSecureUpdate(securingForm!.targetValue)}
+              disabled={isUpdatingSecure}
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold text-white transition-colors disabled:opacity-70 ${securingForm?.targetValue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#0F2D52] hover:bg-[#1E4B83]'}`}
+            >
+              {isUpdatingSecure
+                ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> Loading...</>
+                : securingForm?.targetValue ? 'Mark Secure' : 'Mark Not Secure'
+              }
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

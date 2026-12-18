@@ -10,7 +10,7 @@ import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { EmployeeService, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment } from '../../services/api/employee';
+import { EmployeeService, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment, updateEmployeeFormAssignmentSecure } from '../../services/api/employee';
 import { fetchAdminUsers, type AdminUser } from '../../services/api/admin';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
@@ -116,6 +116,9 @@ export function AdminDetailPage() {
   const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
   const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
 
+  const [securingForm, setSecuringForm] = useState<{ id: string; name: string; currentIsSecure: boolean; targetValue: boolean } | null>(null);
+  const [isUpdatingSecure, setIsUpdatingSecure] = useState(false);
+
   const handleRevokeAssignment = async () => {
     if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
     setIsRevokingAssignment(true);
@@ -135,6 +138,18 @@ export function AdminDetailPage() {
     } finally {
       setIsRevokingAssignment(false);
     }
+  };
+
+  const handleSecureUpdate = async (newValue: boolean) => {
+    if (!securingForm) return;
+    setIsUpdatingSecure(true);
+    try {
+      await updateEmployeeFormAssignmentSecure(securingForm.id, schoolId, newValue);
+      setAssignments(prev => prev.map(f => f.id === securingForm.id ? { ...f, isSecure: newValue } : f));
+      setSecuringForm(null);
+      showToast('success', `Form marked as ${newValue ? 'Secure' : 'Not Secure'}`);
+    } catch { showToast('error', 'Failed to update secure status'); }
+    finally { setIsUpdatingSecure(false); }
   };
 
   const handleUploadOfferPdf = async (file: File) => {
@@ -665,7 +680,12 @@ export function AdminDetailPage() {
                                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
                                       {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                     </span>
-                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>}
+                                    <button disabled={!isAdminOrSuperAdmin} onClick={() => isAdminOrSuperAdmin && setSecuringForm({ id: form.id!, name: form.formTitle, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })} className={isAdminOrSuperAdmin ? 'cursor-pointer' : 'cursor-default'}>
+                                      {form.isSecure
+                                        ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                        : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
+                                      }
+                                    </button>
                                     {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
                                   </div>
                                   {form.approvedFormName && status === 'Approved' && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{form.approvedFormName}</div>}
@@ -731,10 +751,12 @@ export function AdminDetailPage() {
                                     </span>
                                   </td>
                                   <td className="px-4 py-3">
-                                    {form.isSecure
-                                      ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
-                                      : <span className="text-xs text-slate-400">—</span>
-                                    }
+                                    <button disabled={!isAdminOrSuperAdmin} onClick={() => isAdminOrSuperAdmin && setSecuringForm({ id: form.id!, name: form.formTitle, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })} className={isAdminOrSuperAdmin ? 'cursor-pointer' : 'cursor-default'}>
+                                      {form.isSecure
+                                        ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                        : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
+                                      }
+                                    </button>
                                   </td>
                                   <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
                                     {form.dueDate ? new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
@@ -1289,6 +1311,35 @@ export function AdminDetailPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!securingForm} onOpenChange={open => { if (!open && !isUpdatingSecure) setSecuringForm(null); }}>
+        <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
+          <DialogTitle className="text-base font-bold text-slate-900 mb-2">
+            {securingForm?.targetValue ? 'Mark as Secure' : 'Mark as Not Secure'}
+          </DialogTitle>
+          <p className="text-sm text-slate-600 mb-6">
+            {securingForm?.targetValue
+              ? <>This will mark <strong>{securingForm?.name}</strong> as confidential.</>
+              : <>This will remove the confidential marking from <strong>{securingForm?.name}</strong>.</>
+            }
+          </p>
+          <div className="flex items-center justify-end gap-3">
+            <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-medium" onClick={() => setSecuringForm(null)} disabled={isUpdatingSecure}>
+              Cancel
+            </Button>
+            <button
+              onClick={() => void handleSecureUpdate(securingForm!.targetValue)}
+              disabled={isUpdatingSecure}
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold text-white transition-colors disabled:opacity-70 ${securingForm?.targetValue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#0F2D52] hover:bg-[#1E4B83]'}`}
+            >
+              {isUpdatingSecure
+                ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> Loading...</>
+                : securingForm?.targetValue ? 'Mark Secure' : 'Mark Not Secure'
+              }
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
