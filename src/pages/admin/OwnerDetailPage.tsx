@@ -1,32 +1,51 @@
-import { useState, useEffect } from 'react';
-import { useParams, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, RefreshCw, Eye, Mail, Phone, MoreHorizontal, Shield, FileText, ShieldCheck } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/button';
-import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
-import { useUserContext } from '../../contexts/UserContext';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, ShieldCheck, Trash2, Search, MoreHorizontal, List, LayoutGrid, Filter, X, Edit, RefreshCw, CheckCircle } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
+import { Badge } from '../../components/ui/badge';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter } from '../../components/ui/dialog';
+import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { useImpersonation } from '../../contexts/ImpersonationContext';
+import { EmployeeService, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment } from '../../services/api/employee';
 import { fetchOwners, updateOwner, deleteOwner, resendOwnerInvite, type OwnerUser } from '../../services/api/owner';
-import { EmployeeService, type EmployeeFormAssignment } from '../../services/api/employee';
+import { useUserContext } from '../../contexts/UserContext';
+import { useAuth } from '../../services/auth/useAuth';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { normalizeFormStatus } from '../../lib/formStatus';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
+import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
+import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
+import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 
 export function OwnerDetailPage() {
-  const { ownerId } = useParams<{ schoolSlug: string; ownerId: string }>();
-  const { state } = useLocation() as { state: { owner?: OwnerUser } | null };
+  const { schoolSlug, ownerId } = useParams<{ schoolSlug: string; ownerId: string }>();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { userData, schoolSubdomain } = useUserContext();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
 
-  const [owner, setOwner] = useState<OwnerUser | null>(state?.owner ?? null);
-  const [isLoading, setIsLoading] = useState(!state?.owner);
-  const [forms, setForms] = useState<EmployeeFormAssignment[]>([]);
-  const [formsLoading, setFormsLoading] = useState(false);
+  const schoolId = userData?.schoolId || localStorage.getItem('schoolId') || '';
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const isSuperAdmin = userData?.role === 'SuperAdmin';
+  const isOwnerRole = userData?.role === 'Owner';
+  const hasElevatedAccess = isSuperAdmin || isOwnerRole || userData?.role === 'Admin';
 
+  const stateOwner = (state as any)?.owner as OwnerUser | undefined;
+  const [owner, setOwner] = useState<OwnerUser | null>(stateOwner || null);
+  const [isLoadingOwner, setIsLoadingOwner] = useState(!stateOwner);
+  const [assignments, setAssignments] = useState<(EmployeeFormAssignment & { formTitle: string; formDescription: string })[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Owner management state
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [firstName, setFirstName] = useState('');
@@ -35,32 +54,133 @@ export function OwnerDetailPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const schoolId = userData?.schoolData?.id || '';
-  const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
-  const isOwnerRole = userData?.role?.toLowerCase() === 'owner';
-  const hasElevatedAccess = isSuperAdmin || isOwnerRole;
+  const [loadingAction, setLoadingAction] = useState<{ formId: string; action: 'download' | 'print' } | null>(null);
+  const [selectedFormForUpload, setSelectedFormForUpload] = useState<{ form: EmployeeFormAssignment & { formTitle: string }; employeeName: string } | null>(null);
+  const [isManualUploadOpen, setIsManualUploadOpen] = useState(false);
 
+  const [approvingForm, setApprovingForm] = useState<{ form: EmployeeFormAssignment & { formTitle: string } } | null>(null);
+  const [isApprovingForm, setIsApprovingForm] = useState(false);
+  const [rejectingForm, setRejectingForm] = useState<{ form: EmployeeFormAssignment & { formTitle: string } } | null>(null);
+  const [isRejectingForm, setIsRejectingForm] = useState(false);
+  const [rejectNotes, setRejectNotes] = useState('');
+  const [editingFormMeta, setEditingFormMeta] = useState<{ form: EmployeeFormAssignment & { formTitle: string } } | null>(null);
+  const [isSavingFormMeta, setIsSavingFormMeta] = useState(false);
+  const [isRevokeDialogOpen, setIsRevokeDialogOpen] = useState(false);
+  const [revokeFormData, setRevokeFormData] = useState<{ form: EmployeeFormAssignment & { formTitle: string } } | null>(null);
+  const [revokeNotes, setRevokeNotes] = useState('');
+  const [revokeTargetStatus, setRevokeTargetStatus] = useState<'in_progress' | 'rejected'>('in_progress');
+  const [isRevoking, setIsRevoking] = useState(false);
+
+  const [employeeDocs, setEmployeeDocs] = useState<DocumentAssignment[]>([]);
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const [docApproving, setDocApproving] = useState<{ doc: DocumentAssignment } | null>(null);
+  const [isApprovingDoc, setIsApprovingDoc] = useState(false);
+  const [docLoadingAction, setDocLoadingAction] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
+  const [docRejecting, setDocRejecting] = useState<{ doc: DocumentAssignment } | null>(null);
+  const [isRejectingDoc, setIsRejectingDoc] = useState(false);
+  const [docRejectReason, setDocRejectReason] = useState('');
+  const [docUploading, setDocUploading] = useState<DocumentAssignment | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [docEditingMeta, setDocEditingMeta] = useState<{ doc: DocumentAssignment } | null>(null);
+  const [isSavingDocMeta, setIsSavingDocMeta] = useState(false);
+  const [docChangingStatus, setDocChangingStatus] = useState<{ doc: DocumentAssignment } | null>(null);
+  const [isChangingDocStatus, setIsChangingDocStatus] = useState(false);
+  const [docChangeStatusReason, setDocChangeStatusReason] = useState('');
+  const [docTargetStatus, setDocTargetStatus] = useState<'pending' | 'rejected'>('pending');
+
+  // Tab & search/filter/sort/pagination state
+  const [activeTab, setActiveTab] = useState('forms');
+  const [formsSearch, setFormsSearch] = useState('');
+  const [formsStatusFilter, setFormsStatusFilter] = useState<string[]>([]);
+  const [showFormsFilters, setShowFormsFilters] = useState(false);
+  const [formsSortBy, setFormsSortBy] = useState('assignedOn');
+  const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [formsPage, setFormsPage] = useState(1);
+  const [formsPerPage, setFormsPerPage] = useState(10);
+  const [docsSearch, setDocsSearch] = useState('');
+  const [docsStatusFilter, setDocsStatusFilter] = useState<string[]>([]);
+  const [docsDocNameFilter, setDocsDocNameFilter] = useState<string[]>([]);
+  const [showDocsFilters, setShowDocsFilters] = useState(false);
+  const [docsSortBy, setDocsSortBy] = useState('document_name');
+  const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [docsPage, setDocsPage] = useState(1);
+  const [docsPerPage, setDocsPerPage] = useState(10);
+
+  const [formsView, setFormsView] = useState<'table' | 'card'>('table');
+  const [docsView, setDocsView] = useState<'table' | 'card'>('table');
+
+  const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
+  const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
+  const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
+
+  const handleRevokeAssignment = async () => {
+    if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
+    setIsRevokingAssignment(true);
+    try {
+      if (assignmentToRevoke.type === 'form') {
+        await hardDeleteEmployeeFormAssignment(assignmentToRevoke.id, schoolId, revokeAssignmentReason.trim());
+        setAssignments(prev => prev.filter(f => f.id !== assignmentToRevoke.id));
+      } else {
+        await revokeDocumentAssignment(assignmentToRevoke.id, revokeAssignmentReason.trim());
+        setEmployeeDocs(prev => prev.filter(d => d.id !== assignmentToRevoke.id));
+      }
+      setAssignmentToRevoke(null);
+      setRevokeAssignmentReason('');
+      showToast('success', 'Assignment removed successfully');
+    } catch {
+      showToast('error', 'Failed to remove assignment');
+    } finally {
+      setIsRevokingAssignment(false);
+    }
+  };
+
+  // Fetch owner if not passed via navigation state
   useEffect(() => {
-    if (owner || !ownerId || !schoolId) return;
-    setIsLoading(true);
+    if (stateOwner || !schoolId || !ownerId) return;
+    setIsLoadingOwner(true);
     fetchOwners(schoolId)
-      .then(result => {
-        const found = result.owners.find(o => o.id === ownerId);
-        setOwner(found ?? null);
-      })
-      .catch(() => showToast('error', 'Failed to load owner details.'))
-      .finally(() => setIsLoading(false));
-  }, [ownerId, schoolId]);
+      .then(result => setOwner(result.owners.find(o => o.id === ownerId) || null))
+      .catch(() => setOwner(null))
+      .finally(() => setIsLoadingOwner(false));
+  }, [ownerId, schoolId, stateOwner]);
 
+  // Fetch forms + docs once owner is known
   useEffect(() => {
-    if (!owner?.id) return;
-    setFormsLoading(true);
-    EmployeeService.fetchFormAssignmentsByUserId(owner.id)
-      .then(setForms)
-      .catch(() => {})
-      .finally(() => setFormsLoading(false));
-  }, [owner?.id]);
+    if (!owner || !schoolId) return;
+    let isMounted = true;
+    (async () => {
+      try {
+        if (refreshKey === 0) setIsLoading(true);
+        if (refreshKey === 0) setIsLoadingDocuments(true);
 
+        const [rawAssignments, docResult] = await Promise.all([
+          EmployeeService.fetchFormAssignmentsByUserId(owner.id),
+          fetchDocumentAssignments({ school_id: schoolId, audience: 'employee', limit: 1000 }),
+        ]);
+
+        if (!isMounted) return;
+
+        setAssignments(rawAssignments.map(a => ({
+          ...a,
+          formTitle: a.formName || 'Unknown Form',
+          formDescription: a.dueDate ? `Due: ${a.dueDate}` : 'Employee Form',
+        })));
+
+        const ownerName = `${owner.first_name} ${owner.last_name}`;
+        setEmployeeDocs(docResult.items.filter(d => d.subject_name === ownerName));
+      } catch {
+        showToast('error', 'Failed to load owner details');
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+          setIsLoadingDocuments(false);
+        }
+      }
+    })();
+    return () => { isMounted = false; };
+  }, [owner, schoolId, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Owner management handlers
   const openEdit = () => {
     if (!owner) return;
     setFirstName(owner.first_name);
@@ -110,12 +230,251 @@ export function OwnerDetailPage() {
     }
   };
 
-  if (isLoading) {
+  const displayedForms = useMemo(() => {
+    let list = assignments.filter(form => {
+      if (formsSearch && !form.formTitle.toLowerCase().includes(formsSearch.toLowerCase())) return false;
+      if (formsStatusFilter.length > 0 && !formsStatusFilter.includes(normalizeFormStatus(form.status))) return false;
+      return true;
+    });
+    list = [...list].sort((a, b) => {
+      let va: any = (a as any)[formsSortBy] ?? '';
+      let vb: any = (b as any)[formsSortBy] ?? '';
+      if (formsSortBy === 'status') { va = normalizeFormStatus(a.status); vb = normalizeFormStatus(b.status); }
+      const cmp = String(va).localeCompare(String(vb));
+      return formsSortOrder === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [assignments, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder]);
+
+  const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
+  const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
+
+  const displayedDocs = useMemo(() => {
+    let list = employeeDocs.filter(doc => {
+      if (docsSearch && !doc.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
+      if (docsStatusFilter.length > 0 && !docsStatusFilter.includes(doc.status)) return false;
+      if (docsDocNameFilter.length > 0 && !docsDocNameFilter.includes(doc.document_name)) return false;
+      return true;
+    });
+    list = [...list].sort((a, b) => {
+      const va = String((a as any)[docsSortBy] ?? '');
+      const vb = String((b as any)[docsSortBy] ?? '');
+      const cmp = va.localeCompare(vb);
+      return docsSortOrder === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [employeeDocs, docsSearch, docsStatusFilter, docsDocNameFilter, docsSortBy, docsSortOrder]);
+
+  const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
+  const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
+
+  const allDocNames = useMemo(() => [...new Set(employeeDocs.map(d => d.document_name).filter(Boolean))].sort(), [employeeDocs]);
+  const formsActiveFilterCount = formsStatusFilter.length > 0 ? 1 : 0;
+  const docsActiveFilterCount = [docsStatusFilter, docsDocNameFilter].filter(a => a.length > 0).length;
+  const clearFormsFilters = () => { setFormsStatusFilter([]); };
+  const clearDocsFilters = () => { setDocsStatusFilter([]); setDocsDocNameFilter([]); };
+
+  const totalForms = assignments.length;
+  const approvedForms = assignments.filter(f => normalizeFormStatus(f.status) === 'Approved').length;
+  const pendingForms = assignments.filter(f => { const ns = normalizeFormStatus(f.status); return ns === 'Submitted' || ns === 'In Progress' || ns === 'Needs Revision'; }).length;
+  const draftForms = totalForms - approvedForms - pendingForms;
+  const approvedPct = totalForms > 0 ? (approvedForms / totalForms) * 100 : 0;
+  const pendingPct = totalForms > 0 ? (pendingForms / totalForms) * 100 : 0;
+  const draftPct = totalForms > 0 ? (draftForms / totalForms) * 100 : 0;
+
+  const appDocs = employeeDocs.filter(d => d.status === 'approved').length;
+  const subDocs = employeeDocs.filter(d => d.status === 'submitted').length;
+  const pendDocs = employeeDocs.length - appDocs - subDocs;
+  const appDocPct = employeeDocs.length > 0 ? (appDocs / employeeDocs.length) * 100 : 0;
+  const subDocPct = employeeDocs.length > 0 ? (subDocs / employeeDocs.length) * 100 : 0;
+  const pendDocPct = employeeDocs.length > 0 ? (pendDocs / employeeDocs.length) * 100 : 0;
+
+  const handleDownloadForm = async (form: EmployeeFormAssignment & { formTitle: string }) => {
+    if (!form.recentPdfLink) return;
+    setLoadingAction({ formId: form.id!, action: 'download' });
+    try {
+      const res = await fetch(form.recentPdfLink);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const el = document.createElement('a');
+      el.href = url; el.download = `${form.approvedFormName || form.formTitle}.pdf`;
+      document.body.appendChild(el); el.click(); el.remove();
+      URL.revokeObjectURL(url);
+    } catch { showToast('error', 'Download failed'); }
+    finally { setLoadingAction(null); }
+  };
+
+  const handlePrintForm = async (form: EmployeeFormAssignment & { formTitle: string }) => {
+    if (!form.recentPdfLink) return;
+    setLoadingAction({ formId: form.id!, action: 'print' });
+    try {
+      const res = await fetch(form.recentPdfLink);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, '_blank');
+      if (w) {
+        w.onload = () => { setTimeout(() => { w.print(); w.onafterprint = () => { w.close(); URL.revokeObjectURL(url); }; }, 1000); };
+        setTimeout(() => { setLoadingAction(null); URL.revokeObjectURL(url); }, 3000);
+        showToast('success', 'Print dialog opening...');
+      } else { throw new Error('Popup blocked'); }
+    } catch (err: any) {
+      showToast('error', err?.message === 'Popup blocked' ? 'Allow popups to print' : 'Print failed');
+      setLoadingAction(null);
+    }
+  };
+
+  const handleFormApproveConfirm = async (data: { formAcademicYear?: string; approvedFormName: string }) => {
+    if (!approvingForm) return;
+    setIsApprovingForm(true);
+    try {
+      await EmployeeService.reviewEmployeeForm(approvingForm.form.id!, approvingForm.form.schoolId, 'approved', undefined, data.approvedFormName);
+      setRefreshKey(k => k + 1); setApprovingForm(null);
+      showToast('success', 'Form approved');
+    } catch { showToast('error', 'Failed to approve form'); }
+    finally { setIsApprovingForm(false); }
+  };
+
+  const handleFormRejectConfirm = async () => {
+    if (!rejectingForm) return;
+    setIsRejectingForm(true);
+    try {
+      await EmployeeService.reviewEmployeeForm(rejectingForm.form.id!, rejectingForm.form.schoolId, 'rejected', rejectNotes || undefined);
+      setRefreshKey(k => k + 1); setRejectingForm(null); setRejectNotes('');
+      showToast('success', 'Form rejected');
+    } catch { showToast('error', 'Failed to reject form'); }
+    finally { setIsRejectingForm(false); }
+  };
+
+  const handleFormMetadataSave = async (data: { formAcademicYear?: string; approvedFormName: string }) => {
+    if (!editingFormMeta || !schoolId) return;
+    setIsSavingFormMeta(true);
+    try {
+      await updateApprovedEmployeeFormMetadata(editingFormMeta.form.id!, schoolId, data.approvedFormName);
+      setRefreshKey(k => k + 1); setEditingFormMeta(null);
+      showToast('success', 'Form metadata updated');
+    } catch { showToast('error', 'Failed to update metadata'); }
+    finally { setIsSavingFormMeta(false); }
+  };
+
+  const handleRevoke = async () => {
+    if (!revokeFormData || !revokeNotes.trim()) { showToast('error', 'Please provide a reason'); return; }
+    const revokedBy = user?.id || '00000000-0000-0000-0000-000000000000';
+    setIsRevoking(true);
+    try {
+      await revokeEmployeeFormAssignment(revokeFormData.form.id!, revokeNotes, revokedBy, revokeTargetStatus);
+      setRefreshKey(k => k + 1); setIsRevokeDialogOpen(false); setRevokeNotes(''); setRevokeFormData(null); setRevokeTargetStatus('in_progress');
+      showToast('success', 'Form status updated');
+    } catch { showToast('error', 'Failed to change status'); }
+    finally { setIsRevoking(false); }
+  };
+
+  const refreshDocs = async () => {
+    if (!owner || !schoolId) return;
+    const result = await fetchDocumentAssignments({ school_id: schoolId, audience: 'employee', limit: 1000 });
+    const ownerName = `${owner.first_name} ${owner.last_name}`;
+    setEmployeeDocs(result.items.filter(d => d.subject_name === ownerName));
+  };
+
+  const handleDocDownloadFile = async (doc: DocumentAssignment) => {
+    if (!doc.latest_submission_id) return;
+    setDocLoadingAction({ docId: doc.id, action: 'download' });
+    try {
+      const { url } = await documentFileUrl(doc.latest_submission_id, true);
+      const response = await fetch(url); const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl; link.download = doc.approved_form_name || doc.latest_file_name || doc.document_name;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch { showToast('error', 'Download failed'); }
+    finally { setDocLoadingAction(null); }
+  };
+
+  const handleDocPrint = async (doc: DocumentAssignment) => {
+    if (!doc.latest_submission_id) return;
+    setDocLoadingAction({ docId: doc.id, action: 'print' });
+    try {
+      const { url } = await documentFileUrl(doc.latest_submission_id, false);
+      const response = await fetch(url); const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const printWindow = window.open(blobUrl, '_blank');
+      if (printWindow) {
+        printWindow.onload = () => { setTimeout(() => { printWindow.print(); printWindow.onafterprint = () => { printWindow.close(); URL.revokeObjectURL(blobUrl); }; }, 1000); };
+        setTimeout(() => { setDocLoadingAction(null); URL.revokeObjectURL(blobUrl); }, 3000);
+        showToast('success', 'Print dialog opening...');
+      } else { throw new Error('Popup blocked'); }
+    } catch (err: any) {
+      showToast('error', err?.message === 'Popup blocked' ? 'Allow popups to print' : 'Print failed');
+      setDocLoadingAction(null);
+    }
+  };
+
+  const handleDocApproveConfirm = async (data: { formAcademicYear?: string; approvedFormName: string }) => {
+    if (!docApproving || !schoolId) return;
+    setIsApprovingDoc(true);
+    try {
+      await reviewDocument(docApproving.doc.id, 'approved', undefined, undefined, data.approvedFormName);
+      await refreshDocs(); setDocApproving(null);
+      showToast('success', 'Document approved');
+    } catch { showToast('error', 'Failed to approve document'); }
+    finally { setIsApprovingDoc(false); }
+  };
+
+  const handleDocRejectConfirm = async () => {
+    if (!docRejecting || !schoolId) return;
+    setIsRejectingDoc(true);
+    try {
+      await reviewDocument(docRejecting.doc.id, 'rejected', docRejectReason);
+      await refreshDocs(); setDocRejecting(null); setDocRejectReason('');
+      showToast('success', 'Document rejected');
+    } catch { showToast('error', 'Failed to reject document'); }
+    finally { setIsRejectingDoc(false); }
+  };
+
+  const handleDocUploadWithApproval = async (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => {
+    if (!docUploading) return;
+    setIsUploadingDoc(true);
+    try {
+      const { storage_key, upload_url } = await documentUploadIntent(docUploading.id, data.file);
+      await fetch(upload_url, { method: 'PUT', body: data.file, headers: { 'Content-Type': data.file.type } });
+      await completeDocumentUpload(docUploading.id, { storage_key, file_name: data.file.name, content_type: data.file.type, file_size_bytes: data.file.size, auto_approve: true, approved_form_name: data.approvedFormName });
+      if (data.issuedOn) {
+        await setDocumentExpiry(docUploading.id, { schoolId, issuedOn: data.issuedOn, expiresOn: data.expiresOn || null });
+      }
+      await refreshDocs(); setDocUploading(null);
+      showToast('success', 'Document uploaded and approved');
+    } catch { showToast('error', 'Upload failed'); }
+    finally { setIsUploadingDoc(false); }
+  };
+
+  const handleDocMetadataSave = async (data: { formAcademicYear?: string; approvedFormName: string }) => {
+    if (!docEditingMeta || !schoolId) return;
+    setIsSavingDocMeta(true);
+    try {
+      await updateDocumentMetadata(docEditingMeta.doc.id, { school_id: schoolId, approved_form_name: data.approvedFormName || undefined });
+      await refreshDocs(); setDocEditingMeta(null);
+      showToast('success', 'Document metadata updated');
+    } catch { showToast('error', 'Failed to update metadata'); }
+    finally { setIsSavingDocMeta(false); }
+  };
+
+  const handleDocChangeStatus = async () => {
+    if (!docChangingStatus || !schoolId) return;
+    setIsChangingDocStatus(true);
+    try {
+      await changeDocumentStatus(docChangingStatus.doc.id, { status: docTargetStatus, reason: docChangeStatusReason || undefined });
+      await refreshDocs(); setDocChangingStatus(null); setDocChangeStatusReason('');
+      showToast('success', 'Document status updated');
+    } catch { showToast('error', 'Failed to change status'); }
+    finally { setIsChangingDocStatus(false); }
+  };
+
+  if (isLoadingOwner || (!owner && isLoadingOwner)) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
+      <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
         <div className="text-center animate-pulse">
-          <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
-          <p className="text-slate-500 text-sm font-semibold">Loading owner details…</p>
+          <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
+          <p className="text-slate-500 text-sm font-semibold">Loading owner details...</p>
         </div>
       </div>
     );
@@ -123,200 +482,699 @@ export function OwnerDetailPage() {
 
   if (!owner) {
     return (
-      <div className="container mx-auto px-4 py-12 max-w-2xl text-center">
-        <Shield className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-        <h2 className="text-lg font-bold text-slate-800 mb-2">Owner not found</h2>
-        <p className="text-sm text-slate-500 mb-6">This owner may have been removed or does not exist.</p>
-        <Button variant="outline" onClick={() => navigate(`/${schoolSubdomain}/admin/owner-management`)} className="rounded-xl">
-          Back to Owner Management
-        </Button>
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-lg font-semibold mb-2">Owner Not Found</h2>
+          <Link to={`/${schoolSlug || schoolSubdomain}/admin/owner-management`}>
+            <Button variant="outline">Back to Owner Management</Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const initials = `${owner.first_name?.[0] || ''}${owner.last_name?.[0] || ''}`.toUpperCase();
+  const ownerName = `${owner.first_name} ${owner.last_name}`;
+  const slug = schoolSlug || schoolSubdomain || 'goddard';
 
   return (
     <>
-      <div className="container mx-auto px-4 py-6 max-w-3xl space-y-6 mt-16 sm:mt-6 pb-12">
-        {/* Back button */}
-        <button
-          type="button"
-          onClick={() => navigate(`/${schoolSubdomain}/admin/owner-management`)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-[#0F2D52] transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Owner Management
-        </button>
-
-        {/* Profile card */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          {/* Header strip */}
-          <div className="h-2 bg-gradient-to-r from-[#0F2D52] to-[#1E4B83]" />
-
-          <div className="p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-4 min-w-0 flex-1">
-                <AvatarInitials
-                  initials={initials}
-                  className="bg-[#01478d] text-white font-bold w-14 h-14 rounded-2xl flex-shrink-0 text-lg"
-                />
-                <div className="min-w-0">
-                  <h1 className="text-xl font-extrabold text-slate-900 leading-tight truncate">
-                    {owner.first_name} {owner.last_name}
-                  </h1>
-                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                    <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50">
-                      Owner
-                    </span>
-                    <Badge
-                      variant={owner.is_verified ? 'success' : 'secondary'}
-                      className={owner.is_verified
-                        ? 'text-[10px] font-bold rounded-full px-2 py-0.5'
-                        : 'text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}
-                    >
-                      {owner.is_verified ? 'Verified' : 'Pending Verification'}
-                    </Badge>
-                  </div>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="container mx-auto px-2 sm:px-4 py-0 sm:pt-12 space-y-6 pb-12"
+      >
+        {/* Owner Info Card */}
+        <div className="mt-12 sm:mt-10 bg-white border border-slate-100 rounded-2xl shadow-sm p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 flex-shrink-0 bg-white text-[#0F2D52] border border-slate-200 hover:bg-slate-50 rounded-xl transition-all"
+                onClick={() => navigate(`/${slug}/admin/owner-management`)}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
+                {owner.first_name.charAt(0)}{owner.last_name.charAt(0)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-sm text-slate-900">{ownerName}</div>
+                <div className="text-xs text-slate-400 mt-0.5">{owner.email}</div>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">Owner</span>
+                  <Badge variant={owner.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">{owner.is_verified ? 'Active' : 'Pending'}</Badge>
+                  {owner.phone_number && <span className="text-[10px] text-slate-400 font-medium">📞 {owner.phone_number}</span>}
                 </div>
               </div>
+            </div>
 
-              {/* Actions */}
-              {hasElevatedAccess && (
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {owner.is_verified && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isImpersonationLoading}
-                      onClick={() => void startImpersonation(owner.id, `${owner.first_name} ${owner.last_name}`, 'owner', schoolSubdomain ?? 'goddard')}
-                      className="h-8 px-3 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1 rounded-xl"
-                    >
-                      {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-                      View as Owner
+            {/* Actions */}
+            {hasElevatedAccess && (
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {owner.is_verified && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isImpersonationLoading}
+                    onClick={() => void startImpersonation(owner.id, ownerName, 'owner', schoolSubdomain ?? 'goddard')}
+                    className="h-8 px-3 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1 rounded-xl"
+                  >
+                    {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                    View as Owner
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
+                      <MoreHorizontal className="h-4 w-4" />
                     </Button>
-                  )}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
-                      <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={openEdit}>
-                        <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Owner
-                      </DropdownMenuItem>
-                      {!owner.is_verified && (
-                        <DropdownMenuItem
-                          className="cursor-pointer font-medium text-xs text-slate-700"
-                          disabled={resending}
-                          onClick={() => void handleResend()}
-                        >
-                          {resending
-                            ? <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending…</>
-                            : <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>}
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem
-                        className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-600 focus:bg-red-50"
-                        onClick={() => setIsDeleteOpen(true)}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                    <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer" onClick={openEdit}>
+                      <Edit className="w-4 h-4 text-slate-400" /> Edit Owner
+                    </button>
+                    {!owner.is_verified && (
+                      <button
+                        className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        disabled={resending}
+                        onClick={() => void handleResend()}
                       >
-                        <Trash2 className="w-4 h-4 mr-2" /> Remove Owner
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              )}
-            </div>
+                        {resending
+                          ? <><RefreshCw className="w-4 h-4 text-slate-400 animate-spin" /> Resending…</>
+                          : <><RefreshCw className="w-4 h-4 text-slate-400" /> Resend Invite</>}
+                      </button>
+                    )}
+                    <button
+                      className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+                      onClick={() => setIsDeleteOpen(true)}
+                    >
+                      <Trash2 className="w-4 h-4" /> Remove Owner
+                    </button>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
 
-            {/* Contact info */}
-            <div className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Email</p>
-                  <p className="text-sm font-semibold text-slate-800 break-all">{owner.email}</p>
-                </div>
+            {/* Progress bars */}
+            {(totalForms > 0 || employeeDocs.length > 0) && (
+              <div className="bg-[#0F2D52] rounded-xl p-3 flex flex-col gap-2 min-w-[180px]">
+                {totalForms > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 w-10 flex-shrink-0">Forms</span>
+                    <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden flex">
+                      {approvedPct > 0 && <div className="h-full bg-emerald-400 transition-all" style={{ width: `${approvedPct}%` }} />}
+                      {pendingPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${pendingPct}%` }} />}
+                      {draftPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${draftPct}%` }} />}
+                    </div>
+                    <span className="text-[9px] text-white/70 w-8 text-right flex-shrink-0 tabular-nums">{approvedForms}/{totalForms}</span>
+                  </div>
+                )}
+                {employeeDocs.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 w-10 flex-shrink-0">Docs</span>
+                    <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden flex">
+                      {appDocPct > 0 && <div className="h-full bg-emerald-400 transition-all" style={{ width: `${appDocPct}%` }} />}
+                      {subDocPct > 0 && <div className="h-full bg-amber-400 transition-all" style={{ width: `${subDocPct}%` }} />}
+                      {pendDocPct > 0 && <div className="h-full bg-white/30 transition-all" style={{ width: `${pendDocPct}%` }} />}
+                    </div>
+                    <span className="text-[9px] text-white/70 w-8 text-right flex-shrink-0 tabular-nums">{appDocs}/{employeeDocs.length}</span>
+                  </div>
+                )}
               </div>
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Phone</p>
-                  <p className="text-sm font-semibold text-slate-800">
-                    {owner.phone_number || <span className="text-slate-400 font-normal">Not provided</span>}
-                  </p>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Assigned Forms */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#0F2D52]" />
-              <h2 className="text-sm font-extrabold text-slate-900">Assigned Forms</h2>
-              {!formsLoading && (
-                <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-600">{forms.length}</span>
-              )}
+        {/* Full-width Tabs */}
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setFormsPage(1); setDocsPage(1); }}>
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-5 pt-4 pb-0 border-b border-slate-100">
+              <TabsList className="h-auto p-1 bg-slate-100/60 border border-slate-100 rounded-xl gap-1">
+                <TabsTrigger value="forms" className="text-xs font-bold px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm transition-all">
+                  Forms
+                  <span className="ml-1.5 text-[10px] bg-blue-50 text-[#0F2D52] border border-blue-100 px-1.5 py-0.5 rounded-full">{assignments.length}</span>
+                </TabsTrigger>
+                <TabsTrigger value="documents" className="text-xs font-bold px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#0F2D52] data-[state=active]:shadow-sm transition-all">
+                  Documents
+                  <span className="ml-1.5 text-[10px] bg-blue-50 text-[#0F2D52] border border-blue-100 px-1.5 py-0.5 rounded-full">{employeeDocs.length}</span>
+                </TabsTrigger>
+              </TabsList>
             </div>
-          </div>
-          {formsLoading ? (
-            <div className="py-10 text-center text-sm text-slate-400">Loading forms…</div>
-          ) : forms.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">No forms assigned to this owner.</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-100">
-                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Form Name</th>
-                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
-                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Secure</th>
-                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Assigned Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {forms.map(form => {
-                    const status = normalizeFormStatus(form.status);
-                    return (
-                      <tr key={form.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
-                            <span className="font-semibold text-slate-800 text-sm">{form.formName || '—'}</span>
+
+            {/* ── FORMS TAB ── */}
+            <TabsContent value="forms" className="p-5 m-0">
+              {isLoading ? (
+                <div className="py-12 text-center">
+                  <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
+                  <p className="text-slate-500 text-sm font-semibold">Loading forms...</p>
+                </div>
+              ) : (
+                <>
+                  {/* Controls */}
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                      <Input value={formsSearch} onChange={e => { setFormsSearch(e.target.value); setFormsPage(1); }} placeholder="Search forms..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
+                    </div>
+                    <Button variant="outline" onClick={() => setShowFormsFilters(prev => !prev)} className="h-9 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold relative">
+                      {showFormsFilters ? <><X className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></> : <><Filter className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>}
+                      {!showFormsFilters && formsActiveFilterCount > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white">{formsActiveFilterCount}</span>}
+                    </Button>
+                    <Select value={`${formsSortBy}:${formsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setFormsSortBy(by); setFormsSortOrder(ord as 'asc' | 'desc'); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="formTitle:asc">Name A→Z</SelectItem>
+                        <SelectItem value="formTitle:desc">Name Z→A</SelectItem>
+                        <SelectItem value="assignedOn:desc">Assigned (newest)</SelectItem>
+                        <SelectItem value="assignedOn:asc">Assigned (oldest)</SelectItem>
+                        <SelectItem value="dueDate:asc">Due Date (oldest)</SelectItem>
+                        <SelectItem value="dueDate:desc">Due Date (newest)</SelectItem>
+                        <SelectItem value="status:asc">Status</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white self-center flex-shrink-0">
+                      <button className={`p-1.5 rounded-md transition-colors ${formsView === 'table' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setFormsView('table')} title="Table view"><List className="h-3.5 w-3.5" /></button>
+                      <button className={`p-1.5 rounded-md transition-colors ${formsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setFormsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </div>
+                  {showFormsFilters && (
+                    <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mb-3">
+                      {formsActiveFilterCount > 0 && (
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                          <span className="text-xs text-slate-500 font-bold">{formsActiveFilterCount} {formsActiveFilterCount === 1 ? 'filter' : 'filters'} applied</span>
+                          <Button variant="outline" size="sm" onClick={clearFormsFilters} className="h-7 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold"><X className="h-3 w-3 mr-1" />Clear All</Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                          <MultiSelectDropdown value={formsStatusFilter} onValueChange={values => { setFormsStatusFilter(values); setFormsPage(1); }} options={['Approved', 'Submitted', 'Needs Revision', 'In Progress', 'Draft']} placeholder="Select statuses" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex justify-end items-center gap-2 mb-3">
+                    <label className="text-xs font-medium text-slate-500">Records per page</label>
+                    <select value={formsPerPage} onChange={e => { setFormsPerPage(Number(e.target.value)); setFormsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+
+                  {displayedForms.length === 0 ? (
+                    <div className="text-center py-12">
+                      <FileText className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400 font-medium text-sm">No forms found.</p>
+                    </div>
+                  ) : formsView === 'card' ? (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {paginatedForms.map(form => {
+                          const status = normalizeFormStatus(form.status);
+                          return (
+                            <div key={form.id} className="border border-slate-100 rounded-xl p-4 bg-white hover:border-[#0F2D52]/30 hover:shadow-sm transition-all group">
+                              <div className="flex items-start gap-3">
+                                <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
+                                  <FileText className="h-4 w-4 text-[#0F2D52]" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-semibold text-sm text-slate-800 truncate">{form.formTitle}</div>
+                                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+                                      {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
+                                    </span>
+                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>}
+                                    {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
+                                  </div>
+                                  {form.approvedFormName && status === 'Approved' && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{form.approvedFormName}</div>}
+                                </div>
+                                <div className="flex gap-1 flex-shrink-0">
+                                  {status === 'Approved' && form.recentPdfLink && (
+                                    <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDownloadForm(form)} title="Download">
+                                      <Download className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
+                                      {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/owner-management/${ownerId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                      {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
+                                      {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: ownerName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
+                                      {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                      {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setRevokeTargetStatus('in_progress'); setRevokeFormData({ form }); setIsRevokeDialogOpen(true); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                      {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: form.id!, name: form.formTitle, type: 'form' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="rounded-xl border border-slate-100">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-100">
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Form Name</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Secure</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Due Date</th>
+                              <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-50">
+                            {paginatedForms.map(form => {
+                              const status = normalizeFormStatus(form.status);
+                              return (
+                                <tr key={form.id} className="hover:bg-slate-50/50 transition-colors">
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-2">
+                                      <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
+                                      <div className="min-w-0">
+                                        <div className="font-semibold text-slate-800 text-sm truncate max-w-[220px]">{form.formTitle}</div>
+                                        {status === 'Approved' && form.approvedFormName && (
+                                          <div className="text-[10px] text-slate-400 truncate max-w-[220px]">{form.approvedFormName}</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 whitespace-nowrap">
+                                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+                                      {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    {form.isSecure
+                                      ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                      : <span className="text-xs text-slate-400">—</span>
+                                    }
+                                  </td>
+                                  <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
+                                    {form.dueDate ? new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-1 justify-end">
+                                      {status === 'Approved' && form.recentPdfLink && (
+                                        <>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDownloadForm(form)} disabled={loadingAction?.formId === form.id} title="Download">
+                                            {loadingAction?.formId === form.id && loadingAction?.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3.5 w-3.5" />}
+                                          </Button>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handlePrintForm(form)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                                        </>
+                                      )}
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
+                                          {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/owner-management/${ownerId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                          {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
+                                          {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: ownerName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
+                                          {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                          {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setRevokeTargetStatus('in_progress'); setRevokeFormData({ form }); setIsRevokeDialogOpen(true); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                          {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: form.id!, name: form.formTitle, type: 'form' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                  {displayedForms.length > 0 && (
+                    <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-100">
+                      <span className="text-xs text-slate-400">Showing {(formsPage - 1) * formsPerPage + 1}–{Math.min(formsPage * formsPerPage, displayedForms.length)} of {displayedForms.length}</span>
+                      {formsTotalPages > 1 && (
+                        <div className="flex gap-1">
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={formsPage === 1} onClick={() => setFormsPage(p => p - 1)}>◀</Button>
+                          {Array.from({ length: Math.min(formsTotalPages, 5) }, (_, i) => {
+                            const page = formsTotalPages <= 5 ? i + 1 : formsPage <= 3 ? i + 1 : formsPage >= formsTotalPages - 2 ? formsTotalPages - 4 + i : formsPage - 2 + i;
+                            return <Button key={page} size="sm" className={`h-7 w-7 p-0 rounded-lg text-xs ${page === formsPage ? 'bg-[#0F2D52] text-white hover:bg-[#1E4B83]' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`} onClick={() => setFormsPage(page)}>{page}</Button>;
+                          })}
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={formsPage === formsTotalPages} onClick={() => setFormsPage(p => p + 1)}>▶</Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── DOCUMENTS TAB ── */}
+            <TabsContent value="documents" className="p-5 m-0">
+              {isLoadingDocuments ? (
+                <div className="py-12 text-center">
+                  <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8" />
+                  <p className="text-slate-500 text-sm font-semibold">Loading documents...</p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center mb-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                      <Input value={docsSearch} onChange={e => { setDocsSearch(e.target.value); setDocsPage(1); }} placeholder="Search documents..." className="pl-9 h-9 rounded-xl border-slate-200 text-sm" />
+                    </div>
+                    <Button variant="outline" onClick={() => setShowDocsFilters(prev => !prev)} className="h-9 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold relative">
+                      {showDocsFilters ? <><X className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></> : <><Filter className="h-3.5 w-3.5 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>}
+                      {!showDocsFilters && docsActiveFilterCount > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white">{docsActiveFilterCount}</span>}
+                    </Button>
+                    <Select value={`${docsSortBy}:${docsSortOrder}`} onValueChange={v => { const [by, ord] = v.split(':'); setDocsSortBy(by); setDocsSortOrder(ord as 'asc' | 'desc'); }}>
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="document_name:asc">Name A→Z</SelectItem>
+                        <SelectItem value="document_name:desc">Name Z→A</SelectItem>
+                        <SelectItem value="status:asc">Status</SelectItem>
+                        <SelectItem value="document_expires_on:asc">Expiry (soonest)</SelectItem>
+                        <SelectItem value="document_expires_on:desc">Expiry (latest)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white self-center flex-shrink-0">
+                      <button className={`p-1.5 rounded-md transition-colors ${docsView === 'table' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setDocsView('table')} title="Table view"><List className="h-3.5 w-3.5" /></button>
+                      <button className={`p-1.5 rounded-md transition-colors ${docsView === 'card' ? 'bg-slate-100 text-slate-700' : 'text-slate-400 hover:text-slate-600'}`} onClick={() => setDocsView('card')} title="Card view"><LayoutGrid className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </div>
+                  {showDocsFilters && (
+                    <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3 mb-3">
+                      {docsActiveFilterCount > 0 && (
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                          <span className="text-xs text-slate-500 font-bold">{docsActiveFilterCount} {docsActiveFilterCount === 1 ? 'filter' : 'filters'} applied</span>
+                          <Button variant="outline" size="sm" onClick={clearDocsFilters} className="h-7 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold"><X className="h-3 w-3 mr-1" />Clear All</Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                          <MultiSelectDropdown value={docsStatusFilter} onValueChange={values => { setDocsStatusFilter(values); setDocsPage(1); }} options={['pending', 'submitted', 'approved', 'rejected', 'manually_uploaded']} placeholder="Select statuses" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Document</label>
+                          <MultiSelectDropdown value={docsDocNameFilter} onValueChange={values => { setDocsDocNameFilter(values); setDocsPage(1); }} options={allDocNames} placeholder="Select documents" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex justify-end items-center gap-2 mb-3">
+                    <label className="text-xs font-medium text-slate-500">Records per page</label>
+                    <select value={docsPerPage} onChange={e => { setDocsPerPage(Number(e.target.value)); setDocsPage(1); }} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]/30">
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+
+                  {displayedDocs.length === 0 ? (
+                    <div className="text-center py-12">
+                      <FileText className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400 font-medium text-sm">No documents found.</p>
+                    </div>
+                  ) : docsView === 'card' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {paginatedDocs.map(doc => (
+                        <div key={doc.id} className="border border-slate-100 rounded-xl p-4 bg-white hover:border-[#0F2D52]/30 hover:shadow-sm transition-all group">
+                          <div className="flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-100 transition-colors">
+                              <FileText className="h-4 w-4 text-indigo-500" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-sm text-slate-800 truncate">{doc.document_name}</div>
+                              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                                  {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                </span>
+                                {doc.document_expires_on && <span className="text-[10px] text-slate-400">Exp {new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
+                              </div>
+                              {doc.approved_form_name && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{doc.approved_form_name}</div>}
+                            </div>
+                            <div className="flex gap-1 flex-shrink-0">
+                              {doc.status === 'approved' && doc.latest_submission_id && (
+                                <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocDownloadFile(doc)} title="Download">
+                                  <Download className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-48 py-1">
+                                  {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocEditingMeta({ doc })}><Pencil className="h-3.5 w-3.5" /> Rename Document</button>}
+                                  {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocUploading(doc)}><Upload className="h-3.5 w-3.5" /> {doc.status === 'approved' || doc.status === 'submitted' || doc.status === 'rejected' ? 'Re-upload' : 'Upload'}</button>}
+                                  {doc.status === 'submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setDocApproving({ doc })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setDocRejecting({ doc }); setDocRejectReason(''); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                  {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                  {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
-                            {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          {form.isSecure
-                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
-                            : <span className="text-xs text-slate-400">—</span>
-                          }
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
-                          {form.assignedOn ? new Date(form.assignedOn).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rounded-xl border border-slate-100">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-100">
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Document</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Expiry</th>
+                              <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-50">
+                            {paginatedDocs.map(doc => (
+                              <tr key={doc.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="px-4 py-3">
+                                  <div className="font-semibold text-slate-800 text-sm truncate max-w-[200px]">{doc.document_name}</div>
+                                  {doc.approved_form_name && <div className="text-[10px] text-slate-400 truncate max-w-[200px]">{doc.approved_form_name}</div>}
+                                  {doc.due_date && doc.status !== 'approved' && <div className="text-[10px] text-slate-400">Due {new Date(doc.due_date).toLocaleDateString()}</div>}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : doc.status === 'submitted' ? 'bg-amber-50 text-amber-700' : doc.status === 'rejected' ? 'bg-rose-50 text-rose-700' : doc.status === 'manually_uploaded' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                                    {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                  </span>
+                                  {doc.reviewed_at && doc.status === 'approved' && (
+                                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">on {new Date(doc.reviewed_at).toLocaleDateString()}</div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
+                                  {doc.document_expires_on ? new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-1 justify-end">
+                                    {doc.status === 'approved' && doc.latest_submission_id && (
+                                      <>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id} title="Download">
+                                          {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3.5 w-3.5" />}
+                                        </Button>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" onClick={() => handleDocPrint(doc)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                                      </>
+                                    )}
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-48 py-1">
+                                        {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setDocEditingMeta({ doc })}><Pencil className="h-3.5 w-3.5" /> Rename Document</button>}
+                                        {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" disabled={isUploadingDoc && docUploading?.id === doc.id} onClick={() => setDocUploading(doc)}><Upload className="h-3.5 w-3.5" /> {(doc.status === 'approved' || doc.status === 'submitted' || doc.status === 'rejected') ? 'Re-upload' : 'Upload'}</button>}
+                                        {doc.status === 'submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setDocApproving({ doc })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setDocRejecting({ doc }); setDocRejectReason(''); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
+                                        {doc.status === 'approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setDocTargetStatus('pending'); setDocChangeStatusReason(''); setDocChangingStatus({ doc }); }}><Shield className="h-3.5 w-3.5" /> Change Status</button>}
+                                        {isAdminOrSuperAdmin && <><DropdownMenuSeparator /><button className="w-full text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2" onClick={() => setAssignmentToRevoke({ id: doc.id, name: doc.document_name, type: 'doc' })}><Trash2 className="h-3.5 w-3.5" /> Remove</button></>}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                  {displayedDocs.length > 0 && (
+                    <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-100">
+                      <span className="text-xs text-slate-400">Showing {(docsPage - 1) * docsPerPage + 1}–{Math.min(docsPage * docsPerPage, displayedDocs.length)} of {displayedDocs.length}</span>
+                      {docsTotalPages > 1 && (
+                        <div className="flex gap-1">
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={docsPage === 1} onClick={() => setDocsPage(p => p - 1)}>◀</Button>
+                          {Array.from({ length: Math.min(docsTotalPages, 5) }, (_, i) => {
+                            const page = docsTotalPages <= 5 ? i + 1 : docsPage <= 3 ? i + 1 : docsPage >= docsTotalPages - 2 ? docsTotalPages - 4 + i : docsPage - 2 + i;
+                            return <Button key={page} size="sm" className={`h-7 w-7 p-0 rounded-lg text-xs ${page === docsPage ? 'bg-[#0F2D52] text-white hover:bg-[#1E4B83]' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`} onClick={() => setDocsPage(page)}>{page}</Button>;
+                          })}
+                          <Button variant="outline" size="sm" className="h-7 w-7 p-0 rounded-lg text-xs" disabled={docsPage === docsTotalPages} onClick={() => setDocsPage(p => p + 1)}>▶</Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </TabsContent>
+          </div>
+        </Tabs>
 
-      {/* Edit dialog */}
+        {/* Manual Upload Modal */}
+        {selectedFormForUpload && (
+          <ManualUploadModal
+            isOpen={isManualUploadOpen}
+            onClose={() => { setIsManualUploadOpen(false); setSelectedFormForUpload(null); }}
+            onSuccess={() => { setIsManualUploadOpen(false); setSelectedFormForUpload(null); setRefreshKey(k => k + 1); }}
+            assignmentId={selectedFormForUpload.form.id!}
+            schoolId={selectedFormForUpload.form.schoolId || schoolId}
+            studentName={selectedFormForUpload.employeeName}
+            uploadedBy={userData?.email || 'Admin'}
+            formType="employee"
+            formTemplateName={selectedFormForUpload.form.formTitle}
+            isEditable={isAdminOrSuperAdmin}
+          />
+        )}
+
+        {approvingForm && (
+          <ApproveFormModal open={true} onClose={() => setApprovingForm(null)} onConfirm={handleFormApproveConfirm} isEmployee={true} formTemplateName={approvingForm.form.formTitle} personName={ownerName} isEditable={true} isSubmitting={isApprovingForm} initialFormName={approvingForm.form.approvedFormName || undefined} />
+        )}
+
+        <Dialog open={!!rejectingForm} onOpenChange={open => { if (!open && !isRejectingForm) { setRejectingForm(null); setRejectNotes(''); } }}>
+          <DialogContent className="w-[95vw] max-w-sm sm:max-w-md rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-2xl p-0 gap-0">
+            <div className="flex-shrink-0 px-6 py-4 border-b bg-slate-50/50"><DialogTitle className="text-lg font-bold text-slate-900">Reject Form</DialogTitle></div>
+            <div className="px-6 py-4 space-y-3">
+              <p className="text-sm font-semibold text-slate-600">{rejectingForm?.form.formTitle}</p>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Reason <span className="text-red-500">*</span></label>
+              <Textarea placeholder="Provide a reason for rejection..." value={rejectNotes} onChange={e => setRejectNotes(e.target.value)} className="h-24 rounded-xl border-slate-200 text-sm" />
+            </div>
+            <div className="px-6 py-4 border-t bg-slate-50/20 flex gap-3 justify-end">
+              <Button variant="outline" className="h-10 rounded-xl text-xs font-bold border-slate-200" onClick={() => { setRejectingForm(null); setRejectNotes(''); }} disabled={isRejectingForm}>Cancel</Button>
+              <Button onClick={handleFormRejectConfirm} className="h-10 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white" disabled={isRejectingForm || !rejectNotes.trim()}>
+                {isRejectingForm ? 'Rejecting...' : 'Reject'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {editingFormMeta && (
+          <ApproveFormModal open={true} onClose={() => setEditingFormMeta(null)} onConfirm={handleFormMetadataSave} isEmployee={true} formTemplateName={editingFormMeta.form.formTitle} personName={ownerName} isEditable={true} isSubmitting={isSavingFormMeta} initialFormName={editingFormMeta.form.approvedFormName || undefined} title="Edit Form Metadata" confirmLabel="Save Changes" />
+        )}
+
+        <Dialog open={isRevokeDialogOpen} onOpenChange={setIsRevokeDialogOpen}>
+          <DialogContent className="w-[95vw] max-w-sm sm:max-w-md rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-2xl p-0 gap-0">
+            <div className="flex-shrink-0 px-6 py-4 border-b bg-slate-50/50"><DialogTitle className="text-lg font-bold text-slate-900">Change Form Status</DialogTitle></div>
+            <div className="flex-shrink-0 px-6 py-4 space-y-4">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">New Status</label>
+                <Select value={revokeTargetStatus} onValueChange={v => setRevokeTargetStatus(v as 'in_progress' | 'rejected')}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="in_progress">Send Back for Revision</SelectItem><SelectItem value="rejected">Reject</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Reason <span className="text-red-500">*</span></label>
+                <Textarea placeholder={revokeTargetStatus === 'rejected' ? 'Provide a reason for rejecting...' : 'Provide a reason for sending back...'} value={revokeNotes} onChange={e => setRevokeNotes(e.target.value)} className="h-24 rounded-xl border-slate-200 text-sm" />
+              </div>
+            </div>
+            <div className="flex-shrink-0 px-6 py-4 border-t bg-slate-50/20 flex gap-3 justify-end">
+              <Button variant="outline" className="h-10 border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-600 px-4" onClick={() => { setIsRevokeDialogOpen(false); setRevokeNotes(''); setRevokeFormData(null); setRevokeTargetStatus('in_progress'); }} disabled={isRevoking}>Cancel</Button>
+              <Button onClick={handleRevoke} className="h-10 rounded-xl text-xs font-bold px-4 bg-[#0F2D52] hover:bg-[#1E4B83] text-white" disabled={isRevoking || !revokeNotes.trim()}>
+                {isRevoking ? <span className="flex items-center"><span className="animate-spin h-4 w-4 mr-1 border-2 border-white border-t-transparent rounded-full" />{revokeTargetStatus === 'rejected' ? 'Rejecting...' : 'Sending...'}</span> : revokeTargetStatus === 'rejected' ? 'Reject' : 'Send Back'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {docApproving && (
+          <ApproveFormModal open={true} onClose={() => setDocApproving(null)} onConfirm={handleDocApproveConfirm} isEmployee={true} formTemplateName={docApproving.doc.document_name} personName={ownerName} isEditable={true} isSubmitting={isApprovingDoc} initialFormName={docApproving.doc.approved_form_name || undefined} />
+        )}
+
+        <UploadDocumentModal open={!!docUploading} onClose={() => setDocUploading(null)} onConfirm={handleDocUploadWithApproval} isStudent={false} documentName={docUploading?.document_name || ''} personName={ownerName} uploaderEmail={userData?.email} isSubmitting={isUploadingDoc} validityPeriodValue={docUploading?.validity_period_value} validityPeriodUnit={docUploading?.validity_period_unit} />
+
+        <Dialog open={!!docRejecting} onOpenChange={open => { if (!open && !isRejectingDoc) { setDocRejecting(null); setDocRejectReason(''); } }}>
+          <DialogContent className="w-[95vw] max-w-sm sm:max-w-md rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-2xl p-0 gap-0">
+            <div className="flex-shrink-0 px-6 py-4 border-b bg-slate-50/50"><DialogTitle className="text-lg font-bold text-slate-900">Reject Document</DialogTitle></div>
+            <div className="px-6 py-4 space-y-3">
+              <p className="text-sm text-slate-600 font-semibold">{docRejecting?.doc.document_name}</p>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Reason <span className="text-red-500">*</span></label>
+              <Textarea placeholder="Provide a reason for rejection..." value={docRejectReason} onChange={e => setDocRejectReason(e.target.value)} className="h-24 rounded-xl border-slate-200 text-sm" />
+            </div>
+            <div className="px-6 py-4 border-t bg-slate-50/20 flex gap-3 justify-end">
+              <Button variant="outline" className="h-10 rounded-xl text-xs font-bold border-slate-200" onClick={() => { setDocRejecting(null); setDocRejectReason(''); }} disabled={isRejectingDoc}>Cancel</Button>
+              <Button onClick={handleDocRejectConfirm} className="h-10 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white" disabled={isRejectingDoc || !docRejectReason.trim()}>
+                {isRejectingDoc ? 'Rejecting...' : 'Reject'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {docEditingMeta && (
+          <ApproveFormModal open={true} onClose={() => setDocEditingMeta(null)} onConfirm={handleDocMetadataSave} isEmployee={true} formTemplateName={docEditingMeta.doc.document_name} personName={ownerName} isEditable={true} isSubmitting={isSavingDocMeta} initialFormName={docEditingMeta.doc.approved_form_name || undefined} title="Edit Document Metadata" confirmLabel="Save Changes" />
+        )}
+
+        <Dialog open={!!docChangingStatus} onOpenChange={open => { if (!open && !isChangingDocStatus) { setDocChangingStatus(null); setDocChangeStatusReason(''); } }}>
+          <DialogContent className="w-[95vw] max-w-sm sm:max-w-md rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-2xl p-0 gap-0">
+            <div className="flex-shrink-0 px-6 py-4 border-b bg-slate-50/50"><DialogTitle className="text-lg font-bold text-slate-900">Change Document Status</DialogTitle></div>
+            <div className="px-6 py-4 space-y-3">
+              <p className="text-sm font-semibold text-slate-600">{docChangingStatus?.doc.document_name}</p>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">New Status</label>
+              <Select value={docTargetStatus} onValueChange={v => setDocTargetStatus(v as 'pending' | 'rejected')}>
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm bg-white"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="pending">Send Back (Pending)</SelectItem><SelectItem value="rejected">Reject</SelectItem></SelectContent>
+              </Select>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Reason {docTargetStatus === 'rejected' && <span className="text-red-500">*</span>}</label>
+              <Textarea value={docChangeStatusReason} onChange={e => setDocChangeStatusReason(e.target.value)} placeholder="Provide a reason..." className="h-20 rounded-xl border-slate-200 text-sm" />
+            </div>
+            <div className="px-6 py-4 border-t bg-slate-50/20 flex gap-3 justify-end">
+              <Button variant="outline" className="h-10 rounded-xl text-xs font-bold border-slate-200" onClick={() => { setDocChangingStatus(null); setDocChangeStatusReason(''); }} disabled={isChangingDocStatus}>Cancel</Button>
+              <Button onClick={handleDocChangeStatus} disabled={isChangingDocStatus || (docTargetStatus === 'rejected' && !docChangeStatusReason.trim())} className="h-10 rounded-xl text-xs font-bold bg-[#0F2D52] hover:bg-[#1E4B83] text-white">
+                {isChangingDocStatus ? 'Updating...' : 'Confirm'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+      </motion.div>
+
+      {assignmentToRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              This permanently removes <span className="font-semibold">{assignmentToRevoke.name}</span> and cannot be undone.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Reason (required)</label>
+              <textarea
+                className="w-full border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={3}
+                placeholder="Explain why this assignment is being removed..."
+                value={revokeAssignmentReason}
+                onChange={e => setRevokeAssignmentReason(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl"
+                onClick={() => { setAssignmentToRevoke(null); setRevokeAssignmentReason(''); }}
+                disabled={isRevokingAssignment}>Cancel</Button>
+              <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"
+                onClick={handleRevokeAssignment}
+                disabled={!revokeAssignmentReason.trim() || isRevokingAssignment}>
+                {isRevokingAssignment ? 'Removing...' : assignmentToRevoke.type === 'form' ? 'Remove Form' : 'Remove Document'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Owner Dialog */}
       <Dialog open={isEditOpen} onOpenChange={v => { if (!isSaving) setIsEditOpen(v); }}>
         <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
           <DialogHeader className="mb-4">
@@ -351,7 +1209,7 @@ export function OwnerDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirmation */}
+      {/* Delete Owner Dialog */}
       <Dialog open={isDeleteOpen} onOpenChange={v => { if (!isSaving) setIsDeleteOpen(v); }}>
         <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
           <DialogHeader className="mb-4">
@@ -363,7 +1221,7 @@ export function OwnerDetailPage() {
           </DialogHeader>
           <div className="py-2">
             <p className="text-sm text-slate-600 leading-relaxed font-medium">
-              Are you sure you want to remove <strong className="text-slate-900 font-extrabold">{owner.first_name} {owner.last_name}</strong>? This action cannot be undone.
+              Are you sure you want to remove <strong className="text-slate-900 font-extrabold">{ownerName}</strong>? This action cannot be undone.
             </p>
           </div>
           <DialogFooter className="mt-6 flex flex-col sm:flex-row gap-2 sm:gap-3">
