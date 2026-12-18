@@ -807,9 +807,10 @@ export function FormAssignmentsDetail({ audience }: Props) {
                             {canRevoke && (
                               <button
                                 type="button"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
-                                title="Remove assignment"
+                                className={`p-1.5 rounded-lg transition-colors ${(item.isSecure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
+                                onClick={e => { e.stopPropagation(); if (!(item.isSecure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
+                                title={(item.isSecure && !isSuperAdminOrOwner) ? 'Restricted — confidential form' : 'Remove assignment'}
+                                disabled={item.isSecure && !isSuperAdminOrOwner}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>

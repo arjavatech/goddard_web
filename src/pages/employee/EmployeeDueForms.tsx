@@ -203,6 +203,8 @@ export function EmployeeDueForms() {
 
   const filteredFormsData = useMemo(() => {
     return dueForms.filter(form => {
+      if (!isSuperAdminOrOwner && form.isSecure) return false;
+
       const matchesSearch =
         form.formName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         form.employeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -214,7 +216,7 @@ export function EmployeeDueForms() {
 
       return matchesSearch && matchesRole && matchesForm && matchesStatus;
     });
-  }, [dueForms, searchQuery, roleFilter, formFilter, statusFilter]);
+  }, [dueForms, isSuperAdminOrOwner, searchQuery, roleFilter, formFilter, statusFilter]);
 
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');

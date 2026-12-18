@@ -719,9 +719,10 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           {canRevoke && (
                             <button
                               type="button"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                              onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
-                              title="Remove assignment"
+                              className={`p-1.5 rounded-lg transition-colors ${(item.is_secure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
+                              onClick={e => { e.stopPropagation(); if (!(item.is_secure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
+                              title={(item.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Remove assignment'}
+                              disabled={item.is_secure && !isSuperAdminOrOwner}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>

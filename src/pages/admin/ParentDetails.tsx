@@ -180,6 +180,7 @@ export function ParentDetails() {
   const { userData } = useUserContext();
   const { user } = useAuth();
   const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
 
   const schoolId = localStorage.getItem('schoolId');
   useEffect(() => {
@@ -1224,6 +1225,7 @@ export function ParentDetails() {
                                 <tbody className="divide-y divide-slate-50">
                                   {paginatedForms.map(form => {
                                     const status = normalizeFormStatus(form.status);
+                                    const isSecureRestricted = (form.isSecure ?? false) && !isSuperAdminOrOwner;
                                     const statusColor = status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                                       : status === 'Submitted' ? 'text-amber-700 bg-amber-50 border-amber-100'
                                       : status === 'Needs Revision' ? 'text-red-600 bg-red-50 border-red-100'
@@ -1247,9 +1249,9 @@ export function ParentDetails() {
                                         </td>
                                         <td className="py-3 px-4">
                                           <button
-                                            disabled={!isAdminOrSuperAdmin || !form.studentFormAssignmentId}
-                                            onClick={() => isAdminOrSuperAdmin && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
-                                            className={isAdminOrSuperAdmin && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}
+                                            disabled={!isSuperAdminOrOwner || !form.studentFormAssignmentId}
+                                            onClick={() => isSuperAdminOrOwner && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
+                                            className={isSuperAdminOrOwner && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}
                                           >
                                             {form.isSecure
                                               ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
@@ -1261,14 +1263,14 @@ export function ParentDetails() {
                                           <div className="flex items-center justify-end gap-1.5">
                                             {status === 'Approved' && form.recentPdfLink && (
                                               <>
-                                                <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
-                                                  onClick={() => handleDownload(form, childName)} disabled={loadingAction?.formId === form.id}>
+                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Download'}
+                                                  onClick={() => handleDownload(form, childName)} disabled={loadingAction?.formId === form.id || isSecureRestricted}>
                                                   {loadingAction?.formId === form.id && loadingAction.action === 'download'
                                                     ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
                                                     : <Download className="h-3.5 w-3.5" />}
                                                 </Button>
-                                                <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
-                                                  onClick={() => handlePrint(form)} disabled={loadingAction?.formId === form.id}>
+                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Print'}
+                                                  onClick={() => handlePrint(form)} disabled={loadingAction?.formId === form.id || isSecureRestricted}>
                                                   {loadingAction?.formId === form.id && loadingAction.action === 'print'
                                                     ? <span className="animate-spin h-3 w-3 border-2 border-slate-400 border-t-transparent rounded-full" />
                                                     : <Printer className="h-3.5 w-3.5" />}
@@ -1276,8 +1278,8 @@ export function ParentDetails() {
                                               </>
                                             )}
                                             <DropdownMenu>
-                                              <DropdownMenuTrigger asChild>
-                                                <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
+                                              <DropdownMenuTrigger asChild disabled={isSecureRestricted}>
+                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
                                                   <MoreHorizontal className="h-3.5 w-3.5" />
                                                 </Button>
                                               </DropdownMenuTrigger>
@@ -1375,6 +1377,7 @@ export function ParentDetails() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               {paginatedForms.map(form => {
                                 const status = normalizeFormStatus(form.status);
+                                const isSecureRestricted = (form.isSecure ?? false) && !isSuperAdminOrOwner;
                                 const statusColor = status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                                   : status === 'Submitted' ? 'text-amber-700 bg-amber-50 border-amber-100'
                                   : status === 'Needs Revision' ? 'text-red-600 bg-red-50 border-red-100'
@@ -1389,7 +1392,7 @@ export function ParentDetails() {
                                         <button
                                           disabled={!isAdminOrSuperAdmin || !form.studentFormAssignmentId}
                                           onClick={() => isAdminOrSuperAdmin && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
-                                          className={`mt-1 ${isAdminOrSuperAdmin && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}`}
+                                          className={`mt-1 ${isSuperAdminOrOwner && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}`}
                                         >
                                           {form.isSecure
                                             ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
@@ -1404,19 +1407,19 @@ export function ParentDetails() {
                                     <div className="flex items-center justify-end gap-1.5 mt-3">
                                       {status === 'Approved' && form.recentPdfLink && (
                                         <>
-                                          <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
-                                            onClick={() => handleDownload(form, childName)}>
+                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Download'}
+                                            onClick={() => handleDownload(form, childName)} disabled={isSecureRestricted}>
                                             <Download className="h-3.5 w-3.5" />
                                           </Button>
-                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
-                                            onClick={() => handlePrint(form)}>
+                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Print'}
+                                            onClick={() => handlePrint(form)} disabled={isSecureRestricted}>
                                             <Printer className="h-3.5 w-3.5" />
                                           </Button>
                                         </>
                                       )}
                                       <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
+                                        <DropdownMenuTrigger asChild disabled={isSecureRestricted}>
+                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
                                             <MoreHorizontal className="h-3.5 w-3.5" />
                                           </Button>
                                         </DropdownMenuTrigger>
@@ -1619,14 +1622,14 @@ export function ParentDetails() {
                                       <div className="flex items-center justify-end gap-1.5">
                                         {doc.status === 'approved' && doc.latest_submission_id && (
                                           <>
-                                            <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
-                                              onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id}>
+                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Download'}
+                                              onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id || (doc.is_secure && !isSuperAdminOrOwner)}>
                                               {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'download'
                                                 ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
                                                 : <Download className="h-3.5 w-3.5" />}
                                             </Button>
-                                            <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
-                                              onClick={() => handleDocPrint(doc)} disabled={docLoadingAction?.docId === doc.id}>
+                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Print'}
+                                              onClick={() => handleDocPrint(doc)} disabled={docLoadingAction?.docId === doc.id || (doc.is_secure && !isSuperAdminOrOwner)}>
                                               {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'print'
                                                 ? <span className="animate-spin h-3 w-3 border-2 border-slate-400 border-t-transparent rounded-full" />
                                                 : <Printer className="h-3.5 w-3.5" />}
@@ -1634,8 +1637,8 @@ export function ParentDetails() {
                                           </>
                                         )}
                                         <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
+                                          <DropdownMenuTrigger asChild disabled={doc.is_secure && !isSuperAdminOrOwner}>
+                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
                                               <MoreHorizontal className="h-3.5 w-3.5" />
                                             </Button>
                                           </DropdownMenuTrigger>
@@ -1737,19 +1740,19 @@ export function ParentDetails() {
                                 <div className="flex items-center justify-end gap-1.5 mt-3">
                                   {doc.status === 'approved' && doc.latest_submission_id && (
                                     <>
-                                      <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
-                                        onClick={() => handleDocDownloadFile(doc)}>
+                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Download'}
+                                        onClick={() => handleDocDownloadFile(doc)} disabled={doc.is_secure && !isSuperAdminOrOwner}>
                                         <Download className="h-3.5 w-3.5" />
                                       </Button>
-                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
-                                        onClick={() => handleDocPrint(doc)}>
+                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Print'}
+                                        onClick={() => handleDocPrint(doc)} disabled={doc.is_secure && !isSuperAdminOrOwner}>
                                         <Printer className="h-3.5 w-3.5" />
                                       </Button>
                                     </>
                                   )}
                                   <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
+                                    <DropdownMenuTrigger asChild disabled={doc.is_secure && !isSuperAdminOrOwner}>
+                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
                                         <MoreHorizontal className="h-3.5 w-3.5" />
                                       </Button>
                                     </DropdownMenuTrigger>

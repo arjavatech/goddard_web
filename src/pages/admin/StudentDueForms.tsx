@@ -295,6 +295,8 @@ export function DueForms() {
 
   const filteredFormsData = useMemo(() => {
     return dueForms.filter(form => {
+      if (!isSuperAdminOrOwner && form.isSecure) return false;
+
       const matchesSearch =
         form.formName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         form.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -306,7 +308,7 @@ export function DueForms() {
 
       return matchesSearch && matchesClassroom && matchesForm && matchesStatus;
     });
-  }, [dueForms, searchQuery, classroomFilter, formFilter, statusFilter]);
+  }, [dueForms, isSuperAdminOrOwner, searchQuery, classroomFilter, formFilter, statusFilter]);
 
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
