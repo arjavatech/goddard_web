@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/button';
-import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Download, Printer, Phone, MapPin, Upload, Pencil, Trash2, Search, MoreHorizontal, List, LayoutGrid, Shield } from 'lucide-react';
+import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Download, Printer, Phone, MapPin, Upload, Pencil, Trash2, Search, MoreHorizontal, List, LayoutGrid, Shield, ShieldCheck } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -38,6 +38,7 @@ interface Form {
   submissionSource?: string;
   formAcademicYear?: string | null;
   approvedFormName?: string | null;
+  isSecure?: boolean;
 }
 interface ChildInfo {
   id: string;
@@ -255,6 +256,7 @@ export function ParentDetails() {
                 manualPdfUploadedAt: form.manual_pdf_uploaded_at || form.manualPdfUploadedAt || null,
                 formAcademicYear: form.form_academic_year || form.formAcademicYear || null,
                 approvedFormName: form.approved_form_name || form.approvedFormName || null,
+                isSecure: form.is_secure ?? form.isSecure ?? false,
               } satisfies Form;
 
 
@@ -1194,6 +1196,7 @@ export function ParentDetails() {
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Form Name</th>
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Academic Year</th>
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                                    <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Secure</th>
                                     <th className="py-3 px-4 text-right font-bold text-slate-500 uppercase tracking-wider text-[10px]">Actions</th>
                                   </tr>
                                 </thead>
@@ -1220,6 +1223,12 @@ export function ParentDetails() {
                                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusColor}`}>
                                             {status === 'Submitted' ? 'Pending Approval' : status}
                                           </span>
+                                        </td>
+                                        <td className="py-3 px-4">
+                                          {form.isSecure
+                                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                            : <span className="text-[10px] text-slate-400">—</span>
+                                          }
                                         </td>
                                         <td className="py-3 px-4">
                                           <div className="flex items-center justify-end gap-1.5">
@@ -1350,6 +1359,7 @@ export function ParentDetails() {
                                       <div className="min-w-0 flex-1">
                                         <div className="font-semibold text-sm text-slate-800 truncate">{form.title}</div>
                                         {form.formAcademicYear && <div className="text-[10px] text-slate-400 mt-0.5">{form.formAcademicYear}</div>}
+                                        {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700 mt-1"><ShieldCheck className="h-3 w-3" />Secure</span>}
                                       </div>
                                       <span className={`flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusColor}`}>
                                         {status === 'Submitted' ? 'Pending' : status}

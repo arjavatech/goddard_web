@@ -619,6 +619,7 @@ export function VendorDetail() {
                           <tr className="bg-slate-50 border-b border-slate-100">
                             <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Form Name</th>
                             <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                            <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Secure</th>
                             <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Due Date</th>
                             <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
                           </tr>
@@ -640,12 +641,15 @@ export function VendorDetail() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <div className="flex flex-wrap gap-1.5 items-center">
-                                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
-                                      {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
-                                    </span>
-                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>}
-                                  </div>
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                                    {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {form.isSecure
+                                    ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                                    : <span className="text-xs text-slate-400">—</span>
+                                  }
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
                                   {form.dueDate ? new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, RefreshCw, Eye, Mail, Phone, MoreHorizontal, Shield } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, RefreshCw, Eye, Mail, Phone, MoreHorizontal, Shield, FileText, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
@@ -11,6 +11,8 @@ import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { fetchOwners, updateOwner, deleteOwner, resendOwnerInvite, type OwnerUser } from '../../services/api/owner';
+import { EmployeeService, type EmployeeFormAssignment } from '../../services/api/employee';
+import { normalizeFormStatus } from '../../lib/formStatus';
 
 export function OwnerDetailPage() {
   const { ownerId } = useParams<{ schoolSlug: string; ownerId: string }>();
@@ -22,6 +24,8 @@ export function OwnerDetailPage() {
 
   const [owner, setOwner] = useState<OwnerUser | null>(state?.owner ?? null);
   const [isLoading, setIsLoading] = useState(!state?.owner);
+  const [forms, setForms] = useState<EmployeeFormAssignment[]>([]);
+  const [formsLoading, setFormsLoading] = useState(false);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -47,6 +51,15 @@ export function OwnerDetailPage() {
       .catch(() => showToast('error', 'Failed to load owner details.'))
       .finally(() => setIsLoading(false));
   }, [ownerId, schoolId]);
+
+  useEffect(() => {
+    if (!owner?.id) return;
+    setFormsLoading(true);
+    EmployeeService.fetchFormAssignmentsByUserId(owner.id)
+      .then(setForms)
+      .catch(() => {})
+      .finally(() => setFormsLoading(false));
+  }, [owner?.id]);
 
   const openEdit = () => {
     if (!owner) return;
@@ -240,6 +253,66 @@ export function OwnerDetailPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Assigned Forms */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[#0F2D52]" />
+              <h2 className="text-sm font-extrabold text-slate-900">Assigned Forms</h2>
+              {!formsLoading && (
+                <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-600">{forms.length}</span>
+              )}
+            </div>
+          </div>
+          {formsLoading ? (
+            <div className="py-10 text-center text-sm text-slate-400">Loading forms…</div>
+          ) : forms.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-400">No forms assigned to this owner.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-100">
+                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Form Name</th>
+                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
+                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Secure</th>
+                    <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Assigned Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {forms.map(form => {
+                    const status = normalizeFormStatus(form.status);
+                    return (
+                      <tr key={form.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
+                            <span className="font-semibold text-slate-800 text-sm">{form.formName || '—'}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+                            {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {form.isSecure
+                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
+                            : <span className="text-xs text-slate-400">—</span>
+                          }
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
+                          {form.assignedOn ? new Date(form.assignedOn).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
