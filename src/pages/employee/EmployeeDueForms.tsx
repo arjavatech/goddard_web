@@ -313,7 +313,7 @@ export function EmployeeDueForms() {
         due_date: form.dueDate || ''
       }));
 
-      const response = await fetch(`${apiBaseUrl}/emails/bulk-teacher-form-reminders`, {
+      const response = await fetch(`${apiBaseUrl}/emails/bulk-staff-form-reminders`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

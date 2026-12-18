@@ -481,7 +481,7 @@ export async function deleteForm(formId: string, schoolId: string): Promise<void
     url: `/form-templates?form_id=${encodeURIComponent(validFormId)}&school_id=${encodeURIComponent(schoolId)}`
   }, z.object({}));
 }
-export async function createFormTemplate(formName: string, filloutFormId: string, schoolId: string, dueDate: string, status?: string, isSecure?: boolean): Promise<{ id: string }> {
+export async function createFormTemplate(formName: string, filloutFormId: string, schoolId: string, dueDate: string, status?: string): Promise<{ id: string }> {
   const body: any = {
     id: crypto.randomUUID(),
     school_id: schoolId,
@@ -494,17 +494,13 @@ export async function createFormTemplate(formName: string, filloutFormId: string
     body.status = status;
   }
 
-  if (isSecure !== undefined) {
-    body.is_secure = isSecure;
-  }
-
   return await authedFetch({
     method: 'POST',
     url: '/form-templates',
     body
   }, z.object({ id: z.string() }).passthrough());
 }
-export async function updateFormTemplate(formId: string, formName: string, filloutFormId: string, schoolId: string, status?: string, dueDate?: string, isSecure?: boolean): Promise<void> {
+export async function updateFormTemplate(formId: string, formName: string, filloutFormId: string, schoolId: string, status?: string, dueDate?: string): Promise<void> {
   const body: any = {
     id: formId,
     school_id: schoolId,
@@ -518,10 +514,6 @@ export async function updateFormTemplate(formId: string, formName: string, fillo
 
   if (dueDate) {
     body.due_date = dueDate;
-  }
-
-  if (isSecure !== undefined) {
-    body.is_secure = isSecure;
   }
 
   await authedFetch({
@@ -1799,7 +1791,7 @@ export async function bulkReviewStudentFormAssignments(schoolId: string, assignm
 export async function bulkReviewEmployeeFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string): Promise<{ updated_count: number }> {
   const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
   if (notes) body.notes = notes;
-  return authedFetch({ method: 'POST', url: '/teacher-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+  return authedFetch({ method: 'POST', url: '/staff-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
 }
 
 export async function bulkDeleteStudentFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
@@ -1807,5 +1799,5 @@ export async function bulkDeleteStudentFormAssignments(schoolId: string, assignm
 }
 
 export async function bulkDeleteEmployeeFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
-  return authedFetch({ method: 'DELETE', url: '/teacher-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+  return authedFetch({ method: 'DELETE', url: '/staff-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
 }

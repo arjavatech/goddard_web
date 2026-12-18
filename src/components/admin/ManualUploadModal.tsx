@@ -211,7 +211,7 @@ export function ManualUploadModal({
         ? `/student-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`
         : formType === 'vendor'
         ? `/vendor-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`
-        : `/teacher-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`;
+        : `/staff-form-assignments/${assignmentId}/manual-pdf?school_id=${schoolId}`;
 
       const fd = new FormData();
       fd.append('file', file!);

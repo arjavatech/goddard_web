@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer, ShieldCheck, UserPlus, ChevronsUpDown } from 'lucide-react';
+import { Plus, Search, Edit, Link as LinkIcon, MoreHorizontal, School, FileText, Eye, Settings, Copy, Check, LayoutGrid, List, Download, Printer, UserPlus, ChevronsUpDown } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -33,7 +33,6 @@ interface Form {
   classroomsCount: number;
   dueDate?: string;
   pdfFileName?: string | null;
-  isSecure?: boolean;
 }
 const parseLocalDate = (s: string) => {
   const [y, m, d] = s.split('-').map(Number);
@@ -65,7 +64,6 @@ export function FormsManagement() {
   const [formStatus, setFormStatus] = useState<FormStatus>('school_default');
   const [formDueDate, setFormDueDate] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [formIsSecure, setFormIsSecure] = useState(false);
   const [copiedFormId, setCopiedFormId] = useState<string | null>(null);
 
   const [selectedForm, setSelectedForm] = useState<Form | null>(null);
@@ -102,7 +100,6 @@ export function FormsManagement() {
     setFormStatus('school_default');
     setFormDueDate('');
     setPdfFile(null);
-    setFormIsSecure(false);
     setFormErrors({});
     setHasTriedAddFormSubmit(false);
   };
@@ -260,15 +257,6 @@ export function FormsManagement() {
       )
     },
     {
-      id: 'confidential',
-      header: 'Secure',
-      className: 'w-[10%]',
-      hideInCardBody: true,
-      cell: (form) => form.isSecure
-        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3"/>Secure</span>
-        : <span className="text-slate-300 text-[11px]">—</span>
-    },
-    {
       id: 'pdf_template',
       header: 'Template',
       className: 'w-[18%]',
@@ -351,7 +339,6 @@ export function FormsManagement() {
         classroomsCount: 0,
         dueDate: template.due_date || ['2024-01-15', '2024-01-20', '2024-01-25', '2024-02-01'][index % 4],
         pdfFileName: template.pdfFileName,
-        isSecure: template.isSecure ?? false,
       }));
       setForms(mappedForms);
     } catch (error) {
@@ -370,7 +357,7 @@ export function FormsManagement() {
       // const user = await fetchUserContext();
       if (!schoolId) return;
       
-      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, formIsSecure);
+      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus);
       if (pdfFile) await uploadFormTemplatePdf(created.id, schoolId, pdfFile);
       showToast('success', 'Form created successfully');
       resetAddFormState();
@@ -412,7 +399,7 @@ export function FormsManagement() {
       // Don't send due date if status is inactive
       const dueDateToSend = formStatus === 'inactive' ? undefined : formDueDate;
       
-      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, formIsSecure);
+      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend);
       if (pdfFile) await uploadFormTemplatePdf(selectedForm.id, schoolId, pdfFile);
       
       showToast('success', 'Form updated successfully');
@@ -429,7 +416,6 @@ export function FormsManagement() {
     setFormStatus('school_default');
     setFormDueDate('');
     setPdfFile(null);
-    setFormIsSecure(false);
     setFormErrors({});
   };
   const openEditDialog = (form: Form) => {
@@ -438,7 +424,6 @@ export function FormsManagement() {
     setFormLink(form.link);
     setFormStatus(form.status);
     setFormDueDate(form.dueDate || '');
-    setFormIsSecure(form.isSecure ?? false);
     setPdfFile(null);
     setIsEditDialogOpen(true);
   };
@@ -778,9 +763,6 @@ export function FormsManagement() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
-                            {form.isSecure && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
-                            )}
                           </div>
                           <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                             Due: {form.dueDate ? parseLocalDate(form.dueDate).toLocaleDateString('en-US') : 'No due date'}
@@ -873,8 +855,6 @@ export function FormsManagement() {
         isSubmitting={isAddingForm}
         pdfFile={pdfFile}
         setPdfFile={setPdfFile}
-        isSecure={formIsSecure}
-        setIsSecure={setFormIsSecure}
       />
 
       {/* Edit Form Modal — reuses AddFormModal for consistent responsive behaviour */}
@@ -902,8 +882,6 @@ export function FormsManagement() {
         setPdfFile={setPdfFile}
         existingPdfFileName={selectedForm?.pdfFileName ?? undefined}
         onRemoveExistingPdf={async () => { if (!selectedForm || !schoolId) return; await removeFormTemplatePdf(selectedForm.id, schoolId); setSelectedForm({ ...selectedForm, pdfFileName: null }); showToast('success', 'PDF template removed'); }}
-        isSecure={formIsSecure}
-        setIsSecure={setFormIsSecure}
       />
 
       {/* Assign to All Students Dialog */}

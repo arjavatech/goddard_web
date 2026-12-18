@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
@@ -1122,9 +1123,9 @@ export function EmployeeDashboard() {
                 onUpload={doc => { setDocSelected(null); startDocUpload(doc); }}
                 isUploading={docIsUploading}
               />
-              {pendingDocSecure !== null && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+              {pendingDocSecure !== null && createPortal(
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!isDocSecureLoading) setPendingDocSecure(null); }}>
+                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
                     <h2 className="text-base font-extrabold text-slate-900">
                       {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
                     </h2>
@@ -1140,11 +1141,12 @@ export function EmployeeDashboard() {
                       </Button>
                     </div>
                   </div>
-                </div>
+                </div>,
+                document.body
               )}
-              {pendingFormSecure !== null && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+              {pendingFormSecure !== null && createPortal(
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!isFormSecureLoading) setPendingFormSecure(null); }}>
+                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
                     <h2 className="text-base font-extrabold text-slate-900">
                       {pendingFormSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
                     </h2>
@@ -1160,7 +1162,8 @@ export function EmployeeDashboard() {
                       </Button>
                     </div>
                   </div>
-                </div>
+                </div>,
+                document.body
               )}
 
               {/* Hidden file input for doc upload */}

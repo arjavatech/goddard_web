@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
@@ -1043,9 +1044,9 @@ export function AdminMySpace() {
 
             {docUploadError && <div className="fixed top-14 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><XCircle className="h-4 w-4" />{docUploadError}</div>}
             {docUploadSuccess && <div className="fixed top-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />{docUploadSuccess}</div>}
-            {pendingDocSecure !== null && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            {pendingDocSecure !== null && createPortal(
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!isDocSecureLoading) setPendingDocSecure(null); }}>
+                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
                   <h2 className="text-base font-extrabold text-slate-900">
                     {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
                   </h2>
@@ -1061,11 +1062,12 @@ export function AdminMySpace() {
                     </Button>
                   </div>
                 </div>
-              </div>
+              </div>,
+              document.body
             )}
-            {pendingFormSecure !== null && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            {pendingFormSecure !== null && createPortal(
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!isFormSecureLoading) setPendingFormSecure(null); }}>
+                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
                   <h2 className="text-base font-extrabold text-slate-900">
                     {pendingFormSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
                   </h2>
@@ -1081,7 +1083,8 @@ export function AdminMySpace() {
                     </Button>
                   </div>
                 </div>
-              </div>
+              </div>,
+              document.body
             )}
           </div>
         </motion.div>
