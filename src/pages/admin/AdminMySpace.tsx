@@ -97,6 +97,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[status]}`}>
           {DOC_STATUS_LABEL[status]}
         </span>
+        {doc.is_secure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
         <div className="flex gap-1" onClick={e => e.stopPropagation()}>
           <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onView?.()} title="View details">
             <Eye className="h-3 w-3" />
