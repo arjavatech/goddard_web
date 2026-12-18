@@ -162,13 +162,10 @@ export function AdminMyForms() {
                 <div className="mx-4 border-t border-slate-50" />
                 {/* Footer */}
                 <div className="px-4 py-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="min-w-0">
                     <p className="text-[11px] text-slate-400 font-medium truncate">
                       Assigned: {a.assignedOn ? new Date(a.assignedOn).toLocaleDateString() : '—'}
                     </p>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); setPendingSecure(a); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors flex-shrink-0 ${a.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                      <ShieldCheck className="h-3 w-3" />{a.isSecure ? 'Secure' : 'Not Secure'}
-                    </button>
                   </div>
                   <div className="flex gap-1 flex-shrink-0">
                     {a.normalizedStatus === 'Approved' ? (
@@ -200,6 +197,11 @@ export function AdminMyForms() {
                       </Button>
                     )}
                   </div>
+                </div>
+                <div className="px-4 pb-3 flex items-center" onClick={e => e.stopPropagation()}>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setPendingSecure(a); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${a.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                    <ShieldCheck className="h-3 w-3" />{a.isSecure ? 'Secure' : 'Not Secure'}
+                  </button>
                 </div>
               </div>
             ))}

@@ -55,6 +55,7 @@ import ProtectedRoute from './routes/security/ProtectedRoute';
 import { SubdomainGuard } from './routes/security/SubdomainGuard';
 import { RequestsRouter, SuperAdminOnly, StrictSuperAdminOnly } from './routes/security/ProcurementGuards';
 import { OwnerManagement } from './pages/admin/OwnerManagement';
+import { OwnerDetailPage } from './pages/admin/OwnerDetailPage';
 import { FeatureRoute } from './routes/security/FeatureRoute';
 import { PermissionRoute } from './routes/security/PermissionRoute';
 
@@ -293,6 +294,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/admin-management" element={<PermissionRoute permission="staff_admins"><AdminManagement /></PermissionRoute>} />
                     <Route path="/:schoolSlug/admin/admin-management/:adminId" element={<PermissionRoute permission="staff_admins"><AdminDetailPage /></PermissionRoute>} />
                     <Route path="/:schoolSlug/admin/owner-management" element={<PermissionRoute permission="staff_owners"><OwnerManagement /></PermissionRoute>} />
+                    <Route path="/:schoolSlug/admin/owner-management/:ownerId" element={<PermissionRoute permission="staff_owners"><OwnerDetailPage /></PermissionRoute>} />
                     <Route path="/:schoolSlug/admin/super-admin-management" element={<SuperAdminManagement />} />
                     <Route path="/:schoolSlug/admin/users" element={<UserManagement />} />
                     <Route path="/:schoolSlug/admin/csv-upload" element={<AdminCSVUploadPage />} />

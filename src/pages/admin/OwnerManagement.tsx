@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -60,6 +61,7 @@ export function OwnerManagement() {
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
   const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
+  const navigate = useNavigate();
   const schoolId = userData?.schoolData?.id || '';
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
   const isOwner = userData?.role?.toLowerCase() === 'owner';
@@ -417,7 +419,7 @@ export function OwnerManagement() {
               cards={paginated.map(owner => {
                 const initials = `${owner.first_name?.[0] || ''}${owner.last_name?.[0] || ''}`.toUpperCase();
                 return (
-                  <Card key={owner.id} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between">
+                  <Card key={owner.id} onClick={() => navigate(`/${schoolSubdomain}/admin/owner-management/${owner.id}`, { state: { owner } })} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between cursor-pointer">
                     <div>
                       <div className="flex items-start justify-between mb-3 gap-2">
                         <div className="flex items-center space-x-3 min-w-0 flex-1">
@@ -428,7 +430,7 @@ export function OwnerManagement() {
                             {owner.phone_number && <p className="text-xs text-slate-400 mt-0.5">{owner.phone_number}</p>}
                           </div>
                         </div>
-                        {hasElevatedAccess && renderActionMenu(owner)}
+                        {hasElevatedAccess && <div onClick={e => e.stopPropagation()}>{renderActionMenu(owner)}</div>}
                       </div>
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
                         <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50">
@@ -466,7 +468,7 @@ export function OwnerManagement() {
               rows={paginated.map(owner => {
                 const initials = `${owner.first_name?.[0] || ''}${owner.last_name?.[0] || ''}`.toUpperCase();
                 return (
-                  <tr key={owner.id} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors duration-150">
+                  <tr key={owner.id} onClick={() => navigate(`/${schoolSubdomain}/admin/owner-management/${owner.id}`, { state: { owner } })} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors duration-150 cursor-pointer">
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
                         <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
@@ -485,7 +487,7 @@ export function OwnerManagement() {
                       </Badge>
                     </td>
                     {hasElevatedAccess && (
-                      <td className="py-4 px-4">
+                      <td className="py-4 px-4" onClick={e => e.stopPropagation()}>
                         {renderActionMenu(owner)}
                       </td>
                     )}

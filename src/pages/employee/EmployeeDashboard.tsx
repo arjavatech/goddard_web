@@ -89,47 +89,55 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
   return (
     <div
       onClick={onClick}
-      className={`flex items-center gap-3 p-3 rounded-xl border bg-white hover:bg-slate-50 cursor-pointer transition-colors min-h-[76px] ${DOC_STATUS_BORDER[status]}`}
+      className={`flex flex-col rounded-xl border bg-white hover:bg-slate-50 cursor-pointer transition-colors ${DOC_STATUS_BORDER[status]}`}
     >
-      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-500 to-slate-700 flex items-center justify-center flex-shrink-0">
-        <FileText className="h-3.5 w-3.5 text-white" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-semibold text-sm text-slate-900 truncate leading-tight">{doc.document_name}</p>
-        <p className="text-xs text-slate-400 mt-0.5">Due: {fmtDate(doc.due_date)}</p>
-        {doc.submitted_at && <p className="text-xs text-slate-400">Submitted: {fmtDate(doc.submitted_at)} · v{doc.version_count}</p>}
-        {doc.document_expires_on && <div className="mt-1"><DocExpiryBadge doc={doc} /></div>}
-      </div>
-      <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[status]}`}>
-          {DOC_STATUS_LABEL[status]}
-        </span>
-        <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-          <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onView?.()} title="View details">
-            <Eye className="h-3 w-3" />
-          </Button>
-          {status === 'approved' && doc.latest_submission_id ? (
-            <>
-              <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onDownload?.()} title="Download">
-                {isDownloading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
-              </Button>
-              <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onPrint?.()} title="Print">
-                {isPrinting ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Printer className="h-3 w-3" />}
-              </Button>
-            </>
-          ) : (
-            <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onUpload?.()} title="Upload document">
-              <Upload className="h-3 w-3" />
+      <div className="flex items-center gap-3 p-3 min-h-[76px]">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-500 to-slate-700 flex items-center justify-center flex-shrink-0">
+          <FileText className="h-3.5 w-3.5 text-white" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-sm text-slate-900 truncate leading-tight">{doc.document_name}</p>
+          <p className="text-xs text-slate-400 mt-0.5">Due: {fmtDate(doc.due_date)}</p>
+          {doc.submitted_at && <p className="text-xs text-slate-400">Submitted: {fmtDate(doc.submitted_at)} · v{doc.version_count}</p>}
+        </div>
+        <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[status]}`}>
+            {DOC_STATUS_LABEL[status]}
+          </span>
+          <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+            <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onView?.()} title="View details">
+              <Eye className="h-3 w-3" />
             </Button>
+            {status === 'approved' && doc.latest_submission_id ? (
+              <>
+                <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onDownload?.()} title="Download">
+                  {isDownloading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Download className="h-3 w-3" />}
+                </Button>
+                <Button variant="outline" size="icon" disabled={isDownloading || isPrinting} className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52] disabled:opacity-50" onClick={() => onPrint?.()} title="Print">
+                  {isPrinting ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0F2D52] border-t-transparent" /> : <Printer className="h-3 w-3" />}
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onUpload?.()} title="Upload document">
+                <Upload className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+      {(doc.document_expires_on || onToggleSecure) && (
+        <div className="flex items-center justify-between px-3 pb-3 gap-2">
+          <div className="flex-1">
+            {doc.document_expires_on && <DocExpiryBadge doc={doc} />}
+          </div>
+          {onToggleSecure && (
+            <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+              <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+            </button>
           )}
         </div>
-        {onToggleSecure && (
-          <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -1036,7 +1044,6 @@ export function EmployeeDashboard() {
                                     <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{assignment.formTitle}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-2 items-center">
                                       <StatusBadge status={ns} />
-                                      <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                     </div>
                                   </div>
                                 </div>
@@ -1087,6 +1094,9 @@ export function EmployeeDashboard() {
                                       </Button>
                                     )}
                                   </div>
+                                </div>
+                                <div className="px-4 pb-3 flex items-center" onClick={e => e.stopPropagation()}>
+                                  <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                 </div>
                               </div>
                             </motion.div>
