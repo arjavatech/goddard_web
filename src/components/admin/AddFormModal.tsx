@@ -3,7 +3,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { AsyncButton } from '../ui/async-button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { FileText, X } from 'lucide-react';
+import { FileText, X, ShieldCheck } from 'lucide-react';
 
 interface AddFormModalProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ interface AddFormModalProps {
   setPdfFile?: (file: File | null) => void;
   existingPdfFileName?: string;
   onRemoveExistingPdf?: () => Promise<void>;
+  isSecure?: boolean;
+  setIsSecure?: (v: boolean) => void;
 }
 
 export function AddFormModal({
@@ -49,6 +51,8 @@ export function AddFormModal({
   setPdfFile,
   existingPdfFileName,
   onRemoveExistingPdf,
+  isSecure,
+  setIsSecure,
 }: AddFormModalProps) {
   return (
     <Dialog
@@ -147,6 +151,22 @@ export function AddFormModal({
             />
             {formErrors.formDueDate && <p className="text-xs text-red-500 mt-1">{formErrors.formDueDate}</p>}
           </div>
+
+          {setIsSecure !== undefined && (
+            <div className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                id="formIsSecure"
+                checked={isSecure ?? false}
+                onChange={e => setIsSecure(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <label htmlFor="formIsSecure" className="flex items-center gap-1.5 text-sm font-medium text-slate-700 cursor-pointer select-none">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                Mark as Confidential
+              </label>
+            </div>
+          )}
 
         </div>
 

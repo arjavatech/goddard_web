@@ -5,7 +5,7 @@ import { FileText, Clock, CheckCircle, User, Download, Printer, Eye, LayoutGrid,
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
-import { fetchMyFormAssignments, type EmployeeFormAssignment } from '../../services/api/employee';
+import { fetchMyFormAssignments, type EmployeeFormAssignment, updateEmployeeFormAssignmentSecureSelf } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
 import { normalizeFormStatus, type NormalizedFormStatus } from '../../lib/formStatus';
@@ -14,7 +14,7 @@ import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../contexts/ToastContext';
-import { fetchMyDocumentAssignments, documentUploadIntent, completeDocumentUpload, documentFileUrl, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
+import { fetchMyDocumentAssignments, documentUploadIntent, completeDocumentUpload, documentFileUrl, fetchDocumentHistory, updateDocumentAssignmentSecureSelf, type DocumentAssignment } from '../../services/api/documentRequests';
 import { PROGRESS, FORMS_PROGRESS_LEGEND, DOCS_PROGRESS_LEGEND } from '../../lib/statusColors';
 
 type EnrichedAssignment = EmployeeFormAssignment & {
@@ -68,7 +68,7 @@ function DocExpiryBadge({ doc }: { doc: DocumentAssignment }) {
   return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3.5 w-3.5" />Valid until {d}</span>;
 }
 
-function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting }: {
+function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting, onToggleSecure }: {
   doc: DocumentAssignment;
   onClick: () => void;
   onView?: () => void;
@@ -77,6 +77,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
   onPrint?: () => void;
   isDownloading?: boolean;
   isPrinting?: boolean;
+  onToggleSecure?: () => void;
 }) {
   const status = docEffectiveStatus(doc);
   return (
@@ -97,7 +98,12 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[status]}`}>
           {DOC_STATUS_LABEL[status]}
         </span>
-        {doc.is_secure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+        {onToggleSecure && (
+          <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+          </button>
+        )}
         <div className="flex gap-1" onClick={e => e.stopPropagation()}>
           <Button variant="outline" size="icon" className="h-6 w-6 rounded-lg text-slate-400 border-slate-200 hover:text-[#0F2D52] hover:border-[#0F2D52]" onClick={() => onView?.()} title="View details">
             <Eye className="h-3 w-3" />
@@ -332,6 +338,40 @@ export function AdminMySpace() {
   const [docIssueDateOpen, setDocIssueDateOpen] = useState(false);
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const [docActionLoading, setDocActionLoading] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
+  const [pendingDocSecure, setPendingDocSecure] = useState<DocumentAssignment | null>(null);
+  const [isDocSecureLoading, setIsDocSecureLoading] = useState(false);
+  const handleConfirmDocSecure = async () => {
+    if (!pendingDocSecure || !userData?.schoolId) return;
+    const newVal = !pendingDocSecure.is_secure;
+    setIsDocSecureLoading(true);
+    try {
+      await updateDocumentAssignmentSecureSelf(pendingDocSecure.id, userData.schoolId, newVal);
+      const data = await fetchMyDocumentAssignments({ school_id: userData.schoolId, audience: undefined, page: 1, limit: 100 });
+      setDocs(data.items);
+    } catch { /* ignore */ } finally {
+      setIsDocSecureLoading(false);
+      setPendingDocSecure(null);
+    }
+  };
+  const [pendingFormSecure, setPendingFormSecure] = useState<EnrichedAssignment | null>(null);
+  const [isFormSecureLoading, setIsFormSecureLoading] = useState(false);
+  const handleConfirmFormSecure = async () => {
+    if (!pendingFormSecure || !userData?.schoolId) return;
+    const newVal = !pendingFormSecure.isSecure;
+    setIsFormSecureLoading(true);
+    try {
+      await updateEmployeeFormAssignmentSecureSelf(pendingFormSecure.id, userData.schoolId, newVal);
+      const raw = await fetchMyFormAssignments(userData.schoolId);
+      setAssignments(raw.map(a => ({
+        ...a,
+        formTitle: a.formName || 'Form',
+        normalizedStatus: normalizeFormStatus(a.status),
+      })));
+    } catch { /* ignore */ } finally {
+      setIsFormSecureLoading(false);
+      setPendingFormSecure(null);
+    }
+  };
 
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -793,6 +833,7 @@ export function AdminMySpace() {
                             <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
                             <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Due</th>
                             <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                            <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Secure</th>
                             <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
                           </tr>
                         </thead>
@@ -816,10 +857,10 @@ export function AdminMySpace() {
                                 </td>
                                 <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{assignment.dueDate || '—'}</td>
                                 <td className="px-3 py-2.5">
-                                  <div className="flex flex-wrap gap-1.5 items-center">
-                                    <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
-                                    {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
-                                  </div>
+                                  <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
+                                </td>
+                                <td className="px-3 py-2.5 hidden sm:table-cell">
+                                  <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                 </td>
                                 <td className="px-3 py-2.5">
                                   <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
@@ -863,7 +904,7 @@ export function AdminMySpace() {
                                   <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{assignment.formTitle}</p>
                                   <div className="mt-1.5 flex flex-wrap gap-2 items-center">
                                     <StatusBadge status={ns} />
-                                    {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                    <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                   </div>
                                 </div>
                               </div>
@@ -946,6 +987,7 @@ export function AdminMySpace() {
                           onPrint={() => void handleDocCardPrint(doc)}
                           isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
                           isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
+                          onToggleSecure={() => setPendingDocSecure(doc)}
                         />
                       ))}
                     </div>
@@ -1001,6 +1043,46 @@ export function AdminMySpace() {
 
             {docUploadError && <div className="fixed top-14 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><XCircle className="h-4 w-4" />{docUploadError}</div>}
             {docUploadSuccess && <div className="fixed top-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-lg flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />{docUploadSuccess}</div>}
+            {pendingDocSecure !== null && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
+                  </h2>
+                  <p className="text-sm text-slate-600">
+                    {pendingDocSecure.is_secure
+                      ? <>This will remove the confidential flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
+                      : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as confidential.</>}
+                  </p>
+                  <div className="flex gap-3 justify-end">
+                    <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
+                    <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
+                      {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Secure' : 'Remove Secure'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {pendingFormSecure !== null && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {pendingFormSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
+                  </h2>
+                  <p className="text-sm text-slate-600">
+                    {pendingFormSecure.isSecure
+                      ? <>This will remove the confidential flag from <span className="font-semibold">{pendingFormSecure.formTitle}</span>.</>
+                      : <>This will mark <span className="font-semibold">{pendingFormSecure.formTitle}</span> as confidential.</>}
+                  </p>
+                  <div className="flex gap-3 justify-end">
+                    <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingFormSecure(null)} disabled={isFormSecureLoading}>Cancel</Button>
+                    <Button size="sm" className={`rounded-xl text-white ${!pendingFormSecure.isSecure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmFormSecure()} disabled={isFormSecureLoading}>
+                      {isFormSecureLoading ? 'Saving...' : !pendingFormSecure.isSecure ? 'Mark Secure' : 'Remove Secure'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       )}

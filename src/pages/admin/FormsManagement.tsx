@@ -65,6 +65,7 @@ export function FormsManagement() {
   const [formStatus, setFormStatus] = useState<FormStatus>('school_default');
   const [formDueDate, setFormDueDate] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [formIsSecure, setFormIsSecure] = useState(false);
   const [copiedFormId, setCopiedFormId] = useState<string | null>(null);
 
   const [selectedForm, setSelectedForm] = useState<Form | null>(null);
@@ -101,6 +102,7 @@ export function FormsManagement() {
     setFormStatus('school_default');
     setFormDueDate('');
     setPdfFile(null);
+    setFormIsSecure(false);
     setFormErrors({});
     setHasTriedAddFormSubmit(false);
   };
@@ -200,9 +202,6 @@ export function FormsManagement() {
         <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
-          {form.isSecure && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>
-          )}
         </div>
       )
     },
@@ -259,6 +258,15 @@ export function FormsManagement() {
           {getStatusDisplayName(form.status)}
         </Badge>
       )
+    },
+    {
+      id: 'confidential',
+      header: 'Secure',
+      className: 'w-[10%]',
+      hideInCardBody: true,
+      cell: (form) => form.isSecure
+        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3"/>Secure</span>
+        : <span className="text-slate-300 text-[11px]">—</span>
     },
     {
       id: 'pdf_template',
@@ -362,7 +370,7 @@ export function FormsManagement() {
       // const user = await fetchUserContext();
       if (!schoolId) return;
       
-      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, false);
+      const created = await createFormTemplate(formName.trim(), formLink.trim(), schoolId, formDueDate, formStatus, formIsSecure);
       if (pdfFile) await uploadFormTemplatePdf(created.id, schoolId, pdfFile);
       showToast('success', 'Form created successfully');
       resetAddFormState();
@@ -404,7 +412,7 @@ export function FormsManagement() {
       // Don't send due date if status is inactive
       const dueDateToSend = formStatus === 'inactive' ? undefined : formDueDate;
       
-      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, undefined);
+      await updateFormTemplate(selectedForm.id, formName.trim(), formLink.trim(), schoolId, formStatus, dueDateToSend, formIsSecure);
       if (pdfFile) await uploadFormTemplatePdf(selectedForm.id, schoolId, pdfFile);
       
       showToast('success', 'Form updated successfully');
@@ -421,6 +429,7 @@ export function FormsManagement() {
     setFormStatus('school_default');
     setFormDueDate('');
     setPdfFile(null);
+    setFormIsSecure(false);
     setFormErrors({});
   };
   const openEditDialog = (form: Form) => {
@@ -429,6 +438,7 @@ export function FormsManagement() {
     setFormLink(form.link);
     setFormStatus(form.status);
     setFormDueDate(form.dueDate || '');
+    setFormIsSecure(form.isSecure ?? false);
     setPdfFile(null);
     setIsEditDialogOpen(true);
   };
@@ -863,6 +873,8 @@ export function FormsManagement() {
         isSubmitting={isAddingForm}
         pdfFile={pdfFile}
         setPdfFile={setPdfFile}
+        isSecure={formIsSecure}
+        setIsSecure={setFormIsSecure}
       />
 
       {/* Edit Form Modal — reuses AddFormModal for consistent responsive behaviour */}
@@ -890,6 +902,8 @@ export function FormsManagement() {
         setPdfFile={setPdfFile}
         existingPdfFileName={selectedForm?.pdfFileName ?? undefined}
         onRemoveExistingPdf={async () => { if (!selectedForm || !schoolId) return; await removeFormTemplatePdf(selectedForm.id, schoolId); setSelectedForm({ ...selectedForm, pdfFileName: null }); showToast('success', 'PDF template removed'); }}
+        isSecure={formIsSecure}
+        setIsSecure={setFormIsSecure}
       />
 
       {/* Assign to All Students Dialog */}

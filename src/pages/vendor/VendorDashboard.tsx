@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import { VendorService, type VendorFormAssignment } from '../../services/api/vendor';
+import { updateEmployeeFormAssignmentSecureSelf } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
@@ -121,7 +122,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
         {onToggleSecure && (
           <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
             className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Confidential' : 'Not Confidential'}
+            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
           </button>
         )}
       </div>
@@ -358,6 +359,26 @@ export function VendorDashboard() {
     } catch { /* ignore */ } finally {
       setIsDocSecureLoading(false);
       setPendingDocSecure(null);
+    }
+  };
+  const [pendingFormSecure, setPendingFormSecure] = useState<EnrichedAssignment | null>(null);
+  const [isFormSecureLoading, setIsFormSecureLoading] = useState(false);
+  const handleConfirmFormSecure = async () => {
+    if (!pendingFormSecure || !userData?.schoolId) return;
+    const newVal = !pendingFormSecure.isSecure;
+    setIsFormSecureLoading(true);
+    try {
+      await updateEmployeeFormAssignmentSecureSelf(pendingFormSecure.id, userData.schoolId, newVal);
+      const rawAssignments = await VendorService.fetchVendorFormAssignments(vendorId);
+      setAssignments(rawAssignments.map(a => ({
+        ...a,
+        formTitle: a.formName || 'Vendor Form',
+        formDescription: a.dueDate ? `Due: ${a.dueDate}` : 'Required documentation',
+        normalizedStatus: normalizeFormStatus(a.status),
+      })));
+    } catch { /* ignore */ } finally {
+      setIsFormSecureLoading(false);
+      setPendingFormSecure(null);
     }
   };
 
@@ -849,6 +870,7 @@ export function VendorDashboard() {
                               <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
                               <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Due</th>
                               <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                              <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Secure</th>
                               <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
                             </tr>
                           </thead>
@@ -878,10 +900,10 @@ export function VendorDashboard() {
                                     {assignment.dueDate || '—'}
                                   </td>
                                   <td className="px-3 py-2.5">
-                                    <div className="flex flex-wrap gap-1.5 items-center">
-                                      <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
-                                      {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
-                                    </div>
+                                    <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
+                                  </td>
+                                  <td className="px-3 py-2.5 hidden sm:table-cell">
+                                    <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                   </td>
                                   <td className="px-3 py-2.5">
                                     <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
@@ -934,7 +956,7 @@ export function VendorDashboard() {
                                   <div className="min-w-0 flex-1">
                                     <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{assignment.formTitle}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-2 items-center">
-                                      {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                      <button type="button" onClick={e => { e.stopPropagation(); setPendingFormSecure(assignment); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${assignment.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{assignment.isSecure ? 'Secure' : 'Not Secure'}</button>
                                       <StatusBadge status={ns} />
                                     </div>
                                   </div>
@@ -1062,7 +1084,7 @@ export function VendorDashboard() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
                   <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
                     <h2 className="text-base font-extrabold text-slate-900">
-                      {pendingDocSecure.is_secure ? 'Remove Confidential Flag' : 'Mark as Confidential'}
+                      {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
                     </h2>
                     <p className="text-sm text-slate-600">
                       {pendingDocSecure.is_secure
@@ -1072,7 +1094,27 @@ export function VendorDashboard() {
                     <div className="flex gap-3 justify-end">
                       <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
                       <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
-                        {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Confidential' : 'Remove Confidential'}
+                        {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Secure' : 'Remove Secure'}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {pendingFormSecure !== null && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      {pendingFormSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
+                    </h2>
+                    <p className="text-sm text-slate-600">
+                      {pendingFormSecure.isSecure
+                        ? <>This will remove the confidential flag from <span className="font-semibold">{pendingFormSecure.formTitle}</span>.</>
+                        : <>This will mark <span className="font-semibold">{pendingFormSecure.formTitle}</span> as confidential.</>}
+                    </p>
+                    <div className="flex gap-3 justify-end">
+                      <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingFormSecure(null)} disabled={isFormSecureLoading}>Cancel</Button>
+                      <Button size="sm" className={`rounded-xl text-white ${!pendingFormSecure.isSecure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmFormSecure()} disabled={isFormSecureLoading}>
+                        {isFormSecureLoading ? 'Saving...' : !pendingFormSecure.isSecure ? 'Mark Secure' : 'Remove Secure'}
                       </Button>
                     </div>
                   </div>
