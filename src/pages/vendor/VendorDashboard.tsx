@@ -880,6 +880,7 @@ export function VendorDashboard() {
                                   <td className="px-3 py-2.5">
                                     <div className="flex flex-wrap gap-1.5 items-center">
                                       <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
+                                      {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
                                     </div>
                                   </td>
                                   <td className="px-3 py-2.5">
@@ -933,6 +934,7 @@ export function VendorDashboard() {
                                   <div className="min-w-0 flex-1">
                                     <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{assignment.formTitle}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-2 items-center">
+                                      {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
                                       <StatusBadge status={ns} />
                                     </div>
                                   </div>

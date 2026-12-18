@@ -313,7 +313,7 @@ export function EmployeeDueForms() {
         due_date: form.dueDate || ''
       }));
 
-      const response = await fetch(`${apiBaseUrl}/emails/bulk-employee-form-reminders`, {
+      const response = await fetch(`${apiBaseUrl}/emails/bulk-teacher-form-reminders`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -795,10 +795,7 @@ export function EmployeeDueForms() {
                   {hasSecureInSelection && (
                     <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin/Owner can review these</span>
                   )}
-                  {!hasSecureInSelection && reviewableSelectedCount === 0 && (
-                    <span className="text-xs text-rose-500 font-medium">No selected forms have a submission</span>
-                  )}
-                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} onClick={() => void handleBulkApprove()}>
+                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} title={reviewableSelectedCount === 0 ? 'No selected forms have a submission yet' : undefined} onClick={() => void handleBulkApprove()}>
                     {bulkApproveLoading ? 'Approving...' : `Approve (${selectedForms.length})`}
                   </Button>
                   <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkRejectLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} onClick={() => setBulkRejectOpen(true)}>

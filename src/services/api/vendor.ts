@@ -57,6 +57,7 @@ export type VendorFormAssignment = {
   vendorFirstName?: string;
   vendorLastName?: string;
   vendorEmail?: string;
+  isSecure?: boolean;
 };
 
 export type AssignVendorFormToSchoolResponse = {
@@ -129,6 +130,7 @@ function mapVendorFormAssignment(raw: any): VendorFormAssignment {
     vendorFirstName: raw.vendor_first_name ?? undefined,
     vendorLastName: raw.vendor_last_name ?? undefined,
     vendorEmail: raw.vendor_email ?? undefined,
+    isSecure: raw.is_secure ?? false,
   };
 }
 
