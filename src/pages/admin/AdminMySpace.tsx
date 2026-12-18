@@ -312,6 +312,8 @@ export function AdminMySpace() {
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
   const [userOverride, setUserOverride] = useState(false);
+  const [docViewMode, setDocViewMode] = useState<'card' | 'table'>('card');
+  const [docUserOverride, setDocUserOverride] = useState(false);
   const [loadingAction, setLoadingAction] = useState<{ id: string; action: 'download' | 'print' } | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -380,6 +382,12 @@ export function AdminMySpace() {
     localStorage.setItem('adminMySpaceFormsViewMode', mode);
   };
 
+  const handleDocViewModeChange = (mode: 'card' | 'table') => {
+    setDocViewMode(mode);
+    setDocUserOverride(true);
+    localStorage.setItem('adminMySpaceDocsViewMode', mode);
+  };
+
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
     const handler = (e: MediaQueryListEvent | MediaQueryList) => {
@@ -389,6 +397,16 @@ export function AdminMySpace() {
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, [userOverride]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const handler = (e: MediaQueryListEvent | MediaQueryList) => {
+      if (!docUserOverride) setDocViewMode(e.matches ? 'card' : 'table');
+    };
+    handler(mq);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, [docUserOverride]);
 
   useEffect(() => {
     if ((location.state as any)?.formCompleted) {
@@ -761,6 +779,18 @@ export function AdminMySpace() {
                       </button>
                     </div>
                   )}
+                  {sectionTab === 'documents' && (
+                    <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-lg border border-white/10">
+                      <button type="button" onClick={() => handleDocViewModeChange('table')}
+                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${docViewMode === 'table' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}>
+                        <List className="h-3 w-3" /><span className="hidden sm:inline">Table</span>
+                      </button>
+                      <button type="button" onClick={() => handleDocViewModeChange('card')}
+                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${docViewMode === 'card' ? 'bg-white text-[#0F2D52] shadow-sm' : 'text-white/70 hover:text-white'}`}>
+                        <LayoutGrid className="h-3 w-3" /><span className="hidden sm:inline">Card</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -974,6 +1004,65 @@ export function AdminMySpace() {
                   ) : displayedDocs.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500 text-center">
                       {docsSearch || docsStatusFilter !== 'all' ? 'No documents match your filters.' : 'No documents assigned yet.'}
+                    </div>
+                  ) : docViewMode === 'table' ? (
+                    <div className="rounded-2xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
+                      <table className="w-full min-w-[320px] text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-100 bg-slate-50/60">
+                            <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[45%]">Document</th>
+                            <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Due</th>
+                            <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                            <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Secure</th>
+                            <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {displayedDocs.map(doc => {
+                            const st = docEffectiveStatus(doc);
+                            const isApproved = st === 'approved' && !!doc.latest_submission_id;
+                            return (
+                              <tr key={doc.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 cursor-pointer transition-colors" onClick={() => void openDocDetails(doc)}>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-6 h-6 rounded-md bg-gradient-to-br from-slate-500 to-slate-700 flex items-center justify-center flex-shrink-0">
+                                      <FileText className="h-3 w-3 text-white" />
+                                    </div>
+                                    <span className="font-semibold text-slate-900 text-[11px] sm:text-xs line-clamp-2 leading-tight">{doc.document_name}</span>
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{doc.due_date || '—'}</td>
+                                <td className="px-3 py-2.5">
+                                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${DOC_STATUS_STYLE[st]}`}>{DOC_STATUS_LABEL[st]}</span>
+                                </td>
+                                <td className="px-3 py-2.5 hidden sm:table-cell">
+                                  <button type="button" onClick={e => { e.stopPropagation(); setPendingDocSecure(doc); }}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" onClick={() => void openDocDetails(doc)} title="View"><Eye className="h-3 w-3" /></Button>
+                                    {isApproved ? (
+                                      <>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={docActionLoading?.docId === doc.id} onClick={() => void handleDocCardDownload(doc)} title="Download">
+                                          {docActionLoading?.docId === doc.id && docActionLoading.action === 'download' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Download className="h-3 w-3" />}
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={docActionLoading?.docId === doc.id} onClick={() => void handleDocCardPrint(doc)} title="Print">
+                                          {docActionLoading?.docId === doc.id && docActionLoading.action === 'print' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Printer className="h-3 w-3" />}
+                                        </Button>
+                                      </>
+                                    ) : (
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" onClick={() => startDocUpload(doc)} title="Upload"><Upload className="h-3 w-3" /></Button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
