@@ -235,6 +235,11 @@ export function FormAssignmentsDetail({ audience }: Props) {
     [reviewableIds, rows]
   );
 
+  const hasSecureInSelection = useMemo(() =>
+    !isSuperAdminOrOwner && selectedIds.some(id => rows.find(r => r.id === id)?.isSecure ?? false),
+    [selectedIds, rows, isSuperAdminOrOwner]
+  );
+
   const handleRowClick = (item: RowItem) => {
     if (audience === 'student' && item.parentId) {
       navigate(`/${schoolSlug}/admin/parents/${item.parentId}?childId=${item.childId}`);
@@ -932,6 +937,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
         showApprove={approveableIds.length > 0}
         showReject
         showDelete
+        hasSecureInSelection={hasSecureInSelection}
         extraActions={isSuperAdminOrOwner ? (
           <>
             <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>

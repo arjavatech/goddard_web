@@ -181,6 +181,11 @@ export function DocumentRequestAssignments({ audience }: Props) {
     [reviewableIds, assignments]
   );
 
+  const hasSecureInSelection = useMemo(() =>
+    !isSuperAdminOrOwner && bulkSelectedIds.some(id => assignments.find(a => a.id === id)?.is_secure ?? false),
+    [bulkSelectedIds, assignments, isSuperAdminOrOwner]
+  );
+
   const handleRowClick = (item: DocumentAssignment) => {
     if (audience === 'student' && item.parent_id) {
       navigate(`/${schoolSlug}/admin/parents/${item.parent_id}?childId=${item.child_id}`);
@@ -830,6 +835,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
         onClear={() => setBulkSelectedIds([])}
         loading={isBulkLoading}
         showApprove={approveableIds.length > 0}
+        hasSecureInSelection={hasSecureInSelection}
         extraActions={isSuperAdminOrOwner ? (
           <>
             <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>

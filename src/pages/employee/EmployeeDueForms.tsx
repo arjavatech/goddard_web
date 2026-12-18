@@ -368,6 +368,11 @@ export function EmployeeDueForms() {
     [dueForms, selectedForms]
   );
 
+  const hasSecureInSelection = useMemo(() =>
+    !isSuperAdminOrOwner && selectedForms.some(id => dueForms.find(f => f.id === id)?.isSecure ?? false),
+    [selectedForms, dueForms, isSuperAdminOrOwner]
+  );
+
   const handleBulkApprove = async () => {
     const reviewableIds = dueForms
       .filter(f => selectedForms.includes(f.id) && !(['pending', 'overdue'] as string[]).includes(f.status as string))
@@ -787,13 +792,16 @@ export function EmployeeDueForms() {
               </DropdownMenu>
               {selectedForms.length > 0 && (
                 <>
-                  {reviewableSelectedCount === 0 && (
+                  {hasSecureInSelection && (
+                    <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin/Owner can review these</span>
+                  )}
+                  {!hasSecureInSelection && reviewableSelectedCount === 0 && (
                     <span className="text-xs text-rose-500 font-medium">No selected forms have a submission</span>
                   )}
-                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length} onClick={() => void handleBulkApprove()}>
+                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} onClick={() => void handleBulkApprove()}>
                     {bulkApproveLoading ? 'Approving...' : `Approve (${selectedForms.length})`}
                   </Button>
-                  <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkRejectLoading || reviewableSelectedCount < selectedForms.length} onClick={() => setBulkRejectOpen(true)}>
+                  <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkRejectLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} onClick={() => setBulkRejectOpen(true)}>
                     Reject ({selectedForms.length})
                   </Button>
                   {isSuperAdminOrOwner && (
