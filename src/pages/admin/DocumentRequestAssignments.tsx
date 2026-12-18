@@ -23,6 +23,7 @@ import {
   bulkReviewDocumentAssignments,
   bulkDeleteDocumentAssignments,
   bulkSecureDocumentAssignments,
+  updateDocumentAssignmentSecureSelf,
   type DocumentAssignment,
   type DocumentRequest,
 } from '../../services/api/documentRequests';
@@ -117,6 +118,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
   const [bulkSecureTarget, setBulkSecureTarget] = useState<boolean | null>(null);
+  const [pendingRowSecure, setPendingRowSecure] = useState<{ rowId: string; name: string; newVal: boolean } | null>(null);
+  const [isRowSecureLoading, setIsRowSecureLoading] = useState(false);
 
   const effectiveBulkYear = bulkIsCustomYear
     ? (isValidCustomYear(bulkCustomYearInput) ? bulkCustomYearInput : '')
@@ -275,9 +278,23 @@ export function DocumentRequestAssignments({ audience }: Props) {
       showToast('error', 'Failed to update secure flag');
     } finally { setIsBulkLoading(false); }
   };
+  const handleConfirmRowSecure = async () => {
+    if (!pendingRowSecure || !schoolId) return;
+    const { rowId, newVal } = pendingRowSecure;
+    setIsRowSecureLoading(true);
+    setAssignments(prev => prev.map(a => a.id === rowId ? { ...a, is_secure: newVal } : a));
+    try {
+      await updateDocumentAssignmentSecureSelf(rowId, schoolId, newVal);
+      setPendingRowSecure(null);
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setAssignments(prev => prev.map(a => a.id === rowId ? { ...a, is_secure: !newVal } : a));
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsRowSecureLoading(false); }
+  };
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
-  const colSpan = audience === 'student' ? 8 : 7;
+  const colSpan = audience === 'student' ? 9 : 8;
   const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
 
   return (
@@ -642,6 +659,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                   )}
                   <th className="p-4 font-bold">Status</th>
                   <th className="p-4 font-bold">Expiry</th>
+                  <th className="p-4 font-bold hidden sm:table-cell">Secure</th>
                   <th className="p-4" />
                 </tr>
               </thead>
@@ -703,6 +721,21 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         {item.document_expires_on
                           ? <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />
                           : <span className="text-slate-400 text-sm">—</span>}
+                      </td>
+                      <td className="p-4 hidden sm:table-cell">
+                        {isSuperAdminOrOwner ? (
+                          <button
+                            type="button"
+                            onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subject_name, newVal: !item.is_secure }); }}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.is_secure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                          >
+                            <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
+                          </button>
+                        ) : item.is_secure ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                            <ShieldCheck className="h-3 w-3" />Secure
+                          </span>
+                        ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
@@ -775,9 +808,10 @@ export function DocumentRequestAssignments({ audience }: Props) {
                         {canRevoke && (
                           <button
                             type="button"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            onClick={e => { e.stopPropagation(); setAssignmentToRevoke(item); setRevokeReason(''); }}
-                            title="Remove assignment"
+                            className={`p-1.5 rounded-lg transition-colors ${(item.is_secure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
+                            onClick={e => { e.stopPropagation(); if (!(item.is_secure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
+                            title={(item.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Remove assignment'}
+                            disabled={item.is_secure && !isSuperAdminOrOwner}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -804,6 +838,9 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       {item.derived_status === 'approved' && (
                         <button type="button" className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" onClick={e => { e.stopPropagation(); setExpiryTarget(item); setExpiryForm({ issuedOn: item.document_issued_on ?? '', expiresOn: item.document_expires_on ?? '' }); }} title="Set expiry date"><Pencil className="h-3 w-3" /></button>
                       )}
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${item.is_secure ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
+                        <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
+                      </span>
                     </div>
                   </div>
                 );
@@ -865,6 +902,27 @@ export function DocumentRequestAssignments({ audience }: Props) {
               <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkSecureTarget(null)} disabled={isBulkLoading}>Cancel</Button>
               <Button size="sm" className={`rounded-xl text-white ${bulkSecureTarget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleBulkSecure(bulkSecureTarget)} disabled={isBulkLoading}>
                 {isBulkLoading ? 'Saving...' : bulkSecureTarget ? 'Mark Secure' : 'Remove Secure'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingRowSecure !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {pendingRowSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {pendingRowSecure.newVal
+                ? <>This will mark <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment as confidential, hiding it from regular Admins.</>
+                : <>This will remove the confidential flag from <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment.</>}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingRowSecure(null)} disabled={isRowSecureLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${pendingRowSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`}
+                onClick={() => void handleConfirmRowSecure()} disabled={isRowSecureLoading}>
+                {isRowSecureLoading ? 'Saving...' : pendingRowSecure.newVal ? 'Mark Secure' : 'Remove Secure'}
               </Button>
             </div>
           </div>

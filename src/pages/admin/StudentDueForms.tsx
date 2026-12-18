@@ -1008,7 +1008,7 @@ export function DueForms() {
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
                                     <ShieldCheck className="h-3 w-3" />Secure
                                   </span>
-                                ) : <span className="text-slate-300">—</span>}
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                               </div>
                               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-50 mt-1">
                                 <span className="text-slate-400 font-semibold">Status:</span>
@@ -1103,7 +1103,7 @@ export function DueForms() {
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
                                     <ShieldCheck className="h-3 w-3" />Secure
                                   </span>
-                                ) : <span className="text-slate-300">—</span>}
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                               </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.studentName}</div>
