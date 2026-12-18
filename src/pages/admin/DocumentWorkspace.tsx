@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
-import { createDocumentRequest, documentFileUrl, documentUploadIntent, completeDocumentUpload, sendDocumentReminders, fetchDocumentAssignments, fetchDocumentRecipients, fetchDocumentRequests, fetchRecipientsForRequest, publishDocumentRequest, reviewDocument, updateDocumentRequest, assignDocumentRecipients, setDocumentExpiry, bulkReviewDocumentAssignments, bulkDeleteDocumentAssignments, type DocumentAssignment, type DocumentRecipient, type DocumentRequest } from '../../services/api/documentRequests';
+import { createDocumentRequest, documentFileUrl, documentUploadIntent, completeDocumentUpload, sendDocumentReminders, fetchDocumentAssignments, fetchDocumentRecipients, fetchDocumentRequests, fetchRecipientsForRequest, publishDocumentRequest, reviewDocument, updateDocumentRequest, assignDocumentRecipients, setDocumentExpiry, bulkReviewDocumentAssignments, bulkDeleteDocumentAssignments, updateDocumentAssignmentSecureSelf, type DocumentAssignment, type DocumentRecipient, type DocumentRequest } from '../../services/api/documentRequests';
 import { Checkbox } from '../../components/ui/checkbox';
 import { BulkActionBar } from '../../components/ui/BulkActionBar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -80,6 +80,8 @@ export function DocumentWorkspace({ audience, mode }:Props) {
   const effectiveBulkYear = bulkIsCustomYear ? (isValidCustomYear(bulkCustomYearInput) ? bulkCustomYearInput : '') : bulkApproveYear;
   const [bulkRejectReason, setBulkRejectReason] = useState('');
   const [isBulkLoading, setIsBulkLoading] = useState(false);
+  const [pendingRowSecure, setPendingRowSecure] = useState<{ rowId: string; name: string; newVal: boolean } | null>(null);
+  const [isRowSecureLoading, setIsRowSecureLoading] = useState(false);
   const [editTarget,setEditTarget]=useState<DocumentRequest|null>(null); const [editForm,setEditForm]=useState({document_name:'',instructions:'',due_date:'',validity_period_value:null as number|null,validity_period_unit:'months' as 'days'|'months'|'years',is_secure:false}); const [isSavingEdit,setIsSavingEdit]=useState(false);
   const [assignTarget,setAssignTarget]=useState<DocumentRequest|null>(null); const [assignMode,setAssignMode]=useState<'all'|'selected'|null>(null); const [assignRecipients,setAssignRecipients]=useState<(DocumentRecipient&{is_assigned:boolean})[]>([]); const [assignSelectedIds,setAssignSelectedIds]=useState<string[]>([]); const [isAssigning,setIsAssigning]=useState(false); const [recipientSearch,setRecipientSearch]=useState(''); const [assignRecipientSearch,setAssignRecipientSearch]=useState('');
   const load = async () => { if (!schoolId) return; setLoading(true); try {
@@ -275,6 +277,20 @@ export function DocumentWorkspace({ audience, mode }:Props) {
     }
   };
   const openFile = async (item:DocumentAssignment, download=false) => { if (!item.latest_submission_id) return; const {url}=await documentFileUrl(item.latest_submission_id,download); window.open(url,'_blank','noopener,noreferrer'); };
+  const handleConfirmRowSecure = async () => {
+    if (!pendingRowSecure || !schoolId) return;
+    const { rowId, newVal } = pendingRowSecure;
+    setIsRowSecureLoading(true);
+    setPage(prev => ({ ...prev, items: prev.items.map(i => i.id === rowId ? { ...i, is_secure: newVal } : i) }));
+    try {
+      await updateDocumentAssignmentSecureSelf(rowId, schoolId, newVal);
+      setPendingRowSecure(null);
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setPage(prev => ({ ...prev, items: prev.items.map(i => i.id === rowId ? { ...i, is_secure: !newVal } : i) }));
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsRowSecureLoading(false); }
+  };
   return (<main className="container mx-auto px-2 sm:px-4 pb-12 pt-0 sm:pt-12 space-y-6">
     <section className="mt-16 sm:mt-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-xs flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-xl sm:text-2xl font-extrabold text-slate-950">{title}</h1><p className="mt-1 text-sm font-medium text-slate-500">{subtitle}</p></div>{mode==='manage' && <Button onClick={()=>setCreateOpen(true)} className="rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white"><Plus className="mr-2 h-4 w-4"/>New document request</Button>}</section>
     {mode==='manage' ? <>
@@ -324,7 +340,7 @@ export function DocumentWorkspace({ audience, mode }:Props) {
               <td className="p-4">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-bold text-slate-800">{item.document_name}</p>
-                  {item.is_secure && <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>}
+                  {hasElevatedAccess ? (<button type="button" onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subject_name, newVal: !item.is_secure }); }} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors flex-shrink-0 ${item.is_secure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3"/>{item.is_secure ? 'Secure' : 'Not Secure'}</button>) : item.is_secure ? (<span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3"/>Secure</span>) : null}
                 </div>
                 <p className="max-w-md truncate text-xs text-slate-500">{item.instructions||'No instructions'}</p>
               </td>
@@ -487,6 +503,18 @@ export function DocumentWorkspace({ audience, mode }:Props) {
           <div className="flex gap-3 justify-end">
             <button type="button" className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setBulkDeleteOpen(false)} disabled={isBulkLoading}>Cancel</button>
             <button type="button" className="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 disabled:opacity-50" onClick={() => void handleBulkDelete()} disabled={isBulkLoading}>{isBulkLoading ? 'Deleting...' : 'Delete'}</button>
+          </div>
+        </div>
+      </div>
+    )}
+    {pendingRowSecure !== null && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900">{pendingRowSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}</h2>
+          <p className="text-sm text-slate-600">{pendingRowSecure.newVal ? <><span>This will mark </span><span className="font-semibold">{pendingRowSecure.name}</span><span>'s assignment as confidential, hiding it from regular Admins.</span></> : <><span>This will remove the confidential flag from </span><span className="font-semibold">{pendingRowSecure.name}</span><span>'s assignment.</span></>}</p>
+          <div className="flex gap-3 justify-end">
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingRowSecure(null)} disabled={isRowSecureLoading}>Cancel</Button>
+            <Button size="sm" className={`rounded-xl text-white ${pendingRowSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmRowSecure()} disabled={isRowSecureLoading}>{isRowSecureLoading ? 'Saving...' : pendingRowSecure.newVal ? 'Mark Secure' : 'Remove Secure'}</Button>
           </div>
         </div>
       </div>

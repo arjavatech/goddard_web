@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
-import { CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, Trash2, Search, MoreHorizontal, List, LayoutGrid, Filter, X } from 'lucide-react';
+import { CheckCircle, AlertCircle, FileText, ChevronLeft, Download, Printer, Eye, Upload, Pencil, Shield, Trash2, Search, MoreHorizontal, List, LayoutGrid, Filter, X, ShieldCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
 import { Badge } from '../../components/ui/badge';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -582,6 +582,7 @@ export function VendorDetail() {
                                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
                                     {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                   </span>
+                                  {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
                                   {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
                                 </div>
                                 {form.approvedFormName && status === 'Approved' && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{form.approvedFormName}</div>}
@@ -639,9 +640,12 @@ export function VendorDetail() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
-                                    {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
-                                  </span>
+                                  <div className="flex flex-wrap gap-1.5 items-center">
+                                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                                      {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
+                                    </span>
+                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
                                   {form.dueDate ? new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}

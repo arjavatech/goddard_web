@@ -14,7 +14,9 @@ import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
-import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteEmployeeFormAssignments } from '../../services/api/admin';
+import { useToast } from '../../contexts/ToastContext';
+import { bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteEmployeeFormAssignments, updateStudentFormAssignmentSecure } from '../../services/api/admin';
+import { updateEmployeeFormAssignmentSecure } from '../../services/api/employee';
 import { fetchEmployeeFormReviewQueue, fetchStudentFormReviewQueue, type ReviewQueueItem } from '../../services/api/formReviewQueue';
 import { formatSchoolDateTime } from '../../lib/schoolTime';
 
@@ -29,7 +31,9 @@ const initials = (name?: string) => (name || '').split(' ').filter(Boolean).map(
 
 export function FormReviewQueue({ kind }: Props) {
   const { userData, schoolSubdomain } = useUserContext();
+  const { showToast } = useToast();
   const schoolId = userData?.schoolId;
+  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
   const storageKey = `${kind}FormReviewQueueView`;
   const [allItems, setItems] = useState<ReviewQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +53,8 @@ export function FormReviewQueue({ kind }: Props) {
   const [isBulkLoading, setIsBulkLoading] = useState(false);
   const [roleFilter, setRoleFilter] = useState<string>('');
   const [isSecureFilter, setIsSecureFilter] = useState<'' | 'true' | 'false'>('');
+  const [pendingRowSecure, setPendingRowSecure] = useState<{ rowId: string; name: string; newVal: boolean } | null>(null);
+  const [isRowSecureLoading, setIsRowSecureLoading] = useState(false);
 
   useEffect(() => {
     if (!schoolId) return;
@@ -146,6 +152,21 @@ export function FormReviewQueue({ kind }: Props) {
       setSelectedIds([]); setBulkDeleteOpen(false);
     } finally { setIsBulkLoading(false); }
   };
+  const handleConfirmRowSecure = async () => {
+    if (!pendingRowSecure || !schoolId) return;
+    const { rowId, newVal } = pendingRowSecure;
+    setIsRowSecureLoading(true);
+    setItems(prev => prev.map(i => i.assignmentId === rowId ? { ...i, isSecure: newVal } : i));
+    try {
+      if (kind === 'student') await updateStudentFormAssignmentSecure(rowId, schoolId, newVal);
+      else await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
+      setPendingRowSecure(null);
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setItems(prev => prev.map(i => i.assignmentId === rowId ? { ...i, isSecure: !newVal } : i));
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsRowSecureLoading(false); }
+  };
   const sortLabel = sortBy === 'name' ? `Name — ${sortDirection === 'asc' ? 'A–Z' : 'Z–A'}` : `Date — ${sortDirection === 'desc' ? 'Recent First' : 'Recent Last'}`;
   const reviewState = (item: ReviewQueueItem) => ({
     form: { id: item.assignmentId, title: item.formName, status: item.status, lastUpdated: item.submittedAt, link: item.filloutFormId, recentEditLink: item.recentEditLink, recentPdfLink: item.recentPdfLink },
@@ -242,7 +263,7 @@ export function FormReviewQueue({ kind }: Props) {
                   <span className="inline-block px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded">Manual</span>
                 )}
               </div>
-            </td><td className="p-4">{item.isSecure ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3" />Secure</span> : <span className="text-slate-300">—</span>}</td>{kind === 'student' && <td className="p-4 text-slate-600">{item.classroomName}</td>}<td className="p-4 whitespace-nowrap text-xs text-slate-500">{displayDate(item.submittedAt)}</td><td className="p-4 text-right"><Link to={`${reviewPath}/${item.assignmentId}`} state={reviewState(item)}><Button size="sm" variant="outline" className="h-8 px-3 text-xs rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white hover:opacity-90 hover:text-white border border-[#0F2D52] transition-all duration-200 font-bold"><Eye className="mr-1 h-3.5 w-3.5" />Review</Button></Link></td></tr>)}</tbody></table></div><div className="px-5 py-4 border-t border-slate-50"><Pagination currentPage={currentPage} totalPages={totalPages} totalItems={items.length} itemsPerPage={itemsPerPage} onPageSizeChange={setItemsPerPage} onPageChange={setCurrentPage} className="flex" /></div></>
+            </td><td className="p-4">{isSuperAdminOrOwner ? (<button type="button" onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.assignmentId, name: kind === 'student' ? item.studentName : item.employeeName, newVal: !item.isSecure }); }} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}</button>) : item.isSecure ? (<span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded"><ShieldCheck className="h-3 w-3" />Secure</span>) : <span className="text-slate-300">—</span>}</td>{kind === 'student' && <td className="p-4 text-slate-600">{item.classroomName}</td>}<td className="p-4 whitespace-nowrap text-xs text-slate-500">{displayDate(item.submittedAt)}</td><td className="p-4 text-right"><Link to={`${reviewPath}/${item.assignmentId}`} state={reviewState(item)}><Button size="sm" variant="outline" className="h-8 px-3 text-xs rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white hover:opacity-90 hover:text-white border border-[#0F2D52] transition-all duration-200 font-bold"><Eye className="mr-1 h-3.5 w-3.5" />Review</Button></Link></td></tr>)}</tbody></table></div><div className="px-5 py-4 border-t border-slate-50"><Pagination currentPage={currentPage} totalPages={totalPages} totalItems={items.length} itemsPerPage={itemsPerPage} onPageSizeChange={setItemsPerPage} onPageChange={setCurrentPage} className="flex" /></div></>
           : <div className="p-4 space-y-4"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{paginatedItems.map(item => {
             const subjectName = kind === 'student' ? item.studentName : item.employeeName;
             return <Card key={item.assignmentId} className="p-5 rounded-2xl border border-slate-100 shadow-xs bg-white flex flex-col justify-between hover:shadow-md transition-all duration-300 hover:-translate-y-1 space-y-4"><CardContent className="p-0">
@@ -252,9 +273,7 @@ export function FormReviewQueue({ kind }: Props) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-bold text-slate-900 text-sm truncate">{item.formName}</p>
-                    {item.isSecure && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3" />Secure</span>
-                    )}
+                    {isSuperAdminOrOwner ? (<button type="button" onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.assignmentId, name: kind === 'student' ? item.studentName : item.employeeName, newVal: !item.isSecure }); }} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors flex-shrink-0 ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}><ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}</button>) : item.isSecure ? (<span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0"><ShieldCheck className="h-3 w-3" />Secure</span>) : null}
                     {item.submissionSource === 'manual_upload' && (
                       <span className="inline-block px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded flex-shrink-0">Manual</span>
                     )}
@@ -272,6 +291,18 @@ export function FormReviewQueue({ kind }: Props) {
       </CardContent>
     </div>
   </motion.div>
+  {pendingRowSecure !== null && (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+        <h2 className="text-base font-extrabold text-slate-900">{pendingRowSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}</h2>
+        <p className="text-sm text-slate-600">{pendingRowSecure.newVal ? <><span>This will mark </span><span className="font-semibold">{pendingRowSecure.name}</span><span>'s assignment as confidential, hiding it from regular Admins.</span></> : <><span>This will remove the confidential flag from </span><span className="font-semibold">{pendingRowSecure.name}</span><span>'s assignment.</span></>}</p>
+        <div className="flex gap-3 justify-end">
+          <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingRowSecure(null)} disabled={isRowSecureLoading}>Cancel</Button>
+          <Button size="sm" className={`rounded-xl text-white ${pendingRowSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmRowSecure()} disabled={isRowSecureLoading}>{isRowSecureLoading ? 'Saving...' : pendingRowSecure.newVal ? 'Mark Secure' : 'Remove Secure'}</Button>
+        </div>
+      </div>
+    </div>
+  )}
   <BulkActionBar
     count={selectedIds.length}
     reviewableCount={selectedIds.length}

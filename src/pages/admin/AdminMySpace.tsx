@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
-import { FileText, Clock, CheckCircle, User, Download, Printer, Eye, LayoutGrid, List, Search, Upload, CalendarClock, FileImage, CheckCircle2, XCircle, Mail } from 'lucide-react';
+import { FileText, Clock, CheckCircle, User, Download, Printer, Eye, LayoutGrid, List, Search, Upload, CalendarClock, FileImage, CheckCircle2, XCircle, Mail, ShieldCheck } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
@@ -815,7 +815,10 @@ export function AdminMySpace() {
                                 </td>
                                 <td className="px-3 py-2.5 text-slate-500 text-[11px] hidden sm:table-cell whitespace-nowrap">{assignment.dueDate || '—'}</td>
                                 <td className="px-3 py-2.5">
-                                  <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
+                                  <div className="flex flex-wrap gap-1.5 items-center">
+                                    <StatusBadge status={ns} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" />
+                                    {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                  </div>
                                 </td>
                                 <td className="px-3 py-2.5">
                                   <div className="flex gap-0.5 justify-end" onClick={e => e.stopPropagation()}>
@@ -859,6 +862,7 @@ export function AdminMySpace() {
                                   <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{assignment.formTitle}</p>
                                   <div className="mt-1.5 flex flex-wrap gap-2 items-center">
                                     <StatusBadge status={ns} />
+                                    {assignment.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
                                   </div>
                                 </div>
                               </div>
