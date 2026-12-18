@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
-import { FileText, Clock, CheckCircle, User, Download, Printer, Eye, LayoutGrid, List, HelpCircle, Search, Upload, CalendarClock, FileImage, CheckCircle2, XCircle, Mail, Phone, Calendar } from 'lucide-react';
+import { FileText, Clock, CheckCircle, User, Download, Printer, Eye, LayoutGrid, List, HelpCircle, Search, Upload, CalendarClock, FileImage, CheckCircle2, XCircle, Mail, Phone, Calendar, ShieldCheck } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
@@ -18,7 +18,7 @@ import { cn } from '../../lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { EmployeeGuideContent } from '../../components/EmployeeGuideContent';
 import { useToast } from '../../contexts/ToastContext';
-import { fetchMyDocumentAssignments, documentUploadIntent, completeDocumentUpload, documentFileUrl, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
+import { fetchMyDocumentAssignments, documentUploadIntent, completeDocumentUpload, documentFileUrl, fetchDocumentHistory, updateDocumentAssignmentSecureSelf, type DocumentAssignment } from '../../services/api/documentRequests';
 import { PROGRESS, FORMS_PROGRESS_LEGEND, DOCS_PROGRESS_LEGEND } from '../../lib/statusColors';
 
 type EnrichedAssignment = EmployeeFormAssignment & {
@@ -73,7 +73,7 @@ function DocExpiryBadge({ doc }: { doc: DocumentAssignment }) {
   return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3.5 w-3.5" />Valid until {d}</span>;
 }
 
-function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting }: {
+function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting, onToggleSecure }: {
   doc: DocumentAssignment;
   onClick: () => void;
   onView?: () => void;
@@ -82,6 +82,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
   onPrint?: () => void;
   isDownloading?: boolean;
   isPrinting?: boolean;
+  onToggleSecure?: () => void;
 }) {
   const status = docEffectiveStatus(doc);
   return (
@@ -121,6 +122,12 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
             </Button>
           )}
         </div>
+        {onToggleSecure && (
+          <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Confidential' : 'Not Confidential'}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -367,6 +374,21 @@ export function EmployeeDashboard() {
   const [docIssueDateOpen, setDocIssueDateOpen] = useState(false);
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const [docActionLoading, setDocActionLoading] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
+  const [pendingDocSecure, setPendingDocSecure] = useState<DocumentAssignment | null>(null);
+  const [isDocSecureLoading, setIsDocSecureLoading] = useState(false);
+  const handleConfirmDocSecure = async () => {
+    if (!pendingDocSecure || !userData?.schoolId) return;
+    const newVal = !pendingDocSecure.is_secure;
+    setIsDocSecureLoading(true);
+    try {
+      await updateDocumentAssignmentSecureSelf(pendingDocSecure.id, userData.schoolId, newVal);
+      const data = await fetchMyDocumentAssignments({ school_id: userData.schoolId, audience: 'employee', page: 1, limit: 100 });
+      setDocs(data.items);
+    } catch { /* ignore */ } finally {
+      setIsDocSecureLoading(false);
+      setPendingDocSecure(null);
+    }
+  };
 
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
@@ -1059,6 +1081,7 @@ export function EmployeeDashboard() {
                             onPrint={() => void handleDocCardPrint(doc)}
                             isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
                             isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
+                            onToggleSecure={() => setPendingDocSecure(doc)}
                           />
                         ))}
                       </div>
@@ -1076,6 +1099,26 @@ export function EmployeeDashboard() {
                 onUpload={doc => { setDocSelected(null); startDocUpload(doc); }}
                 isUploading={docIsUploading}
               />
+              {pendingDocSecure !== null && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                  <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      {pendingDocSecure.is_secure ? 'Remove Confidential Flag' : 'Mark as Confidential'}
+                    </h2>
+                    <p className="text-sm text-slate-600">
+                      {pendingDocSecure.is_secure
+                        ? <>This will remove the confidential flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
+                        : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as confidential.</>}
+                    </p>
+                    <div className="flex gap-3 justify-end">
+                      <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
+                      <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
+                        {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Confidential' : 'Remove Confidential'}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Hidden file input for doc upload */}
               <input ref={docFileInputRef} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden"

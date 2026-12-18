@@ -12,6 +12,8 @@ export type AttendanceReport = { emp_id?: string; name?: string; email?: string;
 // After activation Owner's JWT carries taptime_role: "super_admin" — same as SuperAdmin.
 async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   if (!tapTimeBaseUrl) throw new Error('TapTime integration is not configured for this environment.');
+  const isWrite = !!init.method && init.method !== 'GET';
+  const idempotencyKey = isWrite ? crypto.randomUUID() : undefined;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const taptimeToken = getImpersonationToken() ? getImpersonationTapTimeToken() : null;
@@ -19,7 +21,12 @@ async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: Request
 
     const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
       ...init,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(isWrite && idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        ...(init.headers || {}),
+      },
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {

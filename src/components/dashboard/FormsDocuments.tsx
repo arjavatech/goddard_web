@@ -14,7 +14,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { getFilloutUserContext, appendFilloutUserParams } from '../../services/api/fillout';
-import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
+import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDocumentHistory, updateDocumentAssignmentSecureSelf, type DocumentAssignment } from '../../services/api/documentRequests';
 import { updateStudentFormAssignmentSecureSelf } from '../../services/api/admin';
 import { cn } from '../../lib/utils';
 import { isFormBuilderUrl } from '../../lib/formBuilderUrl';
@@ -261,7 +261,7 @@ function DocExpiryBadge({ doc }: { doc: DocumentAssignment }) {
   return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3.5 w-3.5" />Valid until {d}</span>;
 }
 
-function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting }: {
+function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting, onToggleSecure }: {
   doc: DocumentAssignment;
   onClick: () => void;
   onView?: () => void;
@@ -270,6 +270,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
   onPrint?: () => void;
   isDownloading?: boolean;
   isPrinting?: boolean;
+  onToggleSecure?: () => void;
 }) {
   const status = docEffectiveStatus(doc);
   return (
@@ -309,6 +310,12 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
             </Button>
           )}
         </div>
+        {onToggleSecure && (
+          <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Confidential' : 'Not Confidential'}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -523,6 +530,23 @@ export function FormsDocuments({
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const [docHistoryLoading, setDocHistoryLoading] = useState(false);
   const [docActionLoading, setDocActionLoading] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
+  const [docSecureOverrides, setDocSecureOverrides] = useState<Record<string, boolean>>({});
+  const [pendingDocSecure, setPendingDocSecure] = useState<DocumentAssignment | null>(null);
+  const [isDocSecureLoading, setIsDocSecureLoading] = useState(false);
+  const handleConfirmDocSecure = async () => {
+    if (!pendingDocSecure) return;
+    const schoolId = localStorage.getItem('schoolId');
+    if (!schoolId) return;
+    const newVal = !pendingDocSecure.is_secure;
+    setIsDocSecureLoading(true);
+    try {
+      await updateDocumentAssignmentSecureSelf(pendingDocSecure.id, schoolId, newVal);
+      setDocSecureOverrides(prev => ({ ...prev, [pendingDocSecure.id]: newVal }));
+    } catch { /* ignore */ } finally {
+      setIsDocSecureLoading(false);
+      setPendingDocSecure(null);
+    }
+  };
   const handleDownloadAll = async () => {
     if (!enrollmentId) return;
     setIsDownloadingAll(true);
@@ -1493,19 +1517,23 @@ export function FormsDocuments({
               </div>
             ) : viewMode === 'card' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {paginatedDocs.map(doc => (
-                  <CompactDocCard
-                    key={doc.id}
-                    doc={doc}
-                    onClick={() => void openDocDetails(doc)}
-                    onView={() => void openDocDetails(doc)}
-                    onUpload={() => void openDocDetails(doc)}
-                    onDownload={() => void handleDocCardDownload(doc)}
-                    onPrint={() => void handleDocCardPrint(doc)}
-                    isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
-                    isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
-                  />
-                ))}
+                {paginatedDocs.map(doc => {
+                  const effectiveDoc = { ...doc, is_secure: docSecureOverrides[doc.id] ?? doc.is_secure };
+                  return (
+                    <CompactDocCard
+                      key={doc.id}
+                      doc={effectiveDoc}
+                      onClick={() => void openDocDetails(doc)}
+                      onView={() => void openDocDetails(doc)}
+                      onUpload={() => void openDocDetails(doc)}
+                      onDownload={() => void handleDocCardDownload(doc)}
+                      onPrint={() => void handleDocCardPrint(doc)}
+                      isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
+                      isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
+                      onToggleSecure={() => setPendingDocSecure(effectiveDoc)}
+                    />
+                  );
+                })}
               </div>
             ) : (
               <div className="rounded-xl border border-slate-100 bg-white overflow-x-auto shadow-sm">
@@ -1613,6 +1641,28 @@ export function FormsDocuments({
               <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingFormSecure(null)} disabled={isFormSecureLoading}>Cancel</Button>
               <Button size="sm" className={`rounded-xl text-white ${pendingFormSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmFormSecure()} disabled={isFormSecureLoading}>
                 {isFormSecureLoading ? 'Saving...' : pendingFormSecure.newVal ? 'Mark Confidential' : 'Remove Confidential'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Document Secure Confirmation Dialog */}
+      {pendingDocSecure !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {pendingDocSecure.is_secure ? 'Remove Confidential Flag' : 'Mark as Confidential'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {pendingDocSecure.is_secure
+                ? <>This will remove the confidential flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
+                : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as confidential.</>}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
+                {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Confidential' : 'Remove Confidential'}
               </Button>
             </div>
           </div>
