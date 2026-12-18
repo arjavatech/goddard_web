@@ -313,7 +313,7 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
         {onToggleSecure && (
           <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
             className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Confidential' : 'Not Confidential'}
+            <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
           </button>
         )}
       </div>
@@ -1365,8 +1365,8 @@ export function FormsDocuments({
                               {form.studentFormAssignmentId && (() => {
                                 const isFormSecure = secureOverrides[form.studentFormAssignmentId] ?? (form.isSecure ?? false);
                                 return (
-                                  <button type="button" onClick={() => openFormSecureModal(form)} title={isFormSecure ? 'Remove Confidential flag' : 'Mark as Confidential'} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${isFormSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                                    <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Confidential' : 'Not Confidential'}
+                                  <button type="button" onClick={() => openFormSecureModal(form)} title={isFormSecure ? 'Remove Secure flag' : 'Mark as Secure'} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${isFormSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Secure' : 'Not Secure'}
                                   </button>
                                 );
                               })()}
@@ -1421,7 +1421,7 @@ export function FormsDocuments({
                       />
                       {assignmentId && (
                         <button type="button" onClick={() => openFormSecureModal(form)} className={`self-start inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${isFormSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                          <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Confidential' : 'Not Confidential'}
+                          <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Secure' : 'Not Secure'}
                         </button>
                       )}
                     </div>
@@ -1543,11 +1543,13 @@ export function FormsDocuments({
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[45%]">Document</th>
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
+                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Secure</th>
                       <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {paginatedDocs.map(doc => {
+                      const effectiveDoc = { ...doc, is_secure: docSecureOverrides[doc.id] ?? doc.is_secure };
                       const effectiveStatus = doc.derived_status === 'overdue' ? 'overdue' : doc.status;
                       const sc = DOC_STATUS_CONFIG[effectiveStatus] ?? DOC_STATUS_CONFIG.pending;
                       return (
@@ -1567,6 +1569,12 @@ export function FormsDocuments({
                             <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${sc.badge} ${sc.border}`}>
                               {sc.label}
                             </span>
+                          </td>
+                          <td className="px-3 py-2.5 hidden sm:table-cell">
+                            <button type="button" onClick={e => { e.stopPropagation(); setPendingDocSecure(effectiveDoc); }}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${effectiveDoc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                              <ShieldCheck className="h-3 w-3" />{effectiveDoc.is_secure ? 'Secure' : 'Not Secure'}
+                            </button>
                           </td>
                           <td className="px-3 py-2.5">
                             <div className="flex gap-0.5 justify-end">
@@ -1630,17 +1638,17 @@ export function FormsDocuments({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
-              {pendingFormSecure.newVal ? 'Mark as Confidential' : 'Remove Confidential Flag'}
+              {pendingFormSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}
             </h2>
             <p className="text-sm text-slate-600">
               {pendingFormSecure.newVal
-                ? <>This will mark <span className="font-semibold">{pendingFormSecure.form.title}</span> as confidential.</>
-                : <>This will remove the confidential flag from <span className="font-semibold">{pendingFormSecure.form.title}</span>.</>}
+                ? <>This will mark <span className="font-semibold">{pendingFormSecure.form.title}</span> as secure.</>
+                : <>This will remove the secure flag from <span className="font-semibold">{pendingFormSecure.form.title}</span>.</>}
             </p>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingFormSecure(null)} disabled={isFormSecureLoading}>Cancel</Button>
               <Button size="sm" className={`rounded-xl text-white ${pendingFormSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmFormSecure()} disabled={isFormSecureLoading}>
-                {isFormSecureLoading ? 'Saving...' : pendingFormSecure.newVal ? 'Mark Confidential' : 'Remove Confidential'}
+                {isFormSecureLoading ? 'Saving...' : pendingFormSecure.newVal ? 'Mark Secure' : 'Remove Secure'}
               </Button>
             </div>
           </div>
@@ -1652,17 +1660,17 @@ export function FormsDocuments({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
-              {pendingDocSecure.is_secure ? 'Remove Confidential Flag' : 'Mark as Confidential'}
+              {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
             </h2>
             <p className="text-sm text-slate-600">
               {pendingDocSecure.is_secure
-                ? <>This will remove the confidential flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
-                : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as confidential.</>}
+                ? <>This will remove the secure flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
+                : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as secure.</>}
             </p>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
               <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
-                {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Confidential' : 'Remove Confidential'}
+                {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Secure' : 'Remove Secure'}
               </Button>
             </div>
           </div>

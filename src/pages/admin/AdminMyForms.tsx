@@ -167,7 +167,7 @@ export function AdminMyForms() {
                       Assigned: {a.assignedOn ? new Date(a.assignedOn).toLocaleDateString() : '—'}
                     </p>
                     <button type="button" onClick={(e) => { e.stopPropagation(); setPendingSecure(a); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors flex-shrink-0 ${a.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                      <ShieldCheck className="h-3 w-3" />{a.isSecure ? 'Confidential' : 'Not Confidential'}
+                      <ShieldCheck className="h-3 w-3" />{a.isSecure ? 'Secure' : 'Not Secure'}
                     </button>
                   </div>
                   <div className="flex gap-1 flex-shrink-0">
@@ -212,17 +212,17 @@ export function AdminMyForms() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
-              {pendingSecure.isSecure ? 'Remove Confidential Flag' : 'Mark as Confidential'}
+              {pendingSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
             </h2>
             <p className="text-sm text-slate-600">
               {pendingSecure.isSecure
-                ? <>This will remove the confidential flag from <span className="font-semibold">{pendingSecure.formTitle}</span>.</>
-                : <>This will mark <span className="font-semibold">{pendingSecure.formTitle}</span> as confidential, hiding it from regular Admins.</>}
+                ? <>This will remove the secure flag from <span className="font-semibold">{pendingSecure.formTitle}</span>.</>
+                : <>This will mark <span className="font-semibold">{pendingSecure.formTitle}</span> as secure, hiding it from regular Admins.</>}
             </p>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingSecure(null)} disabled={isSecureLoading}>Cancel</Button>
               <Button size="sm" className={`rounded-xl text-white ${pendingSecure.isSecure ? 'bg-slate-600 hover:bg-slate-700' : 'bg-amber-600 hover:bg-amber-700'}`} onClick={() => void handleConfirmSecure()} disabled={isSecureLoading}>
-                {isSecureLoading ? 'Saving...' : pendingSecure.isSecure ? 'Remove Confidential' : 'Mark Confidential'}
+                {isSecureLoading ? 'Saving...' : pendingSecure.isSecure ? 'Remove Secure' : 'Mark Secure'}
               </Button>
             </div>
           </div>

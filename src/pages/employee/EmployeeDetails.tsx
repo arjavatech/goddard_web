@@ -645,7 +645,7 @@ export function EmployeeDetails() {
                                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
                                     {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                   </span>
-                                  {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                  {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>}
                                   {form.dueDate && <span className="text-[10px] text-slate-400">Due {new Date(form.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
                                 </div>
                                 {form.approvedFormName && status === 'Approved' && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{form.approvedFormName}</div>}
@@ -707,7 +707,7 @@ export function EmployeeDetails() {
                                     <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : status === 'Submitted' || status === 'In Progress' ? 'bg-amber-50 text-amber-700' : status === 'Needs Revision' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
                                       {(status === 'Submitted' || status === 'In Progress') ? 'Pending Approval' : status}
                                     </span>
-                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Confidential</span>}
+                                    {form.isSecure && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>}
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
