@@ -38,7 +38,7 @@ import { cn } from '../../lib/utils';
 interface BreadcrumbEntry {
   id: string | null;
   name: string;
-  driveType?: 'admin' | 'owner';
+  driveType?: 'admin' | 'superadmin';
 }
 
 interface UploadQueueItem {
@@ -138,7 +138,7 @@ export function AdminDrive() {
   const [path, setPath] = useState<BreadcrumbEntry[]>([{ id: null, name: 'Drive' }]);
   const currentEntry = path[path.length - 1];
   const currentFolderId = currentEntry.id;
-  const currentDriveType: 'admin' | 'owner' = 'admin';
+  const currentDriveType: 'admin' | 'superadmin' = currentEntry.driveType ?? (isSuperAdmin ? 'superadmin' : 'admin');
 
   // Content
   const [items, setItems] = useState<DriveItem[]>([]);
@@ -264,7 +264,7 @@ export function AdminDrive() {
   // ── Navigation ────────────────────────────────────────────────────────────────
 
   const navigateToFolder = (item: DriveItem) =>
-    setPath(prev => [...prev, { id: item.id, name: item.name }]);
+    setPath(prev => [...prev, { id: item.id, name: item.name, driveType: currentEntry.driveType }]);
 
   const navigateToBreadcrumb = (index: number) =>
     setPath(prev => prev.slice(0, index + 1));
