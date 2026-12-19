@@ -507,7 +507,7 @@ export function SuperAdminExpenses() {
                 title="Requests by Role"
                 icon={Users}
                 data={[
-                  { name: 'Teacher', value: requests.filter(r => r.requesterRole === 'employee').length },
+                  { name: 'Teacher', value: requests.filter(r => r.requesterRole === 'teacher').length },
                   { name: 'Admin', value: requests.filter(r => r.requesterRole === 'admin').length },
                   { name: 'Super Admin', value: requests.filter(r => r.requesterRole === 'superadmin' || r.requesterRole === 'owner').length }
                 ].filter(i => i.value > 0)}
