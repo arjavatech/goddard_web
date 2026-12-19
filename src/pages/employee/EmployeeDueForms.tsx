@@ -229,7 +229,7 @@ export function EmployeeDueForms() {
     { label: 'Role A→Z', sortBy: 'employeeType', sortOrder: 'asc' },
     { label: 'Role Z→A', sortBy: 'employeeType', sortOrder: 'desc' },
   ];
-  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Teacher', employeeType: 'Role' };
+  const sortLabels: Record<string, string> = { formName: 'Form', employeeName: 'Name', employeeType: 'Role' };
 
   useEffect(() => {
     const sorted = [...filteredFormsData].sort((a, b) => {
@@ -257,7 +257,7 @@ export function EmployeeDueForms() {
     setCurrentPage
   } = usePagination({ data: filteredForms, itemsPerPage });
 
-  const dueFormsExportHeaders = ['Form', 'Teacher', 'Role', 'Email', 'Due Date', 'Status'];
+  const dueFormsExportHeaders = ['Form', 'Name', 'Role', 'Email', 'Due Date', 'Status'];
   
   const getDueFormsExportRows = () => filteredForms.map(form => [
     form.formName,
@@ -510,8 +510,7 @@ export function EmployeeDueForms() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-16 sm:mt-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">             Teacher Due Forms Tracking
-            </h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Staff Due Forms Tracking</h1>
             <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">
               Monitor form completion status and send reminders to teachers
             </p>
@@ -982,12 +981,12 @@ export function EmployeeDueForms() {
                               />
                             </th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Form</th>
-                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
-                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Teacher</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Name</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Role</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell w-48">Email</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden lg:table-cell">Due Date</th>
                             <th className="text-center py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Status</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-right py-3.5 px-6 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Actions</th>
                           </tr>
                         </thead>
@@ -1007,19 +1006,6 @@ export function EmployeeDueForms() {
                                   {formatDate(form.dueDate)}
                                 </div>
                               </td>
-                              <td className="py-4 px-3 hidden sm:table-cell">
-                                {isSuperAdminOrOwner ? (
-                                  <button type="button"
-                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, name: form.employeeName, newVal: !form.isSecure }); }}
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
-                                  </button>
-                                ) : form.isSecure ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
-                                    <ShieldCheck className="h-3 w-3" />Secure
-                                  </span>
-                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
-                              </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.employeeName}</div>
                               </td>
@@ -1038,6 +1024,19 @@ export function EmployeeDueForms() {
                               </td>
                               <td className="py-4 px-3 text-center">
                                 {getStatusBadge(form.status)}
+                              </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                {isSuperAdminOrOwner ? (
+                                  <button type="button"
+                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, name: form.employeeName, newVal: !form.isSecure }); }}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                ) : form.isSecure ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                    <ShieldCheck className="h-3 w-3" />Secure
+                                  </span>
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                               </td>
                               <td className="py-4 px-6 text-right">
                                 <div className="flex items-center justify-end gap-1.5">

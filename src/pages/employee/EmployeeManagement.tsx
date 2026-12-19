@@ -504,9 +504,9 @@ export function EmployeeManagement() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between my-5 gap-4 mt-16 sm:mt-14 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Employee Management</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Teacher Management</h1>
             <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">
-              Manage and assign forms to employees.
+              Manage and assign forms to teachers.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -528,7 +528,7 @@ export function EmployeeManagement() {
               }}
             >
               <Plus className="w-4 h-4 mr-1" />
-              Invite Employee
+              Invite Teacher
             </Button>
           </div>
         </div>
@@ -544,7 +544,7 @@ export function EmployeeManagement() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
           <StatCard
-            label="Total Employees"
+            label="Total Teachers"
             value={totalEmployees}
             icon={Users}
             iconBgClass="bg-[#EFF5FB]"
@@ -552,7 +552,7 @@ export function EmployeeManagement() {
             className="h-full border border-slate-100 hover:shadow-md transition-all duration-300 rounded-2xl shadow-xs"
           />
           <StatCard
-            label="Active Employees"
+            label="Active Teachers"
             value={activeEmployees}
             icon={UserCheck}
             iconBgClass="bg-emerald-50"
@@ -565,9 +565,9 @@ export function EmployeeManagement() {
           <div className="px-5 py-4 border-b border-slate-50 bg-slate-50/50">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Employee Directory</h2>
+                <h2 className="text-sm font-bold text-slate-900">Teacher Directory</h2>
                 <p className="text-xs text-slate-400 mt-0.5 font-semibold">
-                  Showing {filteredEmployees.length} of {totalEmployees} employee{totalEmployees === 1 ? '' : 's'}
+                  Showing {filteredEmployees.length} of {totalEmployees} teacher{totalEmployees === 1 ? '' : 's'}
                 </p>
               </div>
 
@@ -597,7 +597,7 @@ export function EmployeeManagement() {
               <div className="relative flex-1">
                 <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchTerm ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
                 <input
-                  placeholder="Search employees by name or email…"
+                  placeholder="Search teachers by name or email…"
                   className="w-full pl-9 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
                   value={searchTerm}
                   onChange={e => handleSearchChange(e.target.value)}
@@ -640,8 +640,8 @@ export function EmployeeManagement() {
             <MobileCardList
               className="p-4"
               loading={isLoading}
-              loadingMessage="Loading employees..."
-              emptyMessage="No employees found."
+              loadingMessage="Loading teachers..."
+              emptyMessage="No teachers found."
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
@@ -688,7 +688,7 @@ export function EmployeeManagement() {
                                 <Eye className="w-4 h-4 mr-2" /> View Details
                               </DropdownMenuItem>
                               <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleEditEmployee(emp)}>
-                                <Edit className="w-4 h-4 mr-2" /> Edit Employee
+                                <Edit className="w-4 h-4 mr-2" /> Edit Teacher
                               </DropdownMenuItem>
                               {isTapTimeEnabled && emp.taptimeEmployeeId && (
                                 <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => openTapTimePinDialog(emp)}>
@@ -738,8 +738,8 @@ export function EmployeeManagement() {
             <DataTable
               className="relative z-0"
               loading={isLoading}
-              loadingMessage="Loading employees..."
-              emptyMessage="No employees found."
+              loadingMessage="Loading teachers..."
+              emptyMessage="No teachers found."
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={sortedEmployees.length}
@@ -793,7 +793,7 @@ export function EmployeeManagement() {
                               <Eye className="w-4 h-4 mr-2" /> View Details
                             </DropdownMenuItem>
                             <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleEditEmployee(emp); }}>
-                              <Edit className="w-4 h-4 mr-2" /> Edit Employee
+                              <Edit className="w-4 h-4 mr-2" /> Edit Teacher
                             </DropdownMenuItem>
                             {isTapTimeEnabled && emp.taptimeEmployeeId && (
                               <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(emp); }}>
@@ -838,7 +838,7 @@ export function EmployeeManagement() {
         }}>
           <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-3">
-              <DialogTitle className="text-lg font-bold text-slate-900">Invite New Employee</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">Invite New Teacher</DialogTitle>
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
@@ -898,7 +898,7 @@ export function EmployeeManagement() {
         }}>
           <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-3">
-              <DialogTitle className="text-lg font-bold text-slate-900">Edit Employee</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">Edit Teacher</DialogTitle>
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
@@ -987,7 +987,7 @@ export function EmployeeManagement() {
           <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto no-scrollbar rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-4">
               <DialogTitle className="text-lg font-bold text-slate-900">
-                {bulkStep === 'upload' ? 'Bulk Upload Employees' : `Review ${csvRows.length} Employees`}
+                {bulkStep === 'upload' ? 'Bulk Upload Teachers' : `Review ${csvRows.length} Teachers`}
               </DialogTitle>
             </DialogHeader>
 
@@ -1082,7 +1082,7 @@ export function EmployeeManagement() {
                   disabled={isBulkSubmitting || csvRows.length === 0 || Object.keys(csvErrors).length > 0}
                   className="bg-[#0F2D52] hover:bg-[#1c477c] text-white"
                 >
-                  {isBulkSubmitting ? 'Uploading...' : `Upload ${csvRows.length - Object.keys(csvErrors).length} Employees`}
+                  {isBulkSubmitting ? 'Uploading...' : `Upload ${csvRows.length - Object.keys(csvErrors).length} Teachers`}
                 </Button>
               )}
             </DialogFooter>
@@ -1093,7 +1093,7 @@ export function EmployeeManagement() {
         <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => !open && setIsDeleteDialogOpen(false)}>
           <DialogContent className="w-[95vw] max-w-md p-6">
             <DialogHeader>
-              <DialogTitle>Deactivate Employee</DialogTitle>
+              <DialogTitle>Deactivate Teacher</DialogTitle>
             </DialogHeader>
             <p className="text-sm">Are you sure you want to mark {employeeToDelete?.firstName} as inactive?</p>
             <DialogFooter className="mt-6">

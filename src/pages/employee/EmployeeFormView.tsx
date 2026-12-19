@@ -370,7 +370,7 @@ export function EmployeeFormView() {
                   <FileText className="w-3.5 h-3.5 text-white" />
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">Employee</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">Teacher</p>
                   <p className="text-xs font-bold text-white leading-tight">Forms Overview</p>
                 </div>
               </div>
@@ -487,7 +487,7 @@ export function EmployeeFormView() {
                   <User className="w-3.5 h-3.5 text-[#0F2D52]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Employee</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Teacher</p>
                   <p className="text-sm font-bold text-slate-900 truncate">{employeeName}</p>
                 </div>
               </div>
@@ -507,7 +507,7 @@ export function EmployeeFormView() {
                   <User className="w-3.5 h-3.5 text-[#0F2D52]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Employee</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Teacher</p>
                   <p className="text-sm font-bold text-slate-900 truncate">{employeeName}</p>
                 </div>
               </div>

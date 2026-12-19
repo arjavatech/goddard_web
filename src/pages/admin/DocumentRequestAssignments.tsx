@@ -652,7 +652,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     </>
                   ) : (
                     <>
-                      <th className="p-4 font-bold">Employee</th>
+                      <th className="p-4 font-bold">Name</th>
                       <th className="p-4 font-bold">Email</th>
                       <th className="p-4 font-bold">Type</th>
                     </>

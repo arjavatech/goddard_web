@@ -22,7 +22,7 @@ import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 
 type Props = { audience:'student'|'employee'; mode:'manage'|'due'|'review' };
-const label = (audience:Props['audience']) => audience === 'student' ? 'Student' : 'Teacher';
+const label = (audience:Props['audience']) => audience === 'student' ? 'Student' : 'Staff';
 function getPresetAcademicYears(): string[] {
   const y = new Date().getFullYear();
   return [`${y-3}-${y-2}`, `${y-2}-${y-1}`, `${y-1}-${y}`, `${y}-${y+1}`];

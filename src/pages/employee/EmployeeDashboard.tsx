@@ -828,7 +828,7 @@ export function EmployeeDashboard() {
                       <FileText className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Employee</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Teacher</p>
                       <h2 className="text-sm font-bold text-white leading-tight">Forms & Documents</h2>
                     </div>
                   </div>
