@@ -6,7 +6,7 @@ const driveItemSchema = z.object({
   id: z.string(),
   folder_id: z.string().nullable().optional(),
   user_id: z.string(),
-  drive_type: z.enum(['admin', 'owner']),
+  drive_type: z.enum(['admin', 'superadmin']),
   name: z.string(),
   item_type: z.enum(['folder', 'file']),
   mime_type: z.string().nullable().optional(),
@@ -35,7 +35,7 @@ export type DriveItem = z.infer<typeof driveItemSchema>;
 
 export interface DriveListParams {
   folder_id?: string;
-  drive_type?: 'admin' | 'owner';
+  drive_type?: 'admin' | 'superadmin';
   sort_by?: string;
   sort_order?: string;
 }
