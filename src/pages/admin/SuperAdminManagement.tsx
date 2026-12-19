@@ -44,8 +44,6 @@ export function SchoolSuperAdminManagement() {
     () => (localStorage.getItem('superAdminMgmtViewMode') as 'card' | 'table') || 'table'
   );
 
-  const [currentSuperAdminId, setCurrentSuperAdminId] = useState<string | null>(null);
-
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -81,7 +79,6 @@ export function SchoolSuperAdminManagement() {
     try {
       const result = await fetchSuperAdmins(schoolId);
       setSuperAdmins(result.owners);
-      setCurrentSuperAdminId(result.superAdmin?.id ?? null);
     } catch {
       setLoadError('Failed to load super admins. Please try refreshing the page.');
     } finally {
@@ -207,7 +204,7 @@ export function SchoolSuperAdminManagement() {
 
   const renderActionMenu = (item: SuperAdminUser) => (
     <div className="flex items-center gap-2 justify-end">
-      {item.is_verified && item.id !== currentSuperAdminId && (
+      {item.is_verified && item.email !== userData?.email && (
         <Button
           variant="outline"
           size="sm"
