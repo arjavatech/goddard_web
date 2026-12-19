@@ -71,8 +71,8 @@ export function EmployeeDetails() {
   const [docChangeStatusReason, setDocChangeStatusReason] = useState('');
   const [docTargetStatus, setDocTargetStatus] = useState<'pending' | 'rejected'>('pending');
 
-  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const offerLetterEnabled = userData?.schoolData?.features?.offerLetterEnabled ?? false;
   const offerLetterFields = ((userData?.schoolData?.settings as any)?.offer_letter_fields) ?? [];

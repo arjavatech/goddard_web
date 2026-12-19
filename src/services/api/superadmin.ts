@@ -1,6 +1,6 @@
 import { authedFetch, z } from './common';
 
-export type OwnerUser = {
+export type SuperAdminUser = {
   id: string;
   email: string;
   first_name: string;
@@ -19,10 +19,10 @@ export type SuperAdminInfo = {
   phone_number?: string | null;
 };
 
-export async function fetchOwners(schoolId: string): Promise<{ owners: OwnerUser[]; superAdmin: SuperAdminInfo | null }> {
+export async function fetchSuperAdmins(schoolId: string): Promise<{ owners: SuperAdminUser[]; superAdmin: SuperAdminInfo | null }> {
   const data = await authedFetch({
     method: 'GET',
-    url: `/owners?school_id=${encodeURIComponent(schoolId)}`
+    url: `/superadmins?school_id=${encodeURIComponent(schoolId)}`
   }, z.object({
     success: z.boolean(),
     count: z.number(),
@@ -50,7 +50,7 @@ export async function fetchOwners(schoolId: string): Promise<{ owners: OwnerUser
   };
 }
 
-export async function inviteOwner(
+export async function inviteSuperAdmin(
   email: string,
   firstName: string,
   lastName: string,
@@ -59,7 +59,7 @@ export async function inviteOwner(
 ): Promise<void> {
   await authedFetch({
     method: 'POST',
-    url: '/owners/invite',
+    url: '/superadmins/invite',
     body: {
       email,
       school_id: schoolId,
@@ -70,7 +70,7 @@ export async function inviteOwner(
   }, z.object({}).passthrough());
 }
 
-export async function updateOwner(
+export async function updateSuperAdmin(
   userId: string,
   firstName: string,
   lastName: string,
@@ -78,7 +78,7 @@ export async function updateOwner(
 ): Promise<void> {
   await authedFetch({
     method: 'PUT',
-    url: `/owners/${encodeURIComponent(userId)}`,
+    url: `/superadmins/${encodeURIComponent(userId)}`,
     body: {
       first_name: firstName,
       last_name: lastName,
@@ -87,17 +87,17 @@ export async function updateOwner(
   }, z.object({}).passthrough());
 }
 
-export async function deleteOwner(userId: string): Promise<void> {
+export async function deleteSuperAdmin(userId: string): Promise<void> {
   await authedFetch({
     method: 'DELETE',
-    url: `/owners/${encodeURIComponent(userId)}`
+    url: `/superadmins/${encodeURIComponent(userId)}`
   }, z.object({}).passthrough());
 }
 
-export async function resendOwnerInvite(userId: string): Promise<void> {
+export async function resendSuperAdminInvite(userId: string): Promise<void> {
   await authedFetch({
     method: 'POST',
-    url: '/owners/resend-invite',
+    url: '/superadmins/resend-invite',
     body: { user_id: userId }
   }, z.any());
 }

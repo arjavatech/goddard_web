@@ -4,8 +4,8 @@ import { httpFetch } from './http';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type SurveyAudience =
-  | 'parents' | 'employees' | 'admins' | 'all_staff' | 'classroom' | 'everyone'
-  | 'owners_only' | 'superadmin_only' | 'admin_leadership' | 'vendors' | 'employee_vendors' | 'all_staff_full';
+  | 'parents' | 'teachers' | 'admins' | 'all_staff' | 'classroom' | 'everyone'
+  | 'superadmin_only' | 'admin_leadership' | 'vendors' | 'employee_vendors' | 'all_staff_full';
 export type SurveyStatus = 'draft' | 'published' | 'closed' | 'expired';
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'text' | 'rating';
 
@@ -257,16 +257,15 @@ const SurveyReportSchema = z.object({
 
 export const AUDIENCE_LABELS: Record<SurveyAudience, string> = {
   parents:          'Parents Only',
-  employees:        'Employees Only',
+  teachers:         'Teachers Only',
   admins:           'Admins Only',
-  all_staff:        'All Staff (Employees + Admins)',
+  all_staff:        'All Staff (Teachers + Admins)',
   classroom:        'Specific Classroom',
   everyone:         'Everyone',
-  owners_only:      'Owners Only',
   superadmin_only:  'SuperAdmin Only',
   admin_leadership: 'Admin & Leadership',
   vendors:          'Vendors Only',
-  employee_vendors: 'Employees + Vendors',
+  employee_vendors: 'Teachers + Vendors',
   all_staff_full:   'All Staff (All Roles)',
 };
 

@@ -114,7 +114,7 @@ export function EmployeeFormsManagement() {
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const schoolId = userData?.schoolId;
-  const hasElevatedAccess = userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const hasElevatedAccess = userData?.role === 'SuperAdmin';
   const handleViewModeChange = (mode: 'card' | 'table') => {
     setViewMode(mode);
     localStorage.setItem('empFormsViewMode', mode);
@@ -791,7 +791,7 @@ export function EmployeeFormsManagement() {
                                   </div>
                                   {isAssigned
                                     ? <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">Assigned</span>
-                                    : <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${admin.role === 'Owner' ? 'bg-amber-50 text-amber-700' : admin.role === 'SuperAdmin' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}`}>{admin.role || 'Admin'}</span>}
+                                    : <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${admin.role === 'SuperAdmin' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}`}>{admin.role || 'Admin'}</span>}
                                 </button>
                               );
                             })}

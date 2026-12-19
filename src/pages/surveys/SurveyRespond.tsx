@@ -225,7 +225,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
   }, [surveyId, isAuthenticated, authLoading]);
 
   const role = userData?.role?.toLowerCase() ?? 'parent';
-  const surveysUrl = role === 'admin' || role === 'superadmin' || role === 'owner'
+  const surveysUrl = role === 'admin' || role === 'superadmin'
     ? `${schoolPrefix}/admin/my-surveys`
     : role === 'teacher'
       ? `${schoolPrefix}/teacher/surveys`
@@ -235,7 +235,7 @@ export function SurveyRespond({ noLayout = false }: { noLayout?: boolean } = {})
 
   const Layout = (!isAuthenticated
     ? PublicLayout
-    : role === 'admin' || role === 'superadmin' || role === 'owner'
+    : role === 'admin' || role === 'superadmin'
       ? AdminLayout
       : role === 'teacher'
         ? EmployeeLayout

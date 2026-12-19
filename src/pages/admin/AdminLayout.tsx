@@ -56,8 +56,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const { studentFormsDue, studentFormsReview, employeeFormsDue, employeeFormsReview, studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview, surveysPending, offerLettersReview, parentSurveysActive, employeeSurveysActive } = useNavCounts();
   const { isImpersonating } = useImpersonation();
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
-  const isOwner = userData?.role?.toLowerCase() === 'owner';
-  const hasElevatedAccess = isSuperAdmin || isOwner;
+  const hasElevatedAccess = isSuperAdmin;
   const hasPermission = (perm: string) => {
     if (hasElevatedAccess) return true;
     if (adminPermissions.includes(perm)) return true;
@@ -277,7 +276,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
       (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors')) ||
       hasPermission('staff_admins') ||
-      hasPermission('staff_owners') ||
+      hasPermission('staff_superadmins') ||
       (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
       (schoolFeatures.surveyEnabled && hasPermission('employee_surveys')) ||
       (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses'))
@@ -293,8 +292,8 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         ...(hasElevatedAccess || hasPermission('staff_admins') ? [
           { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admins', path: `${schoolPrefix}/admin/admin-management` },
         ] : []),
-        ...(hasElevatedAccess || hasPermission('staff_owners') ? [
-          { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` },
+        ...(hasElevatedAccess || hasPermission('staff_superadmins') ? [
+          { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Super Admins', path: `${schoolPrefix}/admin/superadmin-management` },
         ] : []),
         ...(schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter',
@@ -782,7 +781,7 @@ className={cn(
                         <div>
                           <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{userData?.firstName} {userData?.lastName}</p>
                           <div className="whitespace-nowrap text-xs text-slate-400">{userData?.email}</div>
-                          <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#1a6fc4]">{isSuperAdmin ? 'Super Admin' : isOwner ? 'Owner' : 'Admin'}</span>
+                          <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#1a6fc4]">{isSuperAdmin ? 'Super Admin' : 'Admin'}</span>
                         </div>
                       </div>
                     </div>
@@ -950,7 +949,7 @@ className={cn(
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest">
-                  {isSuperAdmin ? 'SuperAdmin Portal' : isOwner ? 'Owner Portal' : 'Admin Portal'}
+                  {isSuperAdmin ? 'SuperAdmin Portal' : 'Admin Portal'}
                 </span>
               </div>
             </div>

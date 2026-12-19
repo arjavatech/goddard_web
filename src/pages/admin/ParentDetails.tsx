@@ -179,8 +179,8 @@ export function ParentDetails() {
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const { user } = useAuth();
-  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const schoolId = localStorage.getItem('schoolId');
   useEffect(() => {
@@ -1934,7 +1934,7 @@ export function ParentDetails() {
           formType="student"
           isReplacing={selectedFormForUpload.form.status === 'Approved'}
           formTemplateName={selectedFormForUpload.form.title}
-          isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner'}
+          isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin'}
         />
       )}
 

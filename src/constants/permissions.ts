@@ -82,7 +82,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'employee_employees',     label: 'Teachers',      featureKey: 'employeeManagementEnabled' },
       { key: 'vendor_vendors',         label: 'Vendors',       featureKey: 'vendorManagementEnabled' },
       { key: 'staff_admins',           label: 'Admins',        featureKey: null },
-      { key: 'staff_owners',           label: 'Owners',        featureKey: null },
+      { key: 'staff_superadmins',        label: 'Super Admins',  featureKey: null },
       { key: 'employee_offer_letters', label: 'Offer Letters', featureKey: 'offerLetterEnabled' },
       { key: 'employee_forms',         label: 'Forms',         featureKey: 'employeeManagementEnabled' },
       { key: 'employee_documents',     label: 'Documents',     featureKey: 'employeeManagementEnabled' },

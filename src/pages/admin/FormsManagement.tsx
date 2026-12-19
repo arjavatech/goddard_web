@@ -52,7 +52,7 @@ export function FormsManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const { userData } = useUserContext();
-  const hasElevatedAccess = userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const hasElevatedAccess = userData?.role === 'SuperAdmin';
   const [forms, setForms] = useState<Form[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');

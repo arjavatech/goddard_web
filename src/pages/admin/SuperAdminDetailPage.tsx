@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter } from '
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
 import { EmployeeService, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment, updateEmployeeFormAssignmentSecure } from '../../services/api/employee';
-import { fetchOwners, updateOwner, deleteOwner, resendOwnerInvite, type OwnerUser } from '../../services/api/owner';
+import { fetchSuperAdmins, updateSuperAdmin, deleteSuperAdmin, resendSuperAdminInvite, type SuperAdminUser } from '../../services/api/superadmin';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
@@ -23,8 +23,8 @@ import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 
-export function OwnerDetailPage() {
-  const { schoolSlug, ownerId } = useParams<{ schoolSlug: string; ownerId: string }>();
+export function SuperAdminDetailPage() {
+  const { schoolSlug, superAdminId } = useParams<{ schoolSlug: string; superAdminId: string }>();
   const navigate = useNavigate();
   const { state } = useLocation();
   const { userData, schoolSubdomain } = useUserContext();
@@ -33,14 +33,13 @@ export function OwnerDetailPage() {
   const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
 
   const schoolId = userData?.schoolId || localStorage.getItem('schoolId') || '';
-  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
   const isSuperAdmin = userData?.role === 'SuperAdmin';
-  const isOwnerRole = userData?.role === 'Owner';
-  const hasElevatedAccess = isSuperAdmin || isOwnerRole || userData?.role === 'Admin';
+  const hasElevatedAccess = isSuperAdmin || userData?.role === 'Admin';
 
-  const stateOwner = (state as any)?.owner as OwnerUser | undefined;
-  const [owner, setOwner] = useState<OwnerUser | null>(stateOwner || null);
+  const stateOwner = (state as any)?.owner as SuperAdminUser | undefined;
+  const [owner, setOwner] = useState<SuperAdminUser | null>(stateOwner || null);
   const [isLoadingOwner, setIsLoadingOwner] = useState(!stateOwner);
   const [assignments, setAssignments] = useState<(EmployeeFormAssignment & { formTitle: string; formDescription: string })[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -152,13 +151,13 @@ export function OwnerDetailPage() {
 
   // Fetch owner if not passed via navigation state
   useEffect(() => {
-    if (stateOwner || !schoolId || !ownerId) return;
+    if (stateOwner || !schoolId || !superAdminId) return;
     setIsLoadingOwner(true);
-    fetchOwners(schoolId)
-      .then(result => setOwner(result.owners.find(o => o.id === ownerId) || null))
+    fetchSuperAdmins(schoolId)
+      .then(result => setOwner(result.owners.find(o => o.id === superAdminId) || null))
       .catch(() => setOwner(null))
       .finally(() => setIsLoadingOwner(false));
-  }, [ownerId, schoolId, stateOwner]);
+  }, [superAdminId, schoolId, stateOwner]);
 
   // Fetch forms + docs once owner is known
   useEffect(() => {
@@ -185,7 +184,7 @@ export function OwnerDetailPage() {
         const ownerName = `${owner.first_name} ${owner.last_name}`;
         setEmployeeDocs(docResult.items.filter(d => d.subject_name === ownerName));
       } catch {
-        showToast('error', 'Failed to load owner details');
+        showToast('error', 'Failed to load super admin details');
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -209,12 +208,12 @@ export function OwnerDetailPage() {
     if (!owner || !firstName.trim() || !lastName.trim()) return;
     setIsSaving(true);
     try {
-      await updateOwner(owner.id, firstName.trim(), lastName.trim(), phone.trim() || undefined);
+      await updateSuperAdmin(owner.id, firstName.trim(), lastName.trim(), phone.trim() || undefined);
       setOwner(prev => prev ? { ...prev, first_name: firstName.trim(), last_name: lastName.trim(), phone_number: phone.trim() || null } : prev);
-      showToast('success', 'Owner updated successfully.');
+      showToast('success', 'Super Admin updated successfully.');
       setIsEditOpen(false);
     } catch (err: any) {
-      showToast('error', err?.message || 'Failed to update owner.');
+      showToast('error', err?.message || 'Failed to update super admin.');
     } finally {
       setIsSaving(false);
     }
@@ -224,11 +223,11 @@ export function OwnerDetailPage() {
     if (!owner) return;
     setIsSaving(true);
     try {
-      await deleteOwner(owner.id);
-      showToast('success', 'Owner removed successfully.');
-      navigate(`/${schoolSubdomain}/admin/owner-management`);
+      await deleteSuperAdmin(owner.id);
+      showToast('success', 'Super Admin removed successfully.');
+      navigate(`/${schoolSubdomain}/admin/superadmin-management`);
     } catch (err: any) {
-      showToast('error', err?.message || 'Failed to remove owner.');
+      showToast('error', err?.message || 'Failed to remove super admin.');
       setIsSaving(false);
     }
   };
@@ -237,7 +236,7 @@ export function OwnerDetailPage() {
     if (!owner) return;
     setResending(true);
     try {
-      await resendOwnerInvite(owner.id);
+      await resendSuperAdminInvite(owner.id);
       showToast('success', 'Invitation email resent.');
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to resend invitation.');
@@ -490,7 +489,7 @@ export function OwnerDetailPage() {
       <div className="flex items-center justify-center min-h-[400px] bg-white rounded-2xl border border-slate-100 shadow-xs mt-12 sm:mt-10 p-12 mx-auto">
         <div className="text-center animate-pulse">
           <div className="animate-spin rounded-full border-b-2 border-[#0F2D52] mx-auto mb-3 h-8 w-8"></div>
-          <p className="text-slate-500 text-sm font-semibold">Loading owner details...</p>
+          <p className="text-slate-500 text-sm font-semibold">Loading super admin details...</p>
         </div>
       </div>
     );
@@ -501,9 +500,9 @@ export function OwnerDetailPage() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-semibold mb-2">Owner Not Found</h2>
-          <Link to={`/${schoolSlug || schoolSubdomain}/admin/owner-management`}>
-            <Button variant="outline">Back to Owner Management</Button>
+          <h2 className="text-lg font-semibold mb-2">Super Admin Not Found</h2>
+          <Link to={`/${schoolSlug || schoolSubdomain}/admin/superadmin-management`}>
+            <Button variant="outline">Back to Super Admin Management</Button>
           </Link>
         </div>
       </div>
@@ -529,7 +528,7 @@ export function OwnerDetailPage() {
                 variant="outline"
                 size="icon"
                 className="h-9 w-9 flex-shrink-0 bg-white text-[#0F2D52] border border-slate-200 hover:bg-slate-50 rounded-xl transition-all"
-                onClick={() => navigate(`/${slug}/admin/owner-management`)}
+                onClick={() => navigate(`/${slug}/admin/superadmin-management`)}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -540,7 +539,7 @@ export function OwnerDetailPage() {
                 <div className="font-extrabold text-sm text-slate-900">{ownerName}</div>
                 <div className="text-xs text-slate-400 mt-0.5">{owner.email}</div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">Owner</span>
+                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">Super Admin</span>
                   <Badge variant={owner.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">{owner.is_verified ? 'Active' : 'Pending'}</Badge>
                   {owner.phone_number && <span className="text-[10px] text-slate-400 font-medium">📞 {owner.phone_number}</span>}
                 </div>
@@ -555,11 +554,11 @@ export function OwnerDetailPage() {
                     variant="outline"
                     size="sm"
                     disabled={isImpersonationLoading}
-                    onClick={() => void startImpersonation(owner.id, ownerName, 'owner', schoolSubdomain ?? 'goddard')}
+                    onClick={() => void startImpersonation(owner.id, ownerName, 'superadmin', schoolSubdomain ?? 'goddard')}
                     className="h-8 px-3 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1 rounded-xl"
                   >
                     {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-                    View as Owner
+                    View as Super Admin
                   </Button>
                 )}
                 <DropdownMenu>
@@ -570,7 +569,7 @@ export function OwnerDetailPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
                     <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer" onClick={openEdit}>
-                      <Edit className="w-4 h-4 text-slate-400" /> Edit Owner
+                      <Edit className="w-4 h-4 text-slate-400" /> Edit Super Admin
                     </button>
                     {!owner.is_verified && (
                       <button
@@ -587,7 +586,7 @@ export function OwnerDetailPage() {
                       className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
                       onClick={() => setIsDeleteOpen(true)}
                     >
-                      <Trash2 className="w-4 h-4" /> Remove Owner
+                      <Trash2 className="w-4 h-4" /> Remove Super Admin
                     </button>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -745,7 +744,7 @@ export function OwnerDetailPage() {
                                       <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`}><MoreHorizontal className="h-3.5 w-3.5" /></Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
-                                      {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/owner-management/${ownerId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                      {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/superadmin-management/${superAdminId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
                                       {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
                                       {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: ownerName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
                                       {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
@@ -821,7 +820,7 @@ export function OwnerDetailPage() {
                                           <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title="More"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl w-44 py-1">
-                                          {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/owner-management/${ownerId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
+                                          {status !== 'Approved' && <Link to={`/${slug}/admin/forms/view/${form.formId}`} state={{ form, employeeId: undefined, employeeName: ownerName, returnPath: `/${slug}/admin/superadmin-management/${superAdminId}`, recentEditLink: form.recentEditLink, filloutFormId: form.filloutFormId, employeeFormAssignmentId: form.id, schoolId: form.schoolId, isEmployeeForm: true }}><button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Eye className="h-3.5 w-3.5" /> View Form</button></Link>}
                                           {status === 'Approved' && isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => setEditingFormMeta({ form })}><Pencil className="h-3.5 w-3.5" /> Rename Form</button>}
                                           {isAdminOrSuperAdmin && <button className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2" onClick={() => { setSelectedFormForUpload({ form, employeeName: ownerName }); setIsManualUploadOpen(true); }}><Upload className="h-3.5 w-3.5" /> {status === 'Approved' ? 'Replace PDF' : 'Upload PDF'}</button>}
                                           {status === 'Submitted' && isAdminOrSuperAdmin && <><button className="w-full text-left px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2" onClick={() => setApprovingForm({ form })}><CheckCircle className="h-3.5 w-3.5" /> Approve</button><button className="w-full text-left px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2" onClick={() => { setRejectNotes(''); setRejectingForm({ form }); }}><AlertCircle className="h-3.5 w-3.5" /> Reject</button></>}
@@ -1199,14 +1198,14 @@ export function OwnerDetailPage() {
         </div>
       )}
 
-      {/* Edit Owner Dialog */}
+      {/* Edit Super Admin Dialog */}
       <Dialog open={isEditOpen} onOpenChange={v => { if (!isSaving) setIsEditOpen(v); }}>
         <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
           <DialogHeader className="mb-4">
             <div className="w-10 h-10 rounded-xl bg-[#EFF5FB] text-[#0F2D52] flex items-center justify-center mb-3">
               <Edit className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-lg font-bold text-slate-900">Edit Owner Details</DialogTitle>
+            <DialogTitle className="text-lg font-bold text-slate-900">Edit Super Admin Details</DialogTitle>
             <p className="text-xs text-slate-500 font-medium">Update the name or contact information for this owner.</p>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
@@ -1241,7 +1240,7 @@ export function OwnerDetailPage() {
             <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-3">
               <Trash2 className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-lg font-bold text-slate-900">Remove Owner</DialogTitle>
+            <DialogTitle className="text-lg font-bold text-slate-900">Remove Super Admin</DialogTitle>
             <p className="text-xs text-slate-500 font-medium">Removing this owner will revoke their access immediately.</p>
           </DialogHeader>
           <div className="py-2">
@@ -1254,7 +1253,7 @@ export function OwnerDetailPage() {
               Cancel
             </Button>
             <Button variant="destructive" onClick={() => void handleDelete()} disabled={isSaving} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-all">
-              {isSaving ? 'Removing…' : 'Remove Owner'}
+              {isSaving ? 'Removing…' : 'Remove Super Admin'}
             </Button>
           </DialogFooter>
         </DialogContent>

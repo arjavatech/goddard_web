@@ -50,9 +50,8 @@ const EMPLOYEE_AUDIENCE_GROUPS: AudienceGroup[] = [
   {
     group: 'Single Role',
     options: [
-      { value: 'employees',       label: 'Teachers Only',    description: 'All teachers in the school' },
+      { value: 'teachers',       label: 'Teachers Only',    description: 'All teachers in the school' },
       { value: 'admins',          label: 'Admins Only',      description: 'School administrators' },
-      { value: 'owners_only',     label: 'Owners Only',      description: 'School owners' },
       { value: 'superadmin_only', label: 'SuperAdmin Only',  description: 'Platform super-administrators' },
       { value: 'vendors',         label: 'Vendors Only',     description: 'External service vendors' },
     ],
@@ -60,10 +59,10 @@ const EMPLOYEE_AUDIENCE_GROUPS: AudienceGroup[] = [
   {
     group: 'Combined Groups',
     options: [
-      { value: 'admin_leadership', label: 'Admin & Leadership',         description: 'Admins, owners, and superadmins' },
+      { value: 'admin_leadership', label: 'Admin & Leadership',         description: 'Admins and SuperAdmins' },
       { value: 'all_staff',        label: 'Teachers + Admins',          description: 'Teachers and administrators together' },
       { value: 'employee_vendors', label: 'Teachers + Vendors',         description: 'Teachers and vendors together' },
-      { value: 'all_staff_full',   label: 'All Internal Roles',          description: 'Teachers, vendors, admins, owners, and superadmins' },
+      { value: 'all_staff_full',   label: 'All Internal Roles',          description: 'Teachers, vendors, admins, and superadmins' },
     ],
   },
 ];
@@ -336,9 +335,9 @@ export function SurveyCreate() {
 
   const editId = searchParams.get('edit');
   const fromGroup = searchParams.get('from');
-  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'employees' : 'parents');
+  const [audience, setAudience] = useState<SurveyAudience>(() => fromGroup === 'employee' ? 'teachers' : 'parents');
   const isEmployeeGroup = [
-    'employees', 'admins', 'all_staff',
+    'teachers', 'admins', 'all_staff',
     'owners_only', 'superadmin_only', 'admin_leadership',
     'vendors', 'employee_vendors', 'all_staff_full',
   ].includes(audience);
@@ -422,7 +421,7 @@ export function SurveyCreate() {
   }, [audience, classroomId, userData?.schoolId]);
 
   const groupAudiences = isEmployeeGroup
-    ? ['employees', 'admins', 'all_staff', 'owners_only', 'superadmin_only', 'admin_leadership', 'vendors', 'employee_vendors', 'all_staff_full']
+    ? ['teachers', 'admins', 'all_staff', 'superadmin_only', 'admin_leadership', 'vendors', 'employee_vendors', 'all_staff_full']
     : ['parents', 'classroom'];
 
   const filteredTemplates = templates.filter(t =>

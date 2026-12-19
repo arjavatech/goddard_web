@@ -70,8 +70,8 @@ export function VendorDetail() {
   const [docChangeStatusReason, setDocChangeStatusReason] = useState('');
   const [docTargetStatus, setDocTargetStatus] = useState<'pending' | 'rejected'>('pending');
 
-  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const [activeTab, setActiveTab] = useState('forms');
   const [formsSearch, setFormsSearch] = useState('');

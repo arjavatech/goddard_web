@@ -119,7 +119,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const schoolId = userData?.schoolId;
 
   const role = userData?.role?.toLowerCase();
-  const isSuperAdminOrOwner = role === 'superadmin' || role === 'owner';
+  const isSuperAdminOrOwner = role === 'superadmin';
   const canRevoke = isSuperAdminOrOwner || (
     audience === 'student'
       ? (adminPermissions.includes('student_forms') || adminPermissions.includes('manage_parents'))

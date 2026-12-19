@@ -37,8 +37,8 @@ export function AdminDetailPage() {
   const schoolId = userData?.schoolId || localStorage.getItem('schoolId') || '';
   const offerLetterEnabled = userData?.schoolData?.features?.offerLetterEnabled ?? false;
   const offerLetterFields = ((userData?.schoolData?.settings as any)?.offer_letter_fields) ?? [];
-  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isAdminOrSuperAdmin = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const stateAdmin = (state as any)?.admin as AdminUser | undefined;
   const [admin, setAdmin] = useState<AdminUser | null>(stateAdmin || null);

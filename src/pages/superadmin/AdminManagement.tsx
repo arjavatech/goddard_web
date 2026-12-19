@@ -80,7 +80,7 @@ export function AdminManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
-  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin' || userData?.role?.toLowerCase() === 'owner';
+  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin';
   const canManageAdministratorPins = isTapTimeEnabled && hasElevatedAccess;
 
   const [invitePermissions, setInvitePermissions] = useState<string[]>([]);
@@ -650,7 +650,7 @@ export function AdminManagement() {
                               <span className="text-sm font-bold text-slate-800 block truncate">
                                 {admin.first_name} {admin.last_name}
                               </span>
-                              {admin.role.toLowerCase() === 'owner' && (
+                              {admin.role.toLowerCase() === 'superadmin' && (
                                 <Shield className="w-3.5 h-3.5 text-brand-blue flex-shrink-0" />
                               )}
                             </div>
@@ -717,8 +717,8 @@ export function AdminManagement() {
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs text-slate-400 font-semibold">Role:</span>
                           <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            admin.role.toLowerCase() === 'owner' 
-                              ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50' 
+                            admin.role.toLowerCase() === 'superadmin'
+                              ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50'
                               : 'bg-slate-50 text-slate-600 border border-slate-200/50'
                           }`}>
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
@@ -779,7 +779,7 @@ export function AdminManagement() {
                             <span className="text-sm font-bold text-slate-900 block truncate">
                               {admin.first_name} {admin.last_name}
                             </span>
-                            {admin.role.toLowerCase() === 'owner' && (
+                            {admin.role.toLowerCase() === 'superadmin' && (
                               <Shield className="w-3.5 h-3.5 text-brand-blue flex-shrink-0" />
                             )}
                           </div>

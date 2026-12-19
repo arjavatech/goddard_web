@@ -20,7 +20,7 @@ function ProfileContent() {
   const { userData, schoolName, schoolPhone, schoolEmail, schoolAddress, refreshUserData } = useUserContext();
 
   const role = userData?.role?.toLowerCase() ?? '';
-  const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
+  const isAdmin = role === 'admin' || role === 'superadmin';
   const isEmployee = role === 'teacher';
   const isVendor = role === 'vendor';
 
@@ -388,7 +388,7 @@ function InfoRow({ icon, label, value, className = '' }: { icon: React.ReactNode
 export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   const { userData } = useUserContext();
   const role = userData?.role?.toLowerCase() ?? '';
-  const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
+  const isAdmin = role === 'admin' || role === 'superadmin';
   const isEmployee = role === 'teacher';
   const isVendor = role === 'vendor';
 

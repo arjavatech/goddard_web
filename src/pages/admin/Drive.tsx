@@ -131,17 +131,14 @@ function readAllDirectoryEntries(dir: FileSystemDirectoryEntry): Promise<FileSys
 export function AdminDrive() {
   const { userData } = useUserContext();
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
-  const isOwner = userData?.role?.toLowerCase() === 'owner';
-  const hasElevatedAccess = isSuperAdmin || isOwner;
+  const hasElevatedAccess = isSuperAdmin;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Navigation
   const [path, setPath] = useState<BreadcrumbEntry[]>([{ id: null, name: 'Drive' }]);
   const currentEntry = path[path.length - 1];
   const currentFolderId = currentEntry.id;
-  const currentDriveType: 'admin' | 'owner' = hasElevatedAccess
-    ? (path.some(p => p.driveType === 'admin') ? 'admin' : 'owner')
-    : 'admin';
+  const currentDriveType: 'admin' | 'owner' = 'admin';
 
   // Content
   const [items, setItems] = useState<DriveItem[]>([]);
@@ -630,7 +627,7 @@ export function AdminDrive() {
   // ── Copy ─────────────────────────────────────────────────────────────────────
 
   const openCopyDialog = (items: DriveItem[]) => {
-    const driveRootLabel = currentDriveType === 'admin' ? 'Admin Drive' : 'Owner Drive';
+    const driveRootLabel = currentDriveType === 'admin' ? 'Admin Drive' : 'Admin Drive';
     setDialogMode('copy');
     setMoveItems(items);
     setMoveDestPath([{ id: null, name: driveRootLabel }]);
@@ -690,7 +687,7 @@ export function AdminDrive() {
   };
 
   const openMoveDialog = async (items: DriveItem[]) => {
-    const driveRootLabel = currentDriveType === 'admin' ? 'Admin Drive' : 'Owner Drive';
+    const driveRootLabel = currentDriveType === 'admin' ? 'Admin Drive' : 'Admin Drive';
     setDialogMode('move');
     setMoveItems(items);
     setMoveDestPath([{ id: null, name: driveRootLabel }]);
@@ -1651,7 +1648,7 @@ export function AdminDrive() {
                   checked={resetToRoot}
                   onChange={e => {
                     setResetToRoot(e.target.checked);
-                    if (e.target.checked) setMoveDestPath([{ id: null, name: currentDriveType === 'admin' ? 'Admin Drive' : 'Owner Drive' }]);
+                    if (e.target.checked) setMoveDestPath([{ id: null, name: currentDriveType === 'admin' ? 'Admin Drive' : 'Admin Drive' }]);
                   }}
                   className="rounded border-slate-300 text-[#0F2D52]"
                 />

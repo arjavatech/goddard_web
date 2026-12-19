@@ -40,7 +40,7 @@ export function DocumentDueWorkspace({ audience }: { audience: Audience }) {
   const [docUploading, setDocUploading] = useState<DocumentAssignment | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const schoolId = userData?.schoolId;
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkDeleteLoading, setIsBulkDeleteLoading] = useState(false);
   const [bulkSecureTarget, setBulkSecureTarget] = useState<boolean | null>(null);

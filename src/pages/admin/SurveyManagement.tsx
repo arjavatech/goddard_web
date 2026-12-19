@@ -30,12 +30,11 @@ const STATUS_BADGE: Record<SurveyStatus, { variant: 'success' | 'warning' | 'sec
 
 const AUDIENCE_BADGE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
-  employees: 'bg-purple-50 text-purple-700',
+  teachers: 'bg-purple-50 text-purple-700',
   admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
-  owners_only: 'bg-amber-50 text-amber-700',
   superadmin_only: 'bg-indigo-100 text-indigo-800',
   admin_leadership: 'bg-violet-50 text-violet-700',
   vendors: 'bg-teal-100 text-teal-800',
@@ -45,7 +44,7 @@ const AUDIENCE_BADGE_COLOR: Record<SurveyAudience, string> = {
 
 const PARENT_AUDIENCES: SurveyAudience[] = ['parents', 'classroom'];
 const EMPLOYEE_AUDIENCES: SurveyAudience[] = [
-  'employees', 'admins', 'all_staff',
+  'teachers', 'admins', 'all_staff',
   'owners_only', 'superadmin_only', 'admin_leadership',
   'vendors', 'employee_vendors', 'all_staff_full',
 ];
@@ -85,7 +84,7 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
   const { userData } = useUserContext();
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const groupAudiences = audienceGroup === 'parent' ? PARENT_AUDIENCES : EMPLOYEE_AUDIENCES;
-  const groupAudienceParam = audienceGroup === 'parent' ? 'parents' : 'employees';
+  const groupAudienceParam = audienceGroup === 'parent' ? 'parents' : 'teachers';
   const pageTitle = audienceGroup === 'parent' ? 'Parent Surveys' : 'Employee Surveys';
   const pageSubtitle = audienceGroup === 'parent'
     ? 'Create and manage surveys for parents and classrooms'

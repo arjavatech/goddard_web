@@ -63,8 +63,8 @@ export function DocumentWorkspace({ audience, mode }:Props) {
   const [docUploading, setDocUploading] = useState<DocumentAssignment | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [remindingIds, setRemindingIds] = useState<Set<string>>(new Set());
-  const isEditable = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
-  const hasElevatedAccess = userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const isEditable = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
+  const hasElevatedAccess = userData?.role === 'SuperAdmin';
   const [validityValue, setValidityValue] = useState<number|null>(null);
   const [validityUnit, setValidityUnit] = useState<'days'|'months'|'years'>('months');
   const [isSecureFilter, setIsSecureFilter] = useState<'' | 'true' | 'false'>('');

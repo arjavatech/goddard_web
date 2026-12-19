@@ -68,7 +68,7 @@ export function DueForms() {
   const [selectedFormForUpload, setSelectedFormForUpload] = useState<LocalDueForm | null>(null);
 
   const schoolId = localStorage.getItem('schoolId');
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const handleMultiSelectChange = (value: string, currentValues: string[], setter: (values: string[]) => void) => {
     if (currentValues.includes(value)) {
@@ -1212,7 +1212,7 @@ export function DueForms() {
             uploadedBy={`${userData?.firstName} ${userData?.lastName}`.trim() || 'Admin'}
             formType="student"
             formTemplateName={selectedFormForUpload.formName}
-            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner'}
+            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin'}
           />
         )}
         {bulkDeleteOpen && (

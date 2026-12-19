@@ -155,7 +155,7 @@ export function SubdomainGuard() {
 
   // Check if trying to access admin routes without admin role
   const isAdminRoute = location.pathname.includes('/admin');
-  if (isAdminRoute && role !== 'admin' && role !== 'superadmin' && role !== 'owner') {
+  if (isAdminRoute && role !== 'admin' && role !== 'superadmin') {
     return <Navigate to={`/${schoolSubdomain}/dashboard`} replace />;
   }
 
@@ -164,7 +164,7 @@ export function SubdomainGuard() {
   const pathSegments = location.pathname.split('/');
   const isTeacherRoute = pathSegments.includes('teacher');
   if (isTeacherRoute && !isAdminRoute && role !== 'teacher') {
-    const fallback = (role === 'admin' || role === 'superadmin' || role === 'owner')
+    const fallback = (role === 'admin' || role === 'superadmin')
       ? `/${schoolSubdomain}/admin`
       : `/${schoolSubdomain}/dashboard`;
     return <Navigate to={fallback} replace />;

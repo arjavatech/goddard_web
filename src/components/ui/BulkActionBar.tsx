@@ -31,7 +31,7 @@ export function BulkActionBar({
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-bold text-slate-700">{count} selected</span>
           {hasSecureInSelection && (
-            <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin/Owner can review or delete these</span>
+            <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin can review or delete these</span>
           )}
           {!hasSecureInSelection && noReviewable && (showApprove || showReject) && (
             <span className="text-xs text-rose-500 font-medium">No selected items have a submission — approve/reject not available</span>

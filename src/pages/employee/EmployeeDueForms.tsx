@@ -33,7 +33,7 @@ interface LocalDueForm {
   employeeId: string;
   employeeName: string;
   employeeType: string;
-  assigneeRole: 'Teacher' | 'Admin' | 'Vendor' | 'Owner' | 'SuperAdmin';
+  assigneeRole: 'Teacher' | 'Admin' | 'Vendor' | 'SuperAdmin';
   employeeEmail: string;
   dueDate: string | null;
   status: DueFormStatus;
@@ -95,7 +95,7 @@ export function EmployeeDueForms() {
   const { userData, schoolSubdomain } = useUserContext();
   const { refreshCounts } = useNavCounts();
   const schoolId = userData?.schoolId;
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
 
   useEffect(() => {
@@ -150,7 +150,7 @@ export function EmployeeDueForms() {
               if (assignment.employeeId) return 'Teacher';
               if (assignment.vendorId)   return 'Vendor';
               const role = assignment.userRole ?? '';
-              if (role === 'Owner')      return 'Owner';
+              if (role === 'Owner')      return 'SuperAdmin';
               if (role === 'SuperAdmin') return 'SuperAdmin';
               return 'Admin';
             })(),
@@ -180,7 +180,7 @@ export function EmployeeDueForms() {
   }, [schoolId, refreshKey]);
 
   const allRoles = useMemo(() => {
-    const order = ['Teacher', 'Vendor', 'Admin', 'Owner', 'SuperAdmin'];
+    const order = ['Teacher', 'Vendor', 'Admin', 'SuperAdmin'];
     const present = new Set(dueForms.map(f => f.assigneeRole));
     return order.filter(r => present.has(r as LocalDueForm['assigneeRole']));
   }, [dueForms]);
@@ -795,7 +795,7 @@ export function EmployeeDueForms() {
               {selectedForms.length > 0 && (
                 <>
                   {hasSecureInSelection && (
-                    <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin/Owner can review these</span>
+                    <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin can review these</span>
                   )}
                   <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} title={reviewableSelectedCount === 0 ? 'No selected forms have a submission yet' : undefined} onClick={() => void handleBulkApprove()}>
                     {bulkApproveLoading ? 'Approving...' : `Approve (${selectedForms.length})`}
@@ -1125,7 +1125,7 @@ export function EmployeeDueForms() {
             uploadedBy={`${userData?.firstName} ${userData?.lastName}`.trim() || 'Admin'}
             formType="employee"
             formTemplateName={selectedFormForUpload.formName}
-            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner'}
+            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin'}
           />
         )}
         {bulkDeleteOpen && (

@@ -33,7 +33,7 @@ export function FormReviewQueue({ kind }: Props) {
   const { userData, schoolSubdomain } = useUserContext();
   const { showToast } = useToast();
   const schoolId = userData?.schoolId;
-  const isSuperAdminOrOwner = ['superadmin', 'owner'].includes(userData?.role?.toLowerCase() ?? '');
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
   const storageKey = `${kind}FormReviewQueueView`;
   const [allItems, setItems] = useState<ReviewQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
