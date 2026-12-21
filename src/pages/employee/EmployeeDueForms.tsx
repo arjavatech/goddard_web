@@ -8,6 +8,7 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { Search, Mail, Calendar, AlertTriangle, Clock, Filter, ShieldCheck, Trash2, X, Download, LayoutGrid, List, Upload } from 'lucide-react';
 import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
 import { useToast } from '../../contexts/ToastContext';
 import { apiBaseUrl } from '../../config/env';
@@ -62,6 +63,7 @@ export function EmployeeDueForms() {
   const [roleFilter, setRoleFilter] = useState<string[]>([]);
   const [formFilter, setFormFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [secureFilter, setSecureFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedForms, setSelectedForms] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,13 +194,14 @@ export function EmployeeDueForms() {
   }, [dueForms]);
 
   const activeFilterCount = useMemo(() => {
-    return [roleFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length;
-  }, [roleFilter, formFilter, statusFilter]);
+    return [roleFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length + (secureFilter ? 1 : 0);
+  }, [roleFilter, formFilter, statusFilter, secureFilter]);
 
   const clearAllFilters = () => {
     setRoleFilter([]);
     setFormFilter([]);
     setStatusFilter([]);
+    setSecureFilter('');
   };
 
   const filteredFormsData = useMemo(() => {
@@ -211,10 +214,11 @@ export function EmployeeDueForms() {
       const matchesRole = roleFilter.length === 0 || roleFilter.includes(form.assigneeRole);
       const matchesForm = formFilter.length === 0 || formFilter.includes(form.formName);
       const matchesStatus = statusFilter.length === 0 || statusFilter.includes(form.status);
+      const matchesSecure = !secureFilter || (secureFilter === 'secure' ? form.isSecure : !form.isSecure);
 
-      return matchesSearch && matchesRole && matchesForm && matchesStatus;
+      return matchesSearch && matchesRole && matchesForm && matchesStatus && matchesSecure;
     });
-  }, [dueForms, isSuperAdminOrOwner, searchQuery, roleFilter, formFilter, statusFilter]);
+  }, [dueForms, isSuperAdminOrOwner, searchQuery, roleFilter, formFilter, statusFilter, secureFilter]);
 
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -621,7 +625,7 @@ export function EmployeeDueForms() {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Role</label>
                     <MultiSelectDropdown
@@ -651,6 +655,19 @@ export function EmployeeDueForms() {
                       placeholder="Select statuses"
                       label="Status"
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                    <Select value={secureFilter || 'all'} onValueChange={v => setSecureFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-9 rounded-xl border-slate-200 text-xs font-semibold bg-white">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>

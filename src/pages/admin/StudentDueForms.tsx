@@ -14,6 +14,7 @@ import { apiBaseUrl } from '../../config/env';
 import { getAuthToken } from '../../services/auth/session';
 import { Pagination, MobilePagination } from '../../components/ui/pagination';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { PageLoader } from '../../components/ui/page-loader';
@@ -34,6 +35,7 @@ export function DueForms() {
   const [classroomFilter, setClassroomFilter] = useState<string[]>([]);
   const [formFilter, setFormFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [secureFilter, setSecureFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedForms, setSelectedForms] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -280,13 +282,14 @@ export function DueForms() {
   }, [dueForms]);
 
   const activeFilterCount = useMemo(() => {
-    return [classroomFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length;
-  }, [classroomFilter, formFilter, statusFilter]);
+    return [classroomFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length + (secureFilter ? 1 : 0);
+  }, [classroomFilter, formFilter, statusFilter, secureFilter]);
 
   const clearAllFilters = () => {
     setClassroomFilter([]);
     setFormFilter([]);
     setStatusFilter([]);
+    setSecureFilter('');
   };
 
   const filteredFormsData = useMemo(() => {
@@ -299,10 +302,11 @@ export function DueForms() {
       const matchesClassroom = classroomFilter.length === 0 || classroomFilter.includes(form.classroomName);
       const matchesForm = formFilter.length === 0 || formFilter.includes(form.formName);
       const matchesStatus = statusFilter.length === 0 || statusFilter.includes(form.status);
+      const matchesSecure = !secureFilter || (secureFilter === 'secure' ? form.isSecure : !form.isSecure);
 
-      return matchesSearch && matchesClassroom && matchesForm && matchesStatus;
+      return matchesSearch && matchesClassroom && matchesForm && matchesStatus && matchesSecure;
     });
-  }, [dueForms, isSuperAdminOrOwner, searchQuery, classroomFilter, formFilter, statusFilter]);
+  }, [dueForms, isSuperAdminOrOwner, searchQuery, classroomFilter, formFilter, statusFilter, secureFilter]);
 
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -741,7 +745,7 @@ export function DueForms() {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Classroom</label>
                     <MultiSelectDropdown
@@ -771,6 +775,19 @@ export function DueForms() {
                       placeholder="Select statuses"
                       label="Status"
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                    <Select value={secureFilter || 'all'} onValueChange={v => setSecureFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-9 rounded-xl border-slate-200 text-xs font-semibold bg-white">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -1058,12 +1075,12 @@ export function DueForms() {
                               />
                             </th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Form</th>
-                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Student</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell">Classroom</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell">Parent</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden lg:table-cell">Due Date</th>
                             <th className="text-center py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Status</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-right py-3.5 px-6 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Actions</th>
                           </tr>
                         </thead>
@@ -1085,19 +1102,6 @@ export function DueForms() {
                                 <div className="text-xs font-semibold text-slate-400 truncate lg:hidden sm:hidden">
                                   {formatDate(form.dueDate)}
                                 </div>
-                              </td>
-                              <td className="py-4 px-3 hidden sm:table-cell">
-                                {isSuperAdminOrOwner ? (
-                                  <button type="button"
-                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, assignmentId: form.studentFormAssignmentId || '', name: form.studentName, newVal: !form.isSecure }); }}
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
-                                  </button>
-                                ) : form.isSecure ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
-                                    <ShieldCheck className="h-3 w-3" />Secure
-                                  </span>
-                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                               </td>
                               <td className="py-4 px-3 text-sm font-semibold text-slate-700 hidden sm:table-cell max-w-0">
                                 <div className="truncate">{form.studentName}</div>
@@ -1126,6 +1130,19 @@ export function DueForms() {
                               </td>
                               <td className="py-4 px-3 text-center">
                                 {getStatusBadge(form.status)}
+                              </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                {isSuperAdminOrOwner ? (
+                                  <button type="button"
+                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, assignmentId: form.studentFormAssignmentId || '', name: form.studentName, newVal: !form.isSecure }); }}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                ) : form.isSecure ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                    <ShieldCheck className="h-3 w-3" />Secure
+                                  </span>
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                               </td>
                               <td className="py-4 px-6 text-right space-x-2 flex justify-end">
                                 {form.status !== 'completed' && (
