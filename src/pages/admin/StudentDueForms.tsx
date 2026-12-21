@@ -22,7 +22,7 @@ import { downloadCSV, printAsPDF } from '../../lib/export';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
-import { fetchFormTemplates } from '../../services/api/dashboard';
+
 
 type DueFormStatus = 'pending' | 'completed' | 'overdue' | 'submitted' | 'in_progress';
 type LocalDueForm = Omit<DueForm, 'status'> & { status: DueFormStatus };
@@ -172,17 +172,13 @@ export function DueForms() {
         // const user = await fetchUserContext();
         if (!schoolId) return;
 
-        const [response, formTemplates] = await Promise.all([
-          fetch(`${apiBaseUrl}/enrollments?school_id=${schoolId}`, {
-            method: 'GET',
-            headers: {
-              'X-API-Key': 'test-owner-key-2024',
-              'Content-Type': 'application/json'
-            }
-          }),
-          fetchFormTemplates(schoolId).catch(() => []),
-        ]);
-        const templateSecureMap = new Map(formTemplates.map(t => [t.formName, t.isSecure ?? false]));
+        const response = await fetch(`${apiBaseUrl}/enrollments?school_id=${schoolId}`, {
+          method: 'GET',
+          headers: {
+            'X-API-Key': 'test-owner-key-2024',
+            'Content-Type': 'application/json'
+          }
+        });
 
         if (response.ok) {
           const data = await response.json();
@@ -245,7 +241,7 @@ export function DueForms() {
                 dueDate: formData.due_date || null,
                 status,
                 assignedDate: formData.assigned_at || '',
-                isSecure: templateSecureMap.get(formName) ?? false,
+                isSecure: formData.is_secure ?? false,
               });
             });
           });
