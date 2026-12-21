@@ -295,8 +295,6 @@ export function DueForms() {
 
   const filteredFormsData = useMemo(() => {
     return dueForms.filter(form => {
-      if (!isSuperAdminOrOwner && form.isSecure) return false;
-
       const matchesSearch =
         form.formName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         form.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
