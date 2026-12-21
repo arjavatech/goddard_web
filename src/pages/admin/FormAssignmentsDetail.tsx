@@ -803,7 +803,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
                                 <ShieldCheck className="h-3 w-3" />Secure
                               </span>
-                            ) : null}
+                            ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                             {canRevoke && (
                               <button
                                 type="button"
