@@ -97,6 +97,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [classroomFilter, setClassroomFilter] = useState('');
+  const [secureFilter, setSecureFilter] = useState('');
   const [sortBy, setSortBy] = useState('subject_name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [itemsPerPage, setItemsPerPage] = usePageSize(`doc-assignments-${audience}`, 10);
@@ -155,8 +157,10 @@ export function DocumentRequestAssignments({ audience }: Props) {
     }
     if (statusFilter) result = result.filter(a => a.derived_status === statusFilter);
     if (typeFilter && audience === 'employee') result = result.filter(a => a.assignee_type === typeFilter);
+    if (classroomFilter && audience === 'student') result = result.filter(a => a.classroom_name === classroomFilter);
+    if (secureFilter) result = result.filter(a => secureFilter === 'secure' ? a.is_secure : !a.is_secure);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
-  }, [assignments, search, statusFilter, typeFilter, sortBy, sortOrder, audience]);
+  }, [assignments, search, statusFilter, typeFilter, classroomFilter, secureFilter, sortBy, sortOrder, audience]);
 
   const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({ data: filtered, itemsPerPage });
 
@@ -293,9 +297,15 @@ export function DocumentRequestAssignments({ audience }: Props) {
     } finally { setIsRowSecureLoading(false); }
   };
 
+  const allClassrooms = useMemo(() => {
+    const set = new Set<string>();
+    assignments.forEach(a => { if (a.classroom_name) set.add(a.classroom_name); });
+    return Array.from(set).sort();
+  }, [assignments]);
+
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
   const colSpan = audience === 'student' ? 9 : 8;
-  const activeFilterCount = [statusFilter, typeFilter].filter(Boolean).length;
+  const activeFilterCount = [statusFilter, typeFilter, classroomFilter, secureFilter].filter(Boolean).length;
 
   return (
     <>
@@ -546,7 +556,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => { setStatusFilter(''); setTypeFilter(''); }}
+                      onClick={() => { setStatusFilter(''); setTypeFilter(''); setClassroomFilter(''); setSecureFilter(''); }}
                       className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
@@ -554,41 +564,68 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
-                  <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
-                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                      <SelectValue placeholder="All statuses" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                      <SelectItem value="all" className="cursor-pointer text-xs">All statuses</SelectItem>
-                      <SelectItem value="pending" className="cursor-pointer text-xs">Pending</SelectItem>
-                      <SelectItem value="submitted" className="cursor-pointer text-xs">Submitted</SelectItem>
-                      <SelectItem value="approved" className="cursor-pointer text-xs">Approved</SelectItem>
-                      <SelectItem value="rejected" className="cursor-pointer text-xs">Rejected</SelectItem>
-                      <SelectItem value="overdue" className="cursor-pointer text-xs">Overdue</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {audience === 'employee' && (
+                <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Type</label>
-                    <Select value={typeFilter || 'all'} onValueChange={(v) => setTypeFilter(v === 'all' ? '' : v)}>
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                    <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
                       <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                        <SelectValue placeholder="All types" />
+                        <SelectValue placeholder="All statuses" />
                       </SelectTrigger>
                       <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all" className="cursor-pointer text-xs">All types</SelectItem>
-                        <SelectItem value="employee" className="cursor-pointer text-xs">Teacher</SelectItem>
-                        <SelectItem value="vendor" className="cursor-pointer text-xs">Vendor</SelectItem>
-                        <SelectItem value="admin" className="cursor-pointer text-xs">Admin</SelectItem>
-                        <SelectItem value="super_admin" className="cursor-pointer text-xs">SuperAdmin</SelectItem>
-                        <SelectItem value="owner" className="cursor-pointer text-xs">Owner</SelectItem>
+                        <SelectItem value="all" className="cursor-pointer text-xs">All statuses</SelectItem>
+                        <SelectItem value="pending" className="cursor-pointer text-xs">Pending</SelectItem>
+                        <SelectItem value="submitted" className="cursor-pointer text-xs">Submitted</SelectItem>
+                        <SelectItem value="approved" className="cursor-pointer text-xs">Approved</SelectItem>
+                        <SelectItem value="rejected" className="cursor-pointer text-xs">Rejected</SelectItem>
+                        <SelectItem value="overdue" className="cursor-pointer text-xs">Overdue</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                )}
+                  {audience === 'employee' && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Role</label>
+                      <Select value={typeFilter || 'all'} onValueChange={(v) => setTypeFilter(v === 'all' ? '' : v)}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                          <SelectItem value="employee" className="cursor-pointer text-xs">Teacher</SelectItem>
+                          <SelectItem value="vendor" className="cursor-pointer text-xs">Vendor</SelectItem>
+                          <SelectItem value="admin" className="cursor-pointer text-xs">Admin</SelectItem>
+                          <SelectItem value="super_admin" className="cursor-pointer text-xs">SuperAdmin</SelectItem>
+                          <SelectItem value="owner" className="cursor-pointer text-xs">Owner</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {audience === 'student' && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Classroom</label>
+                      <Select value={classroomFilter || 'all'} onValueChange={(v) => { setClassroomFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All classrooms" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All classrooms</SelectItem>
+                          {allClassrooms.map(c => <SelectItem key={c} value={c} className="cursor-pointer text-xs">{c}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                    <Select value={secureFilter || 'all'} onValueChange={(v) => { setSecureFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
+                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
             )}
@@ -654,7 +691,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     <>
                       <th className="p-4 font-bold">Name</th>
                       <th className="p-4 font-bold">Email</th>
-                      <th className="p-4 font-bold">Type</th>
+                      <th className="p-4 font-bold">Role</th>
                     </>
                   )}
                   <th className="p-4 font-bold">Status</th>
