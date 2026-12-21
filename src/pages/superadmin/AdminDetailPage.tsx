@@ -20,7 +20,7 @@ import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, type DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry, bulkSecureDocumentAssignments } from '../../services/api/documentRequests';
 import { OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 
@@ -119,6 +119,8 @@ export function AdminDetailPage() {
 
   const [securingForm, setSecuringForm] = useState<{ id: string; name: string; currentIsSecure: boolean; targetValue: boolean } | null>(null);
   const [isUpdatingSecure, setIsUpdatingSecure] = useState(false);
+  const [securingDoc, setSecuringDoc] = useState<{ id: string; name: string; targetValue: boolean } | null>(null);
+  const [isUpdatingDocSecure, setIsUpdatingDocSecure] = useState(false);
 
   const handleRevokeAssignment = async () => {
     if (!assignmentToRevoke || !revokeAssignmentReason.trim()) return;
@@ -151,6 +153,18 @@ export function AdminDetailPage() {
       showToast('success', `Form marked as ${newValue ? 'Secure' : 'Not Secure'}`);
     } catch { showToast('error', 'Failed to update secure status'); }
     finally { setIsUpdatingSecure(false); }
+  };
+
+  const handleDocSecureUpdate = async (newValue: boolean) => {
+    if (!securingDoc) return;
+    setIsUpdatingDocSecure(true);
+    try {
+      await bulkSecureDocumentAssignments([securingDoc.id], schoolId, newValue);
+      setEmployeeDocs(prev => prev.map(d => d.id === securingDoc.id ? { ...d, is_secure: newValue } : d));
+      setSecuringDoc(null);
+      showToast('success', `Document marked as ${newValue ? 'Secure' : 'Not Secure'}`);
+    } catch { showToast('error', 'Failed to update secure status'); }
+    finally { setIsUpdatingDocSecure(false); }
   };
 
   const handleUploadOfferPdf = async (file: File) => {
@@ -898,6 +912,15 @@ export function AdminDetailPage() {
                                   {doc.status === 'submitted' ? 'Pending Approval' : doc.status === 'manually_uploaded' ? 'Uploaded' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                 </span>
                                 {doc.document_expires_on && <span className="text-[10px] text-slate-400">Exp {new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>}
+                                {isSuperAdminOrOwner ? (
+                                  <button onClick={() => setSecuringDoc({ id: doc.id, name: doc.document_name, targetValue: !doc.is_secure })} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer hover:opacity-80 ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                ) : (
+                                  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+                                  </span>
+                                )}
                               </div>
                               {doc.approved_form_name && <div className="text-[10px] text-slate-400 mt-0.5 truncate">{doc.approved_form_name}</div>}
                             </div>
@@ -933,6 +956,7 @@ export function AdminDetailPage() {
                               <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Document</th>
                               <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Status</th>
                               <th className="text-left text-xs font-bold text-slate-500 px-4 py-3 whitespace-nowrap">Expiry</th>
+                              <th className="text-left text-xs font-bold text-slate-500 px-4 py-3">Secure</th>
                               <th className="text-right text-xs font-bold text-slate-500 px-4 py-3">Actions</th>
                             </tr>
                           </thead>
@@ -954,6 +978,17 @@ export function AdminDetailPage() {
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 font-medium whitespace-nowrap">
                                   {doc.document_expires_on ? new Date(doc.document_expires_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—'}
+                                </td>
+                                <td className="px-4 py-3">
+                                  {isSuperAdminOrOwner ? (
+                                    <button onClick={() => setSecuringDoc({ id: doc.id, name: doc.document_name, targetValue: !doc.is_secure })} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer hover:opacity-80 ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
+                                      <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+                                    </button>
+                                  ) : (
+                                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
+                                      <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-1 justify-end">
@@ -1314,6 +1349,35 @@ export function AdminDetailPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!securingDoc} onOpenChange={open => { if (!open && !isUpdatingDocSecure) setSecuringDoc(null); }}>
+        <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
+          <DialogTitle className="text-base font-bold text-slate-900 mb-2">
+            {securingDoc?.targetValue ? 'Mark as Secure' : 'Mark as Not Secure'}
+          </DialogTitle>
+          <p className="text-sm text-slate-600 mb-6">
+            {securingDoc?.targetValue
+              ? <>This will mark <strong>{securingDoc?.name}</strong> as confidential.</>
+              : <>This will remove the confidential marking from <strong>{securingDoc?.name}</strong>.</>
+            }
+          </p>
+          <div className="flex items-center justify-end gap-3">
+            <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-medium" onClick={() => setSecuringDoc(null)} disabled={isUpdatingDocSecure}>
+              Cancel
+            </Button>
+            <button
+              onClick={() => void handleDocSecureUpdate(securingDoc!.targetValue)}
+              disabled={isUpdatingDocSecure}
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold text-white transition-colors disabled:opacity-70 ${securingDoc?.targetValue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#0F2D52] hover:bg-[#1E4B83]'}`}
+            >
+              {isUpdatingDocSecure
+                ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> Loading...</>
+                : securingDoc?.targetValue ? 'Mark Secure' : 'Mark Not Secure'
+              }
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!securingForm} onOpenChange={open => { if (!open && !isUpdatingSecure) setSecuringForm(null); }}>
         <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
