@@ -382,7 +382,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'staff-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
-  const colSpan = audience === 'student' ? 7 : 6;
+  const colSpan = audience === 'student' ? 8 : 7;
   const activeFilterCount = [statusFilter, typeFilter, classroomFilter].filter(Boolean).length;
 
   return (
@@ -731,6 +731,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </>
                     )}
                     <th className="p-4 font-bold">Status</th>
+                    <th className="p-4 font-bold">Secure</th>
                     <th className="p-4" />
                   </tr>
                 </thead>
@@ -788,22 +789,24 @@ export function FormAssignmentsDetail({ audience }: Props) {
                             {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                           </span>
                         </td>
+                        <td className="p-4" onClick={e => e.stopPropagation()}>
+                          {isSuperAdminOrOwner ? (
+                            <button
+                              type="button"
+                              onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure }); }}
+                              title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                            >
+                              <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
+                            </button>
+                          ) : item.isSecure ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                              <ShieldCheck className="h-3 w-3" />Secure
+                            </span>
+                          ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
+                        </td>
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            {isSuperAdminOrOwner ? (
-                              <button
-                                type="button"
-                                onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure }); }}
-                                title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                              >
-                                <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
-                              </button>
-                            ) : item.isSecure ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
-                                <ShieldCheck className="h-3 w-3" />Secure
-                              </span>
-                            ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
                             {canRevoke && (
                               <button
                                 type="button"
