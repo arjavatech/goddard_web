@@ -271,7 +271,8 @@ export async function fetchParentDetails(schoolId: string): Promise<{ activePare
           due_date: form.due_date || null,
           manual_pdf_uploaded_at: form.manual_pdf_uploaded_at || null,
           form_academic_year: form.form_academic_year || null,
-          approved_form_name: form.approved_form_name || null
+          approved_form_name: form.approved_form_name || null,
+          is_secure: form.is_secure ?? false
         }))
       }))
     });
@@ -381,7 +382,8 @@ export async function fetchSingleParent(parentId: string, schoolId: string): Pro
           created_at: form.created_at || null,
           manual_pdf_uploaded_at: form.manual_pdf_uploaded_at || null,
           form_academic_year: form.form_academic_year || null,
-          approved_form_name: form.approved_form_name || null
+          approved_form_name: form.approved_form_name || null,
+          is_secure: form.is_secure ?? false
         }))
       }))
     };
