@@ -63,6 +63,7 @@ export type ParentDetail = {
       assigned_at?: string | null;
       due_date?: string | null;
       manual_pdf_uploaded_at?: string | null;
+      is_secure?: boolean;
     }[];
   }[];
 };
@@ -1539,7 +1540,8 @@ export async function fetchDueForms(schoolId: string): Promise<DueForm[]> {
               parentEmail: combinedParentEmail,
               dueDate: dueDateString,
               status,
-              assignedDate: form.assigned_at || new Date().toISOString().split('T')[0]
+              assignedDate: form.assigned_at || new Date().toISOString().split('T')[0],
+              isSecure: form.is_secure ?? false,
             });
           }
         });
