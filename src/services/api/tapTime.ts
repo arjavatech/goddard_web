@@ -17,7 +17,8 @@ async function tapTimeFetch<T>(path: string, schema: z.ZodType<T>, init: Request
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const taptimeToken = getImpersonationToken() ? getImpersonationTapTimeToken() : null;
-    const token = taptimeToken ?? await getAuthToken();
+    const supabaseToken = (await supabase?.auth.getSession())?.data?.session?.access_token ?? null;
+    const token = taptimeToken ?? supabaseToken ?? await getAuthToken();
 
     const response = await fetch(`${tapTimeBaseUrl}/v1/integrations${path}`, {
       ...init,
