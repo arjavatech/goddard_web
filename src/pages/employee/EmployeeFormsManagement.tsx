@@ -515,7 +515,7 @@ export function EmployeeFormsManagement() {
                 </TabsList>
               </Tabs>
 
-              {/* Search + Sort */}
+              {/* Search + Filter + Sort */}
               <div className="flex items-center gap-2 mb-3">
                 <div className="relative flex-1 min-w-0">
                   <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
@@ -526,6 +526,17 @@ export function EmployeeFormsManagement() {
                     onChange={e => setSearchQuery(e.target.value)}
                   />
                 </div>
+                <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
+                  <SelectTrigger className="h-10 w-[160px] rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                    <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
+                    <SelectItem value="active" className="cursor-pointer text-xs">Active</SelectItem>
+                    <SelectItem value="inactive" className="cursor-pointer text-xs">Inactive</SelectItem>
+                    <SelectItem value="school_default" className="cursor-pointer text-xs">Default</SelectItem>
+                  </SelectContent>
+                </Select>
                 <SortDropdown
                   currentSortBy={sortBy}
                   currentSortOrder={sortOrder}
@@ -534,19 +545,6 @@ export function EmployeeFormsManagement() {
                   onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
                 />
               </div>
-
-              {/* Status Filter */}
-              <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
-                <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                  <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
-                  <SelectItem value="active" className="cursor-pointer text-xs">Active</SelectItem>
-                  <SelectItem value="inactive" className="cursor-pointer text-xs">Inactive</SelectItem>
-                  <SelectItem value="school_default" className="cursor-pointer text-xs">Default</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
             {/* Data Grid */}

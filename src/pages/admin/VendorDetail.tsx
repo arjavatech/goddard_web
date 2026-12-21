@@ -76,6 +76,7 @@ export function VendorDetail() {
   const [activeTab, setActiveTab] = useState('forms');
   const [formsSearch, setFormsSearch] = useState('');
   const [formsStatusFilter, setFormsStatusFilter] = useState<string[]>([]);
+  const [formsSecureFilter, setFormsSecureFilter] = useState('');
   const [showFormsFilters, setShowFormsFilters] = useState(false);
   const [formsSortBy, setFormsSortBy] = useState('assignedOn');
   const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -83,7 +84,7 @@ export function VendorDetail() {
   const [formsPerPage, setFormsPerPage] = useState(10);
   const [docsSearch, setDocsSearch] = useState('');
   const [docsStatusFilter, setDocsStatusFilter] = useState<string[]>([]);
-  const [docsDocNameFilter, setDocsDocNameFilter] = useState<string[]>([]);
+  const [docsSecureFilter, setDocsSecureFilter] = useState('');
   const [showDocsFilters, setShowDocsFilters] = useState(false);
   const [docsSortBy, setDocsSortBy] = useState('document_name');
   const [docsSortOrder, setDocsSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -190,6 +191,7 @@ export function VendorDetail() {
     let list = assignments.filter(form => {
       if (formsSearch && !form.formTitle.toLowerCase().includes(formsSearch.toLowerCase())) return false;
       if (formsStatusFilter.length > 0 && !formsStatusFilter.includes(normalizeFormStatus(form.status))) return false;
+      if (formsSecureFilter) { if (formsSecureFilter === 'secure' ? !(form.isSecure ?? false) : (form.isSecure ?? false)) return false; }
       return true;
     });
     list = [...list].sort((a, b) => {
@@ -200,7 +202,7 @@ export function VendorDetail() {
       return formsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [assignments, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder]);
+  }, [assignments, formsSearch, formsStatusFilter, formsSecureFilter, formsSortBy, formsSortOrder]);
 
   const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
   const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
@@ -209,7 +211,7 @@ export function VendorDetail() {
     let list = vendorDocs.filter(doc => {
       if (docsSearch && !doc.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
       if (docsStatusFilter.length > 0 && !docsStatusFilter.includes(doc.status)) return false;
-      if (docsDocNameFilter.length > 0 && !docsDocNameFilter.includes(doc.document_name)) return false;
+      if (docsSecureFilter) { if (docsSecureFilter === 'secure' ? !doc.is_secure : doc.is_secure) return false; }
       return true;
     });
     list = [...list].sort((a, b) => {
@@ -219,16 +221,15 @@ export function VendorDetail() {
       return docsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [vendorDocs, docsSearch, docsStatusFilter, docsDocNameFilter, docsSortBy, docsSortOrder]);
+  }, [vendorDocs, docsSearch, docsStatusFilter, docsSecureFilter, docsSortBy, docsSortOrder]);
 
   const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
   const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
 
-  const allDocNames = useMemo(() => [...new Set(vendorDocs.map(d => d.document_name).filter(Boolean))].sort(), [vendorDocs]);
-  const formsActiveFilterCount = formsStatusFilter.length > 0 ? 1 : 0;
-  const docsActiveFilterCount = [docsStatusFilter, docsDocNameFilter].filter(a => a.length > 0).length;
-  const clearFormsFilters = () => { setFormsStatusFilter([]); };
-  const clearDocsFilters = () => { setDocsStatusFilter([]); setDocsDocNameFilter([]); };
+  const formsActiveFilterCount = (formsStatusFilter.length > 0 ? 1 : 0) + (formsSecureFilter ? 1 : 0);
+  const docsActiveFilterCount = (docsStatusFilter.length > 0 ? 1 : 0) + (docsSecureFilter ? 1 : 0);
+  const clearFormsFilters = () => { setFormsStatusFilter([]); setFormsSecureFilter(''); };
+  const clearDocsFilters = () => { setDocsStatusFilter([]); setDocsSecureFilter(''); };
 
   const totalForms = assignments.length;
   const approvedForms = assignments.filter(f => normalizeFormStatus(f.status) === 'Approved').length;
@@ -580,6 +581,17 @@ export function VendorDetail() {
                           <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                           <MultiSelectDropdown value={formsStatusFilter} onValueChange={values => { setFormsStatusFilter(values); setFormsPage(1); }} options={['Approved', 'Submitted', 'Needs Revision', 'In Progress', 'Draft']} placeholder="Select statuses" />
                         </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                          <Select value={formsSecureFilter || 'all'} onValueChange={v => { setFormsSecureFilter(v === 'all' ? '' : v); setFormsPage(1); }}>
+                            <SelectTrigger className="w-full h-9 rounded-xl border-slate-200 text-xs font-semibold bg-white"><SelectValue placeholder="All" /></SelectTrigger>
+                            <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                              <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                              <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                              <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -792,8 +804,15 @@ export function VendorDetail() {
                           <MultiSelectDropdown value={docsStatusFilter} onValueChange={values => { setDocsStatusFilter(values); setDocsPage(1); }} options={['pending', 'submitted', 'approved', 'rejected', 'manually_uploaded']} placeholder="Select statuses" />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Document</label>
-                          <MultiSelectDropdown value={docsDocNameFilter} onValueChange={values => { setDocsDocNameFilter(values); setDocsPage(1); }} options={allDocNames} placeholder="Select documents" />
+                          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                          <Select value={docsSecureFilter || 'all'} onValueChange={v => { setDocsSecureFilter(v === 'all' ? '' : v); setDocsPage(1); }}>
+                            <SelectTrigger className="w-full h-9 rounded-xl border-slate-200 text-xs font-semibold bg-white"><SelectValue placeholder="All" /></SelectTrigger>
+                            <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                              <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                              <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                              <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
                     </div>

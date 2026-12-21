@@ -132,6 +132,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [secureFilter, setSecureFilter] = useState('');
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [itemsPerPage, setItemsPerPage] = usePageSize(`form-assignments-${audience}`, 10);
@@ -206,8 +207,9 @@ export function FormAssignmentsDetail({ audience }: Props) {
     if (statusFilter) result = result.filter(r => r.status === statusFilter);
     if (typeFilter && audience === 'employee') result = result.filter(r => r.assigneeType === typeFilter);
     if (classroomFilter && audience === 'student') result = result.filter(r => r.classroom === classroomFilter);
+    if (secureFilter) result = result.filter(r => secureFilter === 'secure' ? r.isSecure : !r.isSecure);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
-  }, [rows, search, statusFilter, typeFilter, classroomFilter, sortBy, sortOrder, audience]);
+  }, [rows, search, statusFilter, typeFilter, classroomFilter, secureFilter, sortBy, sortOrder, audience]);
 
   const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({ data: filtered, itemsPerPage });
 
@@ -383,7 +385,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'staff-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
   const colSpan = audience === 'student' ? 8 : 7;
-  const activeFilterCount = [statusFilter, typeFilter, classroomFilter].filter(Boolean).length;
+  const activeFilterCount = [statusFilter, typeFilter, classroomFilter, secureFilter].filter(Boolean).length;
 
   return (
     <>
@@ -603,7 +605,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => { setStatusFilter(''); setTypeFilter(''); setClassroomFilter(''); }}
+                      onClick={() => { setStatusFilter(''); setTypeFilter(''); setClassroomFilter(''); setSecureFilter(''); }}
                       className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
@@ -611,7 +613,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className={`grid gap-3 ${audience === 'student' && classrooms.length > 0 ? 'grid-cols-2' : 'grid-cols-2'}`}>
+                <div className={`grid gap-3 ${(audience === 'student' && classrooms.length > 0) || audience === 'employee' ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                     <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
@@ -662,6 +664,19 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </Select>
                     </div>
                   )}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                    <Select value={secureFilter || 'all'} onValueChange={(v) => setSecureFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
             )}

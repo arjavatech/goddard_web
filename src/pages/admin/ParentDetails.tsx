@@ -126,6 +126,7 @@ export function ParentDetails() {
   const [activeTab, setActiveTab] = useState('forms');
   const [formsSearch, setFormsSearch] = useState('');
   const [formsStatusFilter, setFormsStatusFilter] = useState('all');
+  const [formsSecureFilter, setFormsSecureFilter] = useState('all');
   const [formsSortBy, setFormsSortBy] = useState('title');
   const [formsSortOrder, setFormsSortOrder] = useState<'asc'|'desc'>('asc');
   const [formsPage, setFormsPage] = useState(1);
@@ -133,6 +134,7 @@ export function ParentDetails() {
   const [formsView, setFormsView] = useState<'table'|'card'>('table');
   const [docsSearch, setDocsSearch] = useState('');
   const [docsStatusFilter, setDocsStatusFilter] = useState('all');
+  const [docsSecureFilter, setDocsSecureFilter] = useState('all');
   const [docsSortBy, setDocsSortBy] = useState('document_name');
   const [docsSortOrder, setDocsSortOrder] = useState<'asc'|'desc'>('asc');
   const [docsPage, setDocsPage] = useState(1);
@@ -429,6 +431,7 @@ export function ParentDetails() {
         const ns = normalizeFormStatus(f.status).toLowerCase();
         if (ns !== formsStatusFilter) return false;
       }
+      if (formsSecureFilter !== 'all') { const secure = formsSecureFilter === 'secure'; if ((f.isSecure ?? false) !== secure) return false; }
       if (selectedYear !== 'all' && f.formAcademicYear && f.formAcademicYear !== selectedYear) return false;
       return true;
     });
@@ -440,7 +443,7 @@ export function ParentDetails() {
       return formsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [rawForms, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder, selectedYear]);
+  }, [rawForms, formsSearch, formsStatusFilter, formsSecureFilter, formsSortBy, formsSortOrder, selectedYear]);
 
   const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
   const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
@@ -449,6 +452,7 @@ export function ParentDetails() {
     let list = rawDocs.filter(d => {
       if (docsSearch && !d.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
       if (docsStatusFilter !== 'all' && d.status !== docsStatusFilter) return false;
+      if (docsSecureFilter !== 'all') { const secure = docsSecureFilter === 'secure'; if ((d.is_secure ?? false) !== secure) return false; }
       if (selectedYear !== 'all' && d.form_academic_year && d.form_academic_year !== selectedYear) return false;
       return true;
     });
@@ -459,7 +463,7 @@ export function ParentDetails() {
       return docsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [rawDocs, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder, selectedYear]);
+  }, [rawDocs, docsSearch, docsStatusFilter, docsSecureFilter, docsSortBy, docsSortOrder, selectedYear]);
 
   const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
   const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
@@ -1168,6 +1172,16 @@ export function ParentDetails() {
                             <SelectItem value="needs revision">Needs Revision</SelectItem>
                           </SelectContent>
                         </Select>
+                        <Select value={formsSecureFilter} onValueChange={v => { setFormsSecureFilter(v); setFormsPage(1); }}>
+                          <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[130px]">
+                            <SelectValue placeholder="All" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                            <SelectItem value="all">All</SelectItem>
+                            <SelectItem value="secure">Secure</SelectItem>
+                            <SelectItem value="not_secure">Not Secure</SelectItem>
+                          </SelectContent>
+                        </Select>
                         {availableAcademicYears.length > 0 && (
                           <Select value={selectedYear} onValueChange={v => { setSelectedYear(v); setFormsPage(1); }}>
                             <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[140px]">
@@ -1541,6 +1555,16 @@ export function ParentDetails() {
                         <SelectItem value="approved">Approved</SelectItem>
                         <SelectItem value="rejected">Rejected</SelectItem>
                         <SelectItem value="overdue">Overdue</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={docsSecureFilter} onValueChange={v => { setDocsSecureFilter(v); setDocsPage(1); }}>
+                      <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[130px]">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all">All</SelectItem>
+                        <SelectItem value="secure">Secure</SelectItem>
+                        <SelectItem value="not_secure">Not Secure</SelectItem>
                       </SelectContent>
                     </Select>
                     {availableAcademicYears.length > 0 && (

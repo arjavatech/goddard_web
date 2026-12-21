@@ -713,6 +713,19 @@ export function FormsManagement() {
                         onChange={e => setSearchQuery(e.target.value)}
                       />
                     </div>
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger className="h-10 w-[160px] rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="Filter by status" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
+                        {statuses.map(status => (
+                          <SelectItem key={status} value={status} className="cursor-pointer text-xs">
+                            {getStatusDisplayName(status)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <SortDropdown
                       currentSortBy={sortBy}
                       currentSortOrder={sortOrder}
@@ -721,20 +734,6 @@ export function FormsManagement() {
                       onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
                     />
                   </div>
-
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                      <SelectValue placeholder="Filter by status" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                      <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
-                      {statuses.map(status => (
-                        <SelectItem key={status} value={status} className="cursor-pointer text-xs">
-                          {getStatusDisplayName(status)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
 
                 {/* Data Grid */}
