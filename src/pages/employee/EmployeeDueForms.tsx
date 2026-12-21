@@ -791,15 +791,6 @@ export function EmployeeDueForms() {
               </DropdownMenu>
               {selectedForms.length > 0 && (
                 <>
-                  {hasSecureInSelection && (
-                    <span className="text-xs text-rose-600 font-medium">Selection contains secure items — only SuperAdmin can review these</span>
-                  )}
-                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkApproveLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} title={reviewableSelectedCount === 0 ? 'No selected forms have a submission yet' : undefined} onClick={() => void handleBulkApprove()}>
-                    {bulkApproveLoading ? 'Approving...' : `Approve (${selectedForms.length})`}
-                  </Button>
-                  <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white h-10 sm:h-11 text-xs font-bold" disabled={bulkRejectLoading || reviewableSelectedCount < selectedForms.length || hasSecureInSelection} onClick={() => setBulkRejectOpen(true)}>
-                    Reject ({selectedForms.length})
-                  </Button>
                   {isSuperAdminOrOwner && (
                     <>
                       <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 h-10 sm:h-11 text-xs font-bold"
