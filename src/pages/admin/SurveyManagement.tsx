@@ -180,8 +180,8 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
   };
 
   // Stats
-  const totalSurveys = surveys.filter(s => !s.is_template).length;
-  const activeSurveys = surveys.filter(s => s.status === 'published' && !s.is_template).length;
+  const totalSurveys = surveys.length;
+  const activeSurveys = surveys.filter(s => s.status === 'published').length;
   const totalResponses = surveys.reduce((acc, s) => acc + s.total_responded, 0);
   const avgRate = surveys.filter(s => s.total_targeted > 0).reduce((acc, s, _, arr) => {
     return acc + responseRate(s) / arr.length;
