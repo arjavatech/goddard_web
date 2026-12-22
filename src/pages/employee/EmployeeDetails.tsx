@@ -1064,53 +1064,143 @@ export function EmployeeDetails() {
                   onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadOfferPdf(f); }}
                 />
                 {!offerLetter ? (
-                  <div className="flex items-center justify-between py-2">
-                    <p className="text-xs text-slate-400">No offer letter yet.</p>
+                  <div className="flex flex-col items-center justify-center py-8 text-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center">
+                      <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-700">No offer letter on file</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Create an offer letter or upload a signed PDF directly.</p>
+                    </div>
                     {isAdminOrSuperAdmin && (
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 mt-1">
                         <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()} disabled={isUploadingOfferPdf} className="h-7 rounded-lg text-xs px-3">
                           {isUploadingOfferPdf ? 'Uploading…' : 'Upload PDF'}
                         </Button>
-                        <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Create Offer Letter</Button>
+                        <Button size="sm" onClick={() => setIsCreatingOffer(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">
+                          Create Offer Letter
+                        </Button>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                      {offerLetter.customFields && Object.entries(offerLetter.customFields).map(([key, value]) => {
-                        const field = offerLetterFields?.find((f: any) => f.filloutParam === key);
-                        const label = field?.label ?? key;
-                        return <div key={key}><span className="text-slate-400">{label}: </span><span className="text-slate-700 font-medium">{String(value)}</span></div>;
-                      })}
-                      {offerLetter.sentAt && <div><span className="text-slate-400">Sent: </span><span className="text-slate-700 font-medium">{new Date(offerLetter.sentAt).toLocaleDateString()}</span></div>}
+                  <div className="space-y-4">
+                    {/* STATUS */}
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Status</p>
+                      <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                        <div className="flex items-start gap-3">
+                          <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center ${
+                            (offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'bg-emerald-100' :
+                            offerLetter.status === 'rejected' ? 'bg-red-100' :
+                            (offerLetter.status === 'offer_accepted' || offerLetter.status === 'employee_signed') ? 'bg-blue-100' :
+                            (offerLetter.status === 'offer_sent' || offerLetter.status === 'viewed') ? 'bg-amber-100' :
+                            'bg-slate-200'
+                          }`}>
+                            {(offerLetter.status === 'approved' || offerLetter.status === 'active') && (
+                              <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                            )}
+                            {offerLetter.status === 'rejected' && (
+                              <svg className="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                            )}
+                            {(offerLetter.status === 'offer_accepted' || offerLetter.status === 'employee_signed') && (
+                              <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                            )}
+                            {(offerLetter.status === 'offer_sent' || offerLetter.status === 'viewed') && (
+                              <svg className="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" /></svg>
+                            )}
+                            {offerLetter.status === 'draft' && (
+                              <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-slate-800">
+                              {(offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'Offer Letter Active' :
+                               offerLetter.status === 'rejected' ? 'Offer Rejected' :
+                               (offerLetter.status === 'offer_accepted' || offerLetter.status === 'employee_signed') ? 'Awaiting Approval' :
+                               offerLetter.status === 'viewed' ? 'Viewed by Employee' :
+                               offerLetter.status === 'offer_sent' ? 'Offer Sent' : 'Draft'}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {(offerLetter.status === 'approved' || offerLetter.status === 'active') ? 'The offer has been approved and is active.' :
+                               offerLetter.status === 'rejected' ? 'The offer was rejected.' :
+                               (offerLetter.status === 'offer_accepted' || offerLetter.status === 'employee_signed') ? 'Employee accepted. Review and approve or reject.' :
+                               offerLetter.status === 'viewed' ? 'Employee has viewed the offer.' :
+                               offerLetter.status === 'offer_sent' ? 'Waiting for the employee to respond.' : 'Not yet sent to the employee.'}
+                            </p>
+                          </div>
+                        </div>
+                        {isAdminOrSuperAdmin && (
+                          <div className="flex gap-2 mt-3 pt-3 flex-wrap border-t border-slate-200">
+                            {(offerLetter.status === 'draft' || offerLetter.status === 'offer_sent') && (
+                              <Button size="sm" variant="outline" onClick={() => setOfferEditOpen(true)} className="h-7 rounded-lg text-xs px-3">Edit</Button>
+                            )}
+                            {offerLetter.status === 'draft' && (
+                              <Button size="sm" onClick={() => setOfferSendConfirmOpen(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Send</Button>
+                            )}
+                            {offerLetter.status === 'offer_sent' && (
+                              <Button size="sm" variant="outline" onClick={async () => {
+                                try { await OfferLetterService.resendOfferLetter(offerLetter.employeeId, schoolId); showToast('success', 'Offer letter resent'); }
+                                catch (err: any) { showToast('error', err.message || 'Failed to resend'); }
+                              }} className="h-7 rounded-lg text-xs px-3">Resend</Button>
+                            )}
+                            {offerLetter.status === 'offer_accepted' && (
+                              <>
+                                <Button size="sm" onClick={() => setOfferReviewDialog({ action: 'approve' })} className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3">Approve</Button>
+                                <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
+                              </>
+                            )}
+                            <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()} disabled={isUploadingOfferPdf} className="h-7 rounded-lg text-xs px-3">
+                              {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    {isAdminOrSuperAdmin && (
-                      <div className="flex gap-2 mt-3 flex-wrap">
-                        {(offerLetter.status === 'draft' || offerLetter.status === 'offer_sent') && (
-                          <Button size="sm" variant="outline" onClick={() => setOfferEditOpen(true)} className="h-7 rounded-lg text-xs px-3">Edit</Button>
-                        )}
-                        {offerLetter.status === 'draft' && (
-                          <Button size="sm" onClick={() => setOfferSendConfirmOpen(true)} className="h-7 rounded-lg bg-[#0F2D52] hover:bg-[#1c477c] text-white text-xs px-3">Send</Button>
-                        )}
-                        {offerLetter.status === 'offer_sent' && (
-                          <Button size="sm" variant="outline" onClick={async () => {
-                            try { await OfferLetterService.resendOfferLetter(offerLetter.employeeId, schoolId); showToast('success', 'Offer letter resent'); }
-                            catch (err: any) { showToast('error', err.message || 'Failed to resend'); }
-                          }} className="h-7 rounded-lg text-xs px-3">Resend</Button>
-                        )}
-                        {offerLetter.status === 'offer_accepted' && (
-                          <>
-                            <Button size="sm" onClick={() => setOfferReviewDialog({ action: 'approve' })} className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3">Approve</Button>
-                            <Button size="sm" variant="outline" onClick={() => { setOfferReviewDialog({ action: 'reject' }); setOfferRejectionReason(''); }} className="h-7 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs px-3">Reject</Button>
-                          </>
-                        )}
-                        <Button size="sm" variant="outline" onClick={() => offerPdfInputRef.current?.click()} disabled={isUploadingOfferPdf} className="h-7 rounded-lg text-xs px-3">
-                          {isUploadingOfferPdf ? 'Uploading…' : offerLetter.isManuallyUploaded ? 'Replace PDF' : 'Upload PDF'}
-                        </Button>
-                        {offerLetter.isManuallyUploaded && (
-                          <Button size="sm" variant="outline" onClick={handleViewOfferPdf} className="h-7 rounded-lg text-xs px-3">View PDF</Button>
-                        )}
+
+                    {/* OFFER DETAILS */}
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Offer Details</p>
+                      <div className="rounded-xl border border-slate-100 divide-y divide-slate-100">
+                        {[
+                          ...(offerLetter.customFields
+                            ? Object.entries(offerLetter.customFields).map(([key, value]) => {
+                                const field = offerLetterFields?.find((f: any) => f.filloutParam === key);
+                                return { label: field?.label ?? key, value: String(value) };
+                              })
+                            : []),
+                          ...(offerLetter.sentAt
+                            ? [{ label: 'Sent', value: new Date(offerLetter.sentAt).toLocaleDateString() }]
+                            : []),
+                        ].reduce<{ label: string; value: string }[][]>((acc, item, idx) => {
+                          if (idx % 2 === 0) acc.push([item]);
+                          else acc[acc.length - 1].push(item);
+                          return acc;
+                        }, []).map((pair, i) => (
+                          <div key={i} className="grid grid-cols-2 divide-x divide-slate-100">
+                            {pair.map(({ label, value }) => (
+                              <div key={label} className="px-4 py-3">
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{label}</p>
+                                <p className="text-sm font-semibold text-slate-800 mt-0.5">{value}</p>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* SIGNED PDF — only shown when a PDF has been uploaded */}
+                    {isAdminOrSuperAdmin && offerLetter.isManuallyUploaded && (
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Signed PDF</p>
+                        <div className="rounded-xl border border-slate-100 px-4 py-3 flex items-center justify-between gap-3">
+                          <p className="text-sm text-slate-500">Signed copy uploaded</p>
+                          <div className="flex gap-1.5 flex-shrink-0">
+                            <Button size="sm" variant="outline" onClick={handleViewOfferPdf} className="h-7 rounded-lg text-xs px-3">View</Button>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>

@@ -473,7 +473,8 @@ export function DueForms() {
   const handleBulkApprove = async () => {
     const reviewableForms = dueForms.filter(f =>
       selectedForms.includes(f.id) &&
-      !(['pending', 'overdue'] as string[]).includes(f.status as string)
+      !(['pending', 'overdue'] as string[]).includes(f.status as string) &&
+      !(f.isSecure && !isSuperAdminOrOwner)
     );
     const assignmentIds = reviewableForms.map(f => f.studentFormAssignmentId).filter((id): id is string => Boolean(id));
     if (!schoolId || !assignmentIds.length) { showToast('error', 'No submitted forms selected'); return; }
@@ -1149,11 +1150,13 @@ export function DueForms() {
                                   <Button
                                     size="sm"
                                     variant="outline"
+                                    disabled={form.isSecure && !isSuperAdminOrOwner}
+                                    title={form.isSecure && !isSuperAdminOrOwner ? 'Restricted — confidential form' : undefined}
                                     onClick={() => {
                                       setSelectedFormForUpload(form);
                                       setIsManualUploadOpen(true);
                                     }}
-                                    className="h-8 px-3 text-xs rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all duration-200 font-bold"
+                                    className={`h-8 px-3 text-xs rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all duration-200 font-bold${form.isSecure && !isSuperAdminOrOwner ? ' opacity-40 cursor-not-allowed' : ''}`}
                                   >
                                     <Upload className="h-3.5 w-3.5 mr-1" />
                                     <span>Upload PDF</span>
