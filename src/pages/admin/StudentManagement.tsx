@@ -593,6 +593,7 @@ export function StudentManagement() {
       cell: (student) => (
         <div className="min-w-0 space-y-1.5">
           <div>
+            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Primary</p>
             <div className="flex items-center gap-1.5 flex-wrap">
               <Link to={`/admin/parents/${student.parent.id}`} state={{ fromStudents: true }} className="text-[#1a6fc4] hover:text-[#0F2D52] font-semibold hover:underline transition-colors truncate text-sm">
                 {student.parent.name}
@@ -610,6 +611,7 @@ export function StudentManagement() {
           </div>
           {student.secondaryParent && (
             <div className="border-t border-slate-100 pt-1.5">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Secondary</p>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <Link to={`/admin/parents/${student.secondaryParent.id}`} state={{ fromStudents: true }} className="text-[#1a6fc4] hover:text-[#0F2D52] font-semibold hover:underline transition-colors truncate text-xs">
                   {student.secondaryParent.name}
@@ -1335,6 +1337,7 @@ export function StudentManagement() {
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Parents</p>
                         <div className="flex flex-col gap-1.5" style={{ minWidth: 'min-content' }}>
                           <div className="flex flex-col gap-0.5">
+                            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Primary</p>
                             <div className="inline-flex items-center gap-1.5 bg-[#EFF5FB]/60 border border-slate-100 hover:bg-[#EFF5FB] rounded-full pl-2 pr-2.5 py-0.5 text-xs transition-all group w-fit max-w-full">
                               <Users className="h-3 w-3 text-[#0F2D52]/70 flex-shrink-0" />
                               <Link to={`/admin/parents/${student.parent.id}`} className="font-bold text-[#0F2D52]/90 hover:underline truncate max-w-[120px]">
@@ -1352,6 +1355,7 @@ export function StudentManagement() {
                           </div>
                           {student.secondaryParent && (
                             <div className="flex flex-col gap-0.5">
+                              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Secondary</p>
                               <div className="inline-flex items-center gap-1.5 bg-[#EFF5FB]/60 border border-slate-100 hover:bg-[#EFF5FB] rounded-full pl-2 pr-2.5 py-0.5 text-xs transition-all group w-fit max-w-full">
                                 <Users className="h-3 w-3 text-[#0F2D52]/70 flex-shrink-0" />
                                 <Link to={`/admin/parents/${student.secondaryParent.id}`} className="font-bold text-[#0F2D52]/90 hover:underline truncate max-w-[120px]">
