@@ -235,7 +235,7 @@ export function SurveyReport() {
   const isAnonymous = report.is_anonymous;
   const surveysBackUrl = ['parents', 'classroom'].includes(report.audience)
     ? `${schoolPrefix}/admin/surveys/parents`
-    : `${schoolPrefix}/admin/surveys/employees`;
+    : `${schoolPrefix}/admin/surveys/staff`;
   const rate = !isAnonymous && report.total_targeted > 0
     ? `${((report.total_responded / report.total_targeted) * 100).toFixed(2)}%`
     : '—';

@@ -85,10 +85,10 @@ export function SurveyManagement({ audienceGroup }: { audienceGroup: 'parent' | 
   const schoolPrefix = `/${schoolSlug || userData?.schoolId || 'goddard'}`;
   const groupAudiences = audienceGroup === 'parent' ? PARENT_AUDIENCES : EMPLOYEE_AUDIENCES;
   const groupAudienceParam = audienceGroup === 'parent' ? 'parents' : 'teachers';
-  const pageTitle = audienceGroup === 'parent' ? 'Parent Surveys' : 'Employee Surveys';
+  const pageTitle = audienceGroup === 'parent' ? 'Parent Surveys' : 'Staff Surveys';
   const pageSubtitle = audienceGroup === 'parent'
     ? 'Create and manage surveys for parents and classrooms'
-    : 'Create and manage surveys for employees and admins';
+    : 'Create and manage surveys for staff and admins';
 
   const [search, setSearch] = useState('');
   const [statusTab, setStatusTab] = useState<SurveyStatus | 'all'>('all');

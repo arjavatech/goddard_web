@@ -344,7 +344,7 @@ export function SurveyCreate() {
   const audienceOptions = isEmployeeGroup ? EMPLOYEE_AUDIENCE_OPTIONS : PARENT_AUDIENCE_OPTIONS;
   const audienceGroups = isEmployeeGroup ? EMPLOYEE_AUDIENCE_GROUPS : PARENT_AUDIENCE_GROUPS;
   const listPath = isEmployeeGroup
-    ? `${schoolPrefix}/admin/surveys/employees`
+    ? `${schoolPrefix}/admin/surveys/staff`
     : `${schoolPrefix}/admin/surveys/parents`;
 
   const [step, setStep] = useState(1);

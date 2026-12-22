@@ -158,7 +158,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     }
 
     if (normalizedItemPath === '/admin/surveys/parents') return currentPath === '/admin/surveys/parents';
-    if (normalizedItemPath === '/admin/surveys/employees') return currentPath === '/admin/surveys/employees';
+    if (normalizedItemPath === '/admin/surveys/staff') return currentPath === '/admin/surveys/staff';
 
     if (normalizedItemPath === '/admin/documents') {
       return currentPath === '/admin/documents' || (
@@ -319,7 +319,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           ],
         }] : []),
         ...(schoolFeatures.surveyEnabled && hasPermission('employee_surveys') ? [
-          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/employees`, badge: employeeSurveysActive },
+          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/staff`, badge: employeeSurveysActive },
         ] : []),
         ...(schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses') ? [{
           icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expenses',
