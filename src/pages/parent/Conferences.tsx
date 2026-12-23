@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   CalendarDays, Clock, Users, CheckCircle2, X, ChevronRight,
-  AlertCircle, Ticket, RefreshCw, Search, LayoutGrid, List,
+  Ticket, RefreshCw, Search, LayoutGrid, List,
 } from 'lucide-react';
 import { ParentLayout } from './ParentLayout';
 import { Button } from '../../components/ui/button';
@@ -62,6 +62,14 @@ export function formatTime(t: string) {
 
 export interface ChildOption { id: string; name: string; classroomId?: string; }
 
+interface BookingGroup {
+  conferenceId: string;
+  conferenceTitle: string;
+  conferenceDate: string;
+  imageUrl?: string | null;
+  bookings: BookingListItem[];
+}
+
 // ── Slot grid for a classroom ────────────────────────────────────────────────
 
 export interface SlotGridProps {
@@ -97,7 +105,7 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
       setSlots(data);
       setStudentStatuses(statuses);
     } catch { } finally { setLoading(false); }
-  }, [conferenceId, classroomId]);
+  }, [conferenceId, classroomId, childId]);
 
   useEffect(() => { loadSlots(); }, [loadSlots]);
 
@@ -316,19 +324,20 @@ interface BookingModalProps {
   children: ChildOption[];
   existingBookingId?: string;
   existingChildId?: string;
+  existingClassroomId?: string;
   schoolId: string;
   onClose: () => void;
   onBooked: () => void;
 }
 
-function BookingModal({ conference, children: allChildren, existingBookingId, existingChildId, schoolId, onClose, onBooked }: BookingModalProps) {
+function BookingModal({ conference, children: allChildren, existingBookingId, existingChildId, existingClassroomId, schoolId, onClose, onBooked }: BookingModalProps) {
   // Only show children enrolled in one of this conference's classrooms
   const children = allChildren.filter(c =>
     conference.classroom_tags.some(t => t.classroom_id === c.classroomId)
   );
 
   const defaultChildId = existingChildId || children[0]?.id || '';
-  const defaultClassroom = children[0]?.classroomId || conference.classroom_tags[0]?.classroom_id || '';
+  const defaultClassroom = existingClassroomId || children[0]?.classroomId || conference.classroom_tags[0]?.classroom_id || '';
 
   const [activeClassroom, setActiveClassroom] = useState(defaultClassroom);
   const [selectedChildId, setSelectedChildId] = useState(defaultChildId);
@@ -433,6 +442,7 @@ export function ParentConferences() {
     conf: ConferenceListItem;
     existingBookingId?: string;
     existingChildId?: string;
+    existingClassroomId?: string;
   } | null>(null);
 
   // Search / sort
@@ -522,6 +532,21 @@ export function ParentConferences() {
     return !q || b.conference_title.toLowerCase().includes(q) || b.child_name.toLowerCase().includes(q);
   });
 
+  const expiredGroupMap = new Map<string, BookingGroup>();
+  for (const b of filteredExpiredBookings) {
+    if (!expiredGroupMap.has(b.conference_id)) {
+      expiredGroupMap.set(b.conference_id, {
+        conferenceId: b.conference_id,
+        conferenceTitle: b.conference_title,
+        conferenceDate: b.conference_date,
+        imageUrl: b.image_url,
+        bookings: [],
+      });
+    }
+    expiredGroupMap.get(b.conference_id)!.bookings.push(b);
+  }
+  const groupedExpiredBookings = Array.from(expiredGroupMap.values());
+
   const sortedAvailable = sortItems(filteredAvailable, sortBy, sortOrder, (c, key) => {
     if (key === 'date') return c.conference_date;
     if (key === 'slots') return String(c.available_slots).padStart(6, '0');
@@ -545,30 +570,46 @@ export function ParentConferences() {
 
   // ── Filter / sort / paginate — My Bookings ────────────────────────────────
 
-  const filteredBookings = activeBookings.filter(b => {
+  const bookingGroupMap = new Map<string, BookingGroup>();
+  for (const b of activeBookings) {
+    if (!bookingGroupMap.has(b.conference_id)) {
+      bookingGroupMap.set(b.conference_id, {
+        conferenceId: b.conference_id,
+        conferenceTitle: b.conference_title,
+        conferenceDate: b.conference_date,
+        imageUrl: b.image_url,
+        bookings: [],
+      });
+    }
+    bookingGroupMap.get(b.conference_id)!.bookings.push(b);
+  }
+  const groupedActiveBookings = Array.from(bookingGroupMap.values());
+
+  const filteredGroupedBookings = groupedActiveBookings.filter(g => {
     const q = search.toLowerCase();
-    return !q || b.conference_title.toLowerCase().includes(q) || b.child_name.toLowerCase().includes(q);
+    return !q || g.conferenceTitle.toLowerCase().includes(q)
+      || g.bookings.some(b => b.child_name.toLowerCase().includes(q));
   });
 
-  const sortedBookings = sortItems(filteredBookings, sortBy, sortOrder, (b, key) => {
-    if (key === 'date') return b.conference_date;
-    return b.conference_title;
+  const sortedGroupedBookings = sortItems(filteredGroupedBookings, sortBy, sortOrder, (g, key) => {
+    if (key === 'date') return g.conferenceDate;
+    return g.conferenceTitle;
   });
 
   const {
     currentPage: bkPage, totalPages: bkTotalPages,
-    paginatedData: pagedBookings, setCurrentPage: setBkPage,
-  } = usePagination({ data: sortedBookings, itemsPerPage });
+    paginatedData: pagedGroupedBookings, setCurrentPage: setBkPage,
+  } = usePagination({ data: sortedGroupedBookings, itemsPerPage });
 
   useEffect(() => { setConfPage(1); setBkPage(1); setPastPage(1); }, [tab, search, sortBy, sortOrder]);
 
-  function openEditBooking(booking: BookingListItem) {
-    const conf = conferences.find(c => c.id === booking.conference_id);
-    if (conf) setBookingModal({ conf, existingBookingId: booking.id, existingChildId: booking.child_id });
+  function openEditBooking(group: BookingGroup) {
+    const conf = conferences.find(c => c.id === group.conferenceId);
+    if (conf) setBookingModal({ conf });
   }
 
   // Derived for current tab
-  const sorted = tab === 'available' ? sortedAvailable : tab === 'past' ? sortedPast : sortedBookings;
+  const sorted = tab === 'available' ? sortedAvailable : tab === 'past' ? sortedPast : sortedGroupedBookings;
   const currentPage = tab === 'available' ? confPage : tab === 'past' ? pastPage : bkPage;
   const totalPages = tab === 'available' ? confTotalPages : tab === 'past' ? pastTotalPages : bkTotalPages;
   const setPage = tab === 'available' ? setConfPage : tab === 'past' ? setPastPage : setBkPage;
@@ -832,48 +873,48 @@ export function ParentConferences() {
               ) : tab === 'past' ? (
                 <div className={cn('p-4', viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-4')}>
                   {/* Expired bookings — attended conferences */}
-                  {filteredExpiredBookings.map(b => viewMode === 'grid' ? (
-                    <div key={`bk-${b.id}`} className="border border-slate-100 rounded-2xl overflow-hidden bg-slate-50 flex flex-col opacity-75">
+                  {groupedExpiredBookings.map(group => viewMode === 'grid' ? (
+                    <div key={`bk-${group.conferenceId}`} className="border border-slate-100 rounded-2xl overflow-hidden bg-slate-50 flex flex-col opacity-75">
                       <div className="w-full h-28 overflow-hidden flex-shrink-0">
-                        {b.image_url
-                          ? <img src={b.image_url} alt="" className="w-full h-full object-cover" />
+                        {group.imageUrl
+                          ? <img src={group.imageUrl} alt="" className="w-full h-full object-cover" />
                           : <div className="w-full h-full bg-gradient-to-br from-slate-300 to-slate-400" />}
                       </div>
                       <div className="p-4 flex flex-col flex-1">
                         <div className="flex items-start justify-between gap-2 mb-2">
-                          <h3 className="font-extrabold text-slate-700 leading-snug text-sm truncate">{b.conference_title}</h3>
+                          <h3 className="font-extrabold text-slate-700 leading-snug text-sm">{group.conferenceTitle}</h3>
                           <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 bg-blue-50 text-blue-700">Attended</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5 mb-2">
-                          <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
-                          <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>
+                          {group.bookings.map(b => (
+                            <span key={b.id} className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
+                          ))}
                         </div>
                         <div className="flex flex-wrap gap-2 text-xs text-slate-400">
-                          <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(b.conference_date)}</span>
-                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatTime(b.slot_start)} – {formatTime(b.slot_end)}</span>
+                          <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(group.conferenceDate)}</span>
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div key={`bk-${b.id}`} className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm overflow-hidden opacity-75">
+                    <div key={`bk-${group.conferenceId}`} className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm overflow-hidden opacity-75">
                       <div className="p-5 flex items-start gap-4">
                         <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0">
-                          {b.image_url
-                            ? <img src={b.image_url} alt="" className="w-full h-full object-cover" />
+                          {group.imageUrl
+                            ? <img src={group.imageUrl} alt="" className="w-full h-full object-cover" />
                             : <div className="w-full h-full bg-gradient-to-br from-slate-300 to-slate-400" />}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-extrabold text-slate-700 leading-snug truncate">{b.conference_title}</h3>
+                            <h3 className="font-extrabold text-slate-700 leading-snug">{group.conferenceTitle}</h3>
                             <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 bg-blue-50 text-blue-700">Attended</span>
                           </div>
                           <div className="flex flex-wrap gap-1.5 mt-2">
-                            <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
-                            <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>
+                            {group.bookings.map(b => (
+                              <span key={b.id} className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
+                            ))}
                           </div>
                           <div className="flex flex-wrap gap-3 mt-2 text-xs text-slate-400">
-                            <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(b.conference_date)}</span>
-                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatTime(b.slot_start)} – {formatTime(b.slot_end)}</span>
+                            <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(group.conferenceDate)}</span>
                           </div>
                         </div>
                       </div>
@@ -930,40 +971,30 @@ export function ParentConferences() {
               ) : (
                 viewMode === 'grid' ? (
                   <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {pagedBookings.map(b => (
-                      <div key={b.id} className="border border-slate-100 rounded-2xl overflow-hidden bg-slate-50 hover:shadow-md transition-shadow flex flex-col">
+                    {pagedGroupedBookings.map(group => (
+                      <div key={group.conferenceId} className="border border-slate-100 rounded-2xl overflow-hidden bg-slate-50 hover:shadow-md transition-shadow flex flex-col">
                         <div className="w-full h-28 overflow-hidden flex-shrink-0">
-                          {b.image_url
-                            ? <img src={b.image_url} alt="" className="w-full h-full object-cover" />
+                          {group.imageUrl
+                            ? <img src={group.imageUrl} alt="" className="w-full h-full object-cover" />
                             : <div className="w-full h-full bg-gradient-to-br from-[#0F2D52] to-[#1e4b83]" />}
                         </div>
                         <div className="p-4 flex flex-col flex-1">
                           <div className="flex items-start justify-between gap-2 mb-2">
-                            <h3 className="font-extrabold text-slate-900 leading-snug text-sm truncate">{b.conference_title}</h3>
-                            <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full shrink-0',
-                              b.status === 'booked' ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500')}>
-                              {b.status}
-                            </span>
+                            <h3 className="font-extrabold text-slate-900 leading-snug text-sm">{group.conferenceTitle}</h3>
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 bg-green-50 text-green-700">Booked</span>
                           </div>
                           <div className="flex flex-wrap gap-1.5 mb-2">
-                            <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
-                            <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>
-                            {b.booked_by_name && (
-                              <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-semibold">By {b.booked_by_name}</span>
-                            )}
+                            {group.bookings.map(b => (
+                              <span key={b.id} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold">{b.child_name}</span>
+                            ))}
                           </div>
                           <div className="flex flex-wrap gap-2 mb-3 text-xs text-slate-500">
-                            <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(b.conference_date)}</span>
-                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatTime(b.slot_start)} – {formatTime(b.slot_end)}</span>
+                            <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(group.conferenceDate)}</span>
+                            <span className="flex items-center gap-1"><Users className="h-3 w-3" />{group.bookings.length} booking{group.bookings.length !== 1 ? 's' : ''}</span>
                           </div>
-                          <div className="mt-auto flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => openEditBooking(b)} className="flex-1 rounded-xl text-xs gap-1">
-                              <RefreshCw className="h-3 w-3" /> Change
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={async () => {
-                              try { await cancelBooking(b.id); load(); } catch { }
-                            }} className="flex-1 rounded-xl text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50">
-                              <X className="h-3 w-3" /> Cancel
+                          <div className="mt-auto">
+                            <Button size="sm" variant="outline" onClick={() => openEditBooking(group)} className="w-full rounded-xl text-xs gap-1">
+                              <RefreshCw className="h-3 w-3" /> Change Slot
                             </Button>
                           </div>
                         </div>
@@ -975,46 +1006,48 @@ export function ParentConferences() {
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-slate-100">
-                          {['CONFERENCE', 'CHILD', 'CLASSROOM', 'DATE', 'TIME SLOT', 'ACTIONS'].map(h => (
+                          {['CONFERENCE', 'CHILDREN', 'CLASSROOMS', 'DATE', 'TIME SLOTS', 'ACTIONS'].map(h => (
                             <th key={h} className="px-6 py-3 text-left text-xs font-semibold text-slate-400 tracking-wider">{h}</th>
                           ))}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-50">
-                        {pagedBookings.map(b => (
-                          <tr key={b.id} className="hover:bg-slate-50/50 transition-colors">
+                        {pagedGroupedBookings.map(group => (
+                          <tr key={group.conferenceId} className="hover:bg-slate-50/50 transition-colors">
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
-                                {b.image_url
-                                  ? <img src={b.image_url} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+                                {group.imageUrl
+                                  ? <img src={group.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
                                   : <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#0F2D52] to-[#1e4b83] flex-shrink-0" />}
-                                <p className="font-medium text-slate-900 text-sm leading-tight">{b.conference_title}</p>
+                                <p className="font-medium text-slate-900 text-sm leading-tight">{group.conferenceTitle}</p>
                               </div>
                             </td>
                             <td className="px-6 py-4">
                               <div className="flex flex-col gap-1">
-                                <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold w-fit">{b.child_name}</span>
-                                {b.booked_by_name && (
-                                  <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-semibold w-fit">By {b.booked_by_name}</span>
-                                )}
+                                {group.bookings.map(b => (
+                                  <span key={b.id} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-semibold w-fit">{b.child_name}</span>
+                                ))}
                               </div>
                             </td>
                             <td className="px-6 py-4">
-                              <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">{b.classroom_name}</span>
-                            </td>
-                            <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{formatDate(b.conference_date)}</td>
-                            <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{formatTime(b.slot_start)} – {formatTime(b.slot_end)}</td>
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-2">
-                                <Button size="sm" variant="outline" onClick={() => openEditBooking(b)} className="rounded-xl text-xs gap-1">
-                                  <RefreshCw className="h-3.5 w-3.5" /> Change Slot
-                                </Button>
-                                <Button size="sm" variant="outline" onClick={async () => {
-                                  try { await cancelBooking(b.id); load(); } catch { }
-                                }} className="rounded-xl text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50">
-                                  <X className="h-3.5 w-3.5" /> Cancel
-                                </Button>
+                              <div className="flex flex-col gap-1">
+                                {group.bookings.map(b => (
+                                  <span key={b.id} className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold w-fit">{b.classroom_name}</span>
+                                ))}
                               </div>
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{formatDate(group.conferenceDate)}</td>
+                            <td className="px-6 py-4">
+                              <div className="flex flex-col gap-0.5">
+                                {group.bookings.map(b => (
+                                  <span key={b.id} className="text-sm text-slate-600 whitespace-nowrap">{formatTime(b.slot_start)} – {formatTime(b.slot_end)}</span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <Button size="sm" variant="outline" onClick={() => openEditBooking(group)} className="rounded-xl text-xs gap-1">
+                                <RefreshCw className="h-3.5 w-3.5" /> Change Slot
+                              </Button>
                             </td>
                           </tr>
                         ))}
@@ -1067,6 +1100,7 @@ export function ParentConferences() {
           children={children}
           existingBookingId={bookingModal.existingBookingId}
           existingChildId={bookingModal.existingChildId}
+          existingClassroomId={bookingModal.existingClassroomId}
           schoolId={schoolId}
           onClose={() => setBookingModal(null)}
           onBooked={() => { load(); setTab('bookings'); }}
