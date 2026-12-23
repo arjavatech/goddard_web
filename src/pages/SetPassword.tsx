@@ -214,10 +214,10 @@ export function SetPassword() {
           prefilloutProvision(userData).catch(() => {});
           const sub = userData.schoolData?.subdomain || 'goddard';
           const role = userData.role?.toLowerCase();
-          const path = role === 'admin' || role === 'superadmin' || role === 'owner'
+          const path = role === 'admin' || role === 'superadmin'
             ? `/${sub}/admin`
             : role === 'employee'
-            ? `/${sub}/employee/dashboard`
+            ? `/${sub}/teacher/dashboard`
             : `/${sub}/dashboard`;
           navigate(path, { replace: true });
         } catch (err) {
@@ -310,10 +310,10 @@ export function SetPassword() {
         prefilloutProvision(userData).catch(() => {});
         const sub = userData.schoolData?.subdomain || 'goddard';
         const role = userData.role?.toLowerCase();
-        const path = role === 'admin' || role === 'superadmin' || role === 'owner'
+        const path = role === 'admin' || role === 'superadmin'
           ? `/${sub}/admin`
           : role === 'employee'
-          ? `/${sub}/employee/dashboard`
+          ? `/${sub}/teacher/dashboard`
           : `/${sub}/dashboard`;
         navigate(path, { replace: true });
       } catch {

@@ -35,7 +35,11 @@ export async function httpFetch<T>(req: HttpRequest, opts: FetchOptions = {}): P
     });
 
     const contentType = res.headers.get('content-type') || '';
-    data = (contentType.includes('application/json') ? await res.json() : await res.text()) as unknown;
+    if (res.status === 204) {
+      data = null;
+    } else {
+      data = (contentType.includes('application/json') ? await res.json() : await res.text()) as unknown;
+    }
   } catch (fetchError) {
     // Network error - retry if we haven't exceeded max retries
     if (retryCount < SESSION_CONFIG.MAX_RETRIES) {

@@ -9,12 +9,14 @@ import { Document, Page } from 'react-pdf';
 interface UploadDocumentModalProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: (data: { file: File; approvedFormName: string; formAcademicYear?: string }) => void;
+  onConfirm: (data: { file: File; approvedFormName: string; formAcademicYear?: string; issuedOn?: string; expiresOn?: string }) => void;
   isStudent: boolean;
   documentName: string;
   personName: string;
   uploaderEmail?: string;
   isSubmitting: boolean;
+  validityPeriodValue?: number | null;
+  validityPeriodUnit?: string | null;
 }
 
 function getPresetAcademicYears(): string[] {
@@ -43,6 +45,8 @@ export function UploadDocumentModal({
   personName,
   uploaderEmail,
   isSubmitting,
+  validityPeriodValue,
+  validityPeriodUnit,
 }: UploadDocumentModalProps) {
   const presets = getPresetAcademicYears();
   const defaultYear = presets[3];
@@ -61,6 +65,7 @@ export function UploadDocumentModal({
   const [isCustom, setIsCustom] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [docName, setDocName] = useState('');
+  const [issuedOn, setIssuedOn] = useState('');
 
   const effectiveYear = isCustom ? (isValidCustomYear(customInput) ? customInput : '') : academicYear;
   const isPdf = file?.type === 'application/pdf';
@@ -78,6 +83,7 @@ export function UploadDocumentModal({
       setCustomInput('');
       setAcademicYear(defaultYear);
       setDocName(buildDefaultDocName(documentName, personName, isStudent ? defaultYear : undefined));
+      setIssuedOn('');
     }
   }, [open, documentName, personName, isStudent]);
 
@@ -170,14 +176,15 @@ export function UploadDocumentModal({
       file,
       approvedFormName: docName.trim() || buildDefaultDocName(documentName, personName, isStudent ? effectiveYear : undefined),
       formAcademicYear: isStudent ? (effectiveYear || undefined) : undefined,
+      issuedOn: issuedOn || undefined,
     });
   };
 
-  const isStep2Valid = isStudent ? Boolean(effectiveYear) : true;
+  const isStep2Valid = (isStudent ? Boolean(effectiveYear) : true) && (!validityPeriodValue || Boolean(issuedOn));
 
   return (
     <Dialog open={open} onOpenChange={o => { if (!o && !isSubmitting) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] w-[calc(100vw-2rem)] sm:w-auto flex flex-col lg:w-[820px] lg:h-auto lg:p-8 lg:gap-6">
+      <DialogContent className="max-w-2xl max-h-[90vh] w-[calc(100vw-2rem)] sm:w-auto flex flex-col lg:w-[820px] lg:h-auto lg:p-8 lg:gap-6" onFocusOutside={e => e.preventDefault()}>
         <DialogHeader className="shrink-0 lg:p-0">
           <DialogTitle className="text-lg sm:text-xl lg:font-semibold pr-8 lg:pr-0">
             Upload Document
@@ -197,6 +204,7 @@ export function UploadDocumentModal({
                 <div
                   onDrop={handleDrop}
                   onDragOver={e => e.preventDefault()}
+                  onClick={() => fileInputRef.current?.click()}
                   className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer lg:p-12"
                 >
                   <Upload className="mx-auto mb-2 text-gray-400 lg:mb-3" size={32} />
@@ -208,11 +216,8 @@ export function UploadDocumentModal({
                     accept="application/pdf,image/jpeg,image/png"
                     onChange={e => { const f = e.target.files?.[0]; if (f) validateAndSetFile(f); e.currentTarget.value = ''; }}
                     className="hidden"
-                    id="doc-upload-input"
                   />
-                  <label htmlFor="doc-upload-input">
-                    <Button variant="outline" asChild><span>Choose File</span></Button>
-                  </label>
+                  <Button variant="outline" onClick={e => { e.stopPropagation(); fileInputRef.current?.click(); }}>Choose File</Button>
                   <p className="text-xs text-gray-400 mt-4 lg:mt-6">PDF, JPG, or PNG · Max 10 MB</p>
                 </div>
               ) : (
@@ -322,6 +327,35 @@ export function UploadDocumentModal({
                 />
                 <p className="text-xs text-slate-500">Used as the file name when downloaded.</p>
               </div>
+
+              {validityPeriodValue && (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="upload-issued-on" className="text-sm font-medium leading-none">
+                      Issue date <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      id="upload-issued-on"
+                      type="date"
+                      value={issuedOn}
+                      onChange={e => setIssuedOn(e.target.value)}
+                      className="w-full h-10 rounded-xl"
+                      disabled={isSubmitting}
+                    />
+                    <p className="text-xs text-slate-500">
+                      When was this document issued or obtained?
+                      {issuedOn && (() => {
+                        const d = new Date(`${issuedOn}T00:00:00`);
+                        const unit = validityPeriodUnit || 'months';
+                        if (unit === 'days') d.setDate(d.getDate() + validityPeriodValue!);
+                        else if (unit === 'years') d.setFullYear(d.getFullYear() + validityPeriodValue!);
+                        else d.setMonth(d.getMonth() + validityPeriodValue!);
+                        return ` Expires on ${d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}.`;
+                      })()}
+                    </p>
+                  </div>
+                </>
+              )}
 
               {error && (
                 <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-800">

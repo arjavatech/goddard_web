@@ -33,7 +33,7 @@ export function EmployeeFormView() {
   };
 
   const isAdminContext = window.location.pathname.includes('/admin/');
-  const back = isAdminContext ? `/${schoolSlug}/admin/my-forms` : `/${schoolSlug}/employee/dashboard`;
+  const back = isAdminContext ? `/${schoolSlug}/admin/my-space` : `/${schoolSlug}/teacher/dashboard`;
 
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [viewUrl, setViewUrl] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function EmployeeFormView() {
   const handleNavigateToSibling = (sibling: EnrichedAssignment) => {
     setDrawerOpen(false);
     if (sibling.id === assignment?.id) return;
-    navigate(`/${schoolSlug}/employee/form/${sibling.id}`, {
+    navigate(`/${schoolSlug}/teacher/form/${sibling.id}`, {
       state: {
         assignment: sibling,
         assignments,
@@ -128,7 +128,7 @@ export function EmployeeFormView() {
       const email = (userData?.email || '').trim().toLowerCase();
       const externalUserId = email || assignment.userId;
       if (externalUserId) {
-        const name = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || email || 'Employee';
+        const name = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || email || 'Teacher';
         const filloutCtx = await getFilloutUserContext({ externalUserId, email: email || `${externalUserId}@goddard.employee`, name });
         url = appendFilloutUserParams(url, filloutCtx);
       }
@@ -258,7 +258,7 @@ export function EmployeeFormView() {
 
   const employeeName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ')
     || [assignment.employeeFirstName, assignment.employeeLastName].filter(Boolean).join(' ')
-    || 'Employee';
+    || 'Teacher';
 
   const isReadOnly = assignment.normalizedStatus === 'Approved' || assignment.normalizedStatus === 'Submitted';
   const showSubmissionNavigation = isReadOnly || assignment.normalizedStatus === 'In Progress';
@@ -342,9 +342,9 @@ export function EmployeeFormView() {
   }
 
   return (
-    <div className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
+    <div style={{ paddingTop: 'var(--banner-h, 0px)' }} className="h-screen bg-[#F7F9FC] flex flex-col">
       <Header />
-      <main className="flex-1 flex min-h-0 relative">
+      <main className="flex-1 flex min-h-0 relative overflow-hidden">
         
         {/* Mobile drawer backdrop */}
         {hasSidebar && drawerOpen && (
@@ -370,7 +370,7 @@ export function EmployeeFormView() {
                   <FileText className="w-3.5 h-3.5 text-white" />
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">Employee</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">Teacher</p>
                   <p className="text-xs font-bold text-white leading-tight">Forms Overview</p>
                 </div>
               </div>
@@ -487,7 +487,7 @@ export function EmployeeFormView() {
                   <User className="w-3.5 h-3.5 text-[#0F2D52]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Employee</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Teacher</p>
                   <p className="text-sm font-bold text-slate-900 truncate">{employeeName}</p>
                 </div>
               </div>
@@ -507,7 +507,7 @@ export function EmployeeFormView() {
                   <User className="w-3.5 h-3.5 text-[#0F2D52]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Employee</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Teacher</p>
                   <p className="text-sm font-bold text-slate-900 truncate">{employeeName}</p>
                 </div>
               </div>

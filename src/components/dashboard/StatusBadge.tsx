@@ -15,7 +15,7 @@ const CONFIG: Record<Status, { variant: NonNullable<VariantProps<typeof badgeVar
   Approved:        { variant: 'success',   icon: <CheckCircle2 className="w-3 h-3" />, label: 'Approved' },
   Submitted:       { variant: 'warning',   icon: <Clock className="w-3 h-3" />,        label: 'Pending Approval' },
   'In Progress':   { variant: 'warning',   icon: <Clock className="w-3 h-3" />,        label: 'Pending Approval' },
-  'Needs Revision':{ variant: 'warning',   icon: <AlertCircle className="w-3 h-3" />,  label: 'Needs Revision' },
+  'Needs Revision':{ variant: 'dark-red',  icon: <AlertCircle className="w-3 h-3" />,  label: 'Needs Revision' },
   Draft:           { variant: 'secondary', icon: <FileText className="w-3 h-3" />,     label: 'Draft' },
   Assigned:        { variant: 'secondary', icon: <FileEdit className="w-3 h-3" />,     label: 'Assigned' },
   Rejected:        { variant: 'destructive',icon: <AlertCircle className="w-3 h-3" />, label: 'Rejected' },

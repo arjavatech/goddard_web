@@ -6,13 +6,15 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { Search, Mail, Calendar, AlertTriangle, CheckCircle, Clock, Filter, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
+import { Search, Mail, Calendar, AlertTriangle, CheckCircle, Clock, Filter, ShieldCheck, Trash2, X, ChevronDown, Download, LayoutGrid, List, Upload } from 'lucide-react';
 import { SortDropdown, SortOption } from '../../components/ui/sort-dropdown';
-import { DueForm } from '../../services/api/admin';
+import { DueForm, bulkReviewStudentFormAssignments, bulkDeleteStudentFormAssignments, updateStudentFormAssignmentSecure, bulkSecureStudentFormAssignments } from '../../services/api/admin';
 import { useToast } from '../../contexts/ToastContext';
 import { apiBaseUrl } from '../../config/env';
+import { getAuthToken } from '../../services/auth/session';
 import { Pagination, MobilePagination } from '../../components/ui/pagination';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { PageLoader } from '../../components/ui/page-loader';
@@ -21,6 +23,7 @@ import { downloadCSV, printAsPDF } from '../../lib/export';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { useUserContext } from '../../contexts/UserContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
+
 
 type DueFormStatus = 'pending' | 'completed' | 'overdue' | 'submitted' | 'in_progress';
 type LocalDueForm = Omit<DueForm, 'status'> & { status: DueFormStatus };
@@ -32,6 +35,7 @@ export function DueForms() {
   const [classroomFilter, setClassroomFilter] = useState<string[]>([]);
   const [formFilter, setFormFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [secureFilter, setSecureFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedForms, setSelectedForms] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +53,16 @@ export function DueForms() {
   }, []);
   const [remindingFormIds, setRemindingFormIds] = useState<Set<string>>(new Set());
   const [bulkRemindLoading, setBulkRemindLoading] = useState(false);
+  const [bulkApproveLoading, setBulkApproveLoading] = useState(false);
+  const [bulkRejectLoading, setBulkRejectLoading] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [isBulkDeleteLoading, setIsBulkDeleteLoading] = useState(false);
+  const [bulkSecureTarget, setBulkSecureTarget] = useState<boolean | null>(null);
+  const [isBulkSecureLoading, setIsBulkSecureLoading] = useState(false);
+  const [pendingRowSecure, setPendingRowSecure] = useState<{ rowId: string; assignmentId: string; name: string; newVal: boolean } | null>(null);
+  const [isRowSecureLoading, setIsRowSecureLoading] = useState(false);
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const { refreshCounts } = useNavCounts();
@@ -56,6 +70,7 @@ export function DueForms() {
   const [selectedFormForUpload, setSelectedFormForUpload] = useState<LocalDueForm | null>(null);
 
   const schoolId = localStorage.getItem('schoolId');
+  const isSuperAdminOrOwner = userData?.role?.toLowerCase() === 'superadmin';
 
   const handleMultiSelectChange = (value: string, currentValues: string[], setter: (values: string[]) => void) => {
     if (currentValues.includes(value)) {
@@ -159,7 +174,6 @@ export function DueForms() {
         // const user = await fetchUserContext();
         if (!schoolId) return;
 
-        // Use new enrollments API
         const response = await fetch(`${apiBaseUrl}/enrollments?school_id=${schoolId}`, {
           method: 'GET',
           headers: {
@@ -167,11 +181,11 @@ export function DueForms() {
             'Content-Type': 'application/json'
           }
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           const enrollments = data.enrollments || [];
-          
+
           // Map enrollments to due forms
           const mappedForms: LocalDueForm[] = [];
           
@@ -228,7 +242,8 @@ export function DueForms() {
                 parentEmail,
                 dueDate: formData.due_date || null,
                 status,
-                assignedDate: formData.assigned_at || ''
+                assignedDate: formData.assigned_at || '',
+                isSecure: formData.is_secure ?? false,
               });
             });
           });
@@ -267,13 +282,14 @@ export function DueForms() {
   }, [dueForms]);
 
   const activeFilterCount = useMemo(() => {
-    return [classroomFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length;
-  }, [classroomFilter, formFilter, statusFilter]);
+    return [classroomFilter, formFilter, statusFilter].filter(arr => arr.length > 0).length + (secureFilter ? 1 : 0);
+  }, [classroomFilter, formFilter, statusFilter, secureFilter]);
 
   const clearAllFilters = () => {
     setClassroomFilter([]);
     setFormFilter([]);
     setStatusFilter([]);
+    setSecureFilter('');
   };
 
   const filteredFormsData = useMemo(() => {
@@ -286,10 +302,11 @@ export function DueForms() {
       const matchesClassroom = classroomFilter.length === 0 || classroomFilter.includes(form.classroomName);
       const matchesForm = formFilter.length === 0 || formFilter.includes(form.formName);
       const matchesStatus = statusFilter.length === 0 || statusFilter.includes(form.status);
+      const matchesSecure = !secureFilter || (secureFilter === 'secure' ? form.isSecure : !form.isSecure);
 
-      return matchesSearch && matchesClassroom && matchesForm && matchesStatus;
+      return matchesSearch && matchesClassroom && matchesForm && matchesStatus && matchesSecure;
     });
-  }, [dueForms, searchQuery, classroomFilter, formFilter, statusFilter]);
+  }, [dueForms, isSuperAdminOrOwner, searchQuery, classroomFilter, formFilter, statusFilter, secureFilter]);
 
   const [sortBy, setSortBy] = useState('formName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -394,11 +411,12 @@ export function DueForms() {
         due_date: form.dueDate || ''
       }));
 
+      const token = await getAuthToken();
       const response = await fetch(`${apiBaseUrl}/emails/bulk-form-reminders`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-API-Key': 'test-owner-key-2024'
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           school_id: schoolId,
@@ -441,14 +459,112 @@ export function DueForms() {
     }
   };
 
+  const getSelectedAssignmentIds = () =>
+    dueForms.filter(f => selectedForms.includes(f.id)).map(f => f.studentFormAssignmentId).filter(Boolean);
+
+  const reviewableSelectedCount = useMemo(() =>
+    dueForms.filter(f =>
+      selectedForms.includes(f.id) &&
+      !(['pending', 'overdue'] as string[]).includes(f.status as string)
+    ).length,
+    [dueForms, selectedForms]
+  );
+
+  const handleBulkApprove = async () => {
+    const reviewableForms = dueForms.filter(f =>
+      selectedForms.includes(f.id) &&
+      !(['pending', 'overdue'] as string[]).includes(f.status as string) &&
+      !(f.isSecure && !isSuperAdminOrOwner)
+    );
+    const assignmentIds = reviewableForms.map(f => f.studentFormAssignmentId).filter((id): id is string => Boolean(id));
+    if (!schoolId || !assignmentIds.length) { showToast('error', 'No submitted forms selected'); return; }
+    setBulkApproveLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, assignmentIds, 'approved');
+      const reviewableFormIds = reviewableForms.map(f => f.id);
+      setDueForms(prev => prev.filter(f => !reviewableFormIds.includes(f.id)));
+      setSelectedForms([]);
+      showToast('success', `${assignmentIds.length} form(s) approved`);
+    } catch { showToast('error', 'Failed to approve forms'); }
+    finally { setBulkApproveLoading(false); }
+  };
+
+  const handleBulkReject = async () => {
+    const reviewableForms = dueForms.filter(f =>
+      selectedForms.includes(f.id) &&
+      !(['pending', 'overdue'] as string[]).includes(f.status as string)
+    );
+    const assignmentIds = reviewableForms.map(f => f.studentFormAssignmentId).filter((id): id is string => Boolean(id));
+    if (!schoolId || !assignmentIds.length || !bulkRejectReason.trim()) return;
+    setBulkRejectLoading(true);
+    try {
+      await bulkReviewStudentFormAssignments(schoolId, assignmentIds, 'rejected', bulkRejectReason.trim());
+      const reviewableFormIds = reviewableForms.map(f => f.id);
+      setDueForms(prev => prev.filter(f => !reviewableFormIds.includes(f.id)));
+      setSelectedForms([]); setBulkRejectOpen(false); setBulkRejectReason('');
+      showToast('success', `${assignmentIds.length} form(s) rejected`);
+    } catch { showToast('error', 'Failed to reject forms'); }
+    finally { setBulkRejectLoading(false); }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!schoolId || !selectedForms.length) return;
+    setIsBulkDeleteLoading(true);
+    const assignmentIds = dueForms.filter(f => selectedForms.includes(f.id)).map(f => f.studentFormAssignmentId).filter((id): id is string => Boolean(id));
+    if (!assignmentIds.length) { showToast('error', 'No valid assignments selected'); setIsBulkDeleteLoading(false); return; }
+    try {
+      await bulkDeleteStudentFormAssignments(schoolId, assignmentIds);
+      setDueForms(prev => prev.filter(f => !selectedForms.includes(f.id)));
+      setSelectedForms([]);
+      setBulkDeleteOpen(false);
+      showToast('success', `${assignmentIds.length} assignment(s) deleted`);
+    } catch { showToast('error', 'Failed to delete assignments'); }
+    finally { setIsBulkDeleteLoading(false); }
+  };
+
+  const handleBulkSecure = async (isSecure: boolean) => {
+    if (!schoolId || !selectedForms.length) return;
+    setIsBulkSecureLoading(true);
+    const assignmentIds = dueForms.filter(f => selectedForms.includes(f.id)).map(f => f.studentFormAssignmentId).filter((id): id is string => Boolean(id));
+    if (!assignmentIds.length) { setIsBulkSecureLoading(false); return; }
+    const snapshot = [...dueForms];
+    setDueForms(prev => prev.map(f => selectedForms.includes(f.id) ? { ...f, isSecure } : f));
+    try {
+      await bulkSecureStudentFormAssignments(assignmentIds, schoolId, isSecure);
+      setBulkSecureTarget(null);
+      showToast('success', isSecure ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setDueForms(snapshot);
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsBulkSecureLoading(false); }
+  };
+
+  const handleConfirmRowSecure = async () => {
+    if (!pendingRowSecure || !schoolId) return;
+    const { rowId, assignmentId, newVal } = pendingRowSecure;
+    if (!assignmentId) return;
+    setIsRowSecureLoading(true);
+    setDueForms(prev => prev.map(f => f.id === rowId ? { ...f, isSecure: newVal } : f));
+    try {
+      await updateStudentFormAssignmentSecure(assignmentId, schoolId, newVal);
+      setPendingRowSecure(null);
+      showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
+    } catch {
+      setDueForms(prev => prev.map(f => f.id === rowId ? { ...f, isSecure: !newVal } : f));
+      showToast('error', 'Failed to update secure flag');
+    } finally { setIsRowSecureLoading(false); }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'overdue':
         return <Badge variant="destructive" className="text-xs"><AlertTriangle className="h-3 w-3 mr-1" />Overdue</Badge>;
       case 'in_progress':
-        return <Badge variant="secondary" className="text-xs"><Clock className="h-3 w-3 mr-1" />In Progress</Badge>;
+        return <Badge variant="warning" className="text-xs"><Clock className="h-3 w-3 mr-1" />In Progress</Badge>;
       case 'pending':
         return <Badge variant="warning" className="text-xs"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+      case 'submitted':
+        return <Badge variant="info" className="text-xs"><Clock className="h-3 w-3 mr-1" />Submitted</Badge>;
       default:
         return <Badge variant="outline" className="text-xs">{status}</Badge>;
     }
@@ -630,7 +746,7 @@ export function DueForms() {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Classroom</label>
                     <MultiSelectDropdown
@@ -660,6 +776,19 @@ export function DueForms() {
                       placeholder="Select statuses"
                       label="Status"
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                    <Select value={secureFilter || 'all'} onValueChange={v => setSecureFilter(v === 'all' ? '' : v)}>
+                      <SelectTrigger className="w-full h-9 rounded-xl border-slate-200 text-xs font-semibold bg-white">
+                        <SelectValue placeholder="All" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -800,6 +929,22 @@ export function DueForms() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {isSuperAdminOrOwner && selectedForms.length > 0 && (
+                <>
+                  <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 h-10 sm:h-11 text-xs font-bold"
+                    onClick={() => setBulkSecureTarget(true)} disabled={isBulkSecureLoading}>
+                    <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />Mark Secure
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50 h-10 sm:h-11 text-xs font-bold"
+                    onClick={() => setBulkSecureTarget(false)} disabled={isBulkSecureLoading}>
+                    <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />Remove Secure
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 h-10 sm:h-11 text-xs font-bold"
+                    onClick={() => setBulkDeleteOpen(true)} disabled={isBulkDeleteLoading}>
+                    <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete
+                  </Button>
+                </>
+              )}
               </div>
             </CardHeader>
             <div className="flex justify-end items-center px-4 py-3 border-b border-slate-50 bg-slate-50/20">
@@ -863,6 +1008,20 @@ export function DueForms() {
                                 }`}>{formatDate(form.dueDate)}</span>
                               </div>
 
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-400 font-semibold">Secure:</span>
+                                {isSuperAdminOrOwner ? (
+                                  <button type="button"
+                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, assignmentId: form.studentFormAssignmentId || '', name: form.studentName, newVal: !form.isSecure }); }}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                ) : form.isSecure ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                    <ShieldCheck className="h-3 w-3" />Secure
+                                  </span>
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
+                              </div>
                               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-50 mt-1">
                                 <span className="text-slate-400 font-semibold">Status:</span>
                                 <span className="font-semibold truncate max-w-[60%] text-right">{getStatusBadge(form.status)}</span>
@@ -922,6 +1081,7 @@ export function DueForms() {
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden md:table-cell">Parent</th>
                             <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden lg:table-cell">Due Date</th>
                             <th className="text-center py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Status</th>
+                            <th className="text-left py-3.5 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80 hidden sm:table-cell">Secure</th>
                             <th className="text-right py-3.5 px-6 text-xs font-bold uppercase tracking-wider text-slate-500 border-y border-slate-200/85 bg-slate-50/80">Actions</th>
                           </tr>
                         </thead>
@@ -972,16 +1132,31 @@ export function DueForms() {
                               <td className="py-4 px-3 text-center">
                                 {getStatusBadge(form.status)}
                               </td>
+                              <td className="py-4 px-3 hidden sm:table-cell">
+                                {isSuperAdminOrOwner ? (
+                                  <button type="button"
+                                    onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: form.id, assignmentId: form.studentFormAssignmentId || '', name: form.studentName, newVal: !form.isSecure }); }}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${form.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                                    <ShieldCheck className="h-3 w-3" />{form.isSecure ? 'Secure' : 'Not Secure'}
+                                  </button>
+                                ) : form.isSecure ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                    <ShieldCheck className="h-3 w-3" />Secure
+                                  </span>
+                                ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
+                              </td>
                               <td className="py-4 px-6 text-right space-x-2 flex justify-end">
                                 {form.status !== 'completed' && (
                                   <Button
                                     size="sm"
                                     variant="outline"
+                                    disabled={form.isSecure && !isSuperAdminOrOwner}
+                                    title={form.isSecure && !isSuperAdminOrOwner ? 'Restricted — confidential form' : undefined}
                                     onClick={() => {
                                       setSelectedFormForUpload(form);
                                       setIsManualUploadOpen(true);
                                     }}
-                                    className="h-8 px-3 text-xs rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all duration-200 font-bold"
+                                    className={`h-8 px-3 text-xs rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all duration-200 font-bold${form.isSecure && !isSuperAdminOrOwner ? ' opacity-40 cursor-not-allowed' : ''}`}
                                   >
                                     <Upload className="h-3.5 w-3.5 mr-1" />
                                     <span>Upload PDF</span>
@@ -1051,10 +1226,66 @@ export function DueForms() {
             uploadedBy={`${userData?.firstName} ${userData?.lastName}`.trim() || 'Admin'}
             formType="student"
             formTemplateName={selectedFormForUpload.formName}
-            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner'}
+            isEditable={userData?.role === 'Admin' || userData?.role === 'SuperAdmin'}
           />
         )}
+        {bulkDeleteOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+              <h2 className="text-base font-extrabold text-slate-900">Delete {selectedForms.length} Assignment{selectedForms.length !== 1 ? 's' : ''}</h2>
+              <p className="text-sm text-slate-600">This will permanently delete the selected form assignments. This action cannot be undone.</p>
+              <div className="flex gap-3 justify-end">
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkDeleteOpen(false)} disabled={isBulkDeleteLoading}>Cancel</Button>
+                <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white" onClick={() => void handleBulkDelete()} disabled={isBulkDeleteLoading}>
+                  {isBulkDeleteLoading ? 'Deleting...' : 'Delete'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {bulkSecureTarget !== null && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+              <h2 className="text-base font-extrabold text-slate-900">
+                {bulkSecureTarget ? 'Mark as Secure' : 'Remove Secure Flag'}
+              </h2>
+              <p className="text-sm text-slate-600">
+                {bulkSecureTarget
+                  ? `This will mark ${selectedForms.length} selected assignment(s) as confidential, hiding them from regular Admins.`
+                  : `This will remove the confidential flag from ${selectedForms.length} selected assignment(s).`}
+              </p>
+              <div className="flex gap-3 justify-end">
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setBulkSecureTarget(null)} disabled={isBulkSecureLoading}>Cancel</Button>
+                <Button size="sm" className={`rounded-xl text-white ${bulkSecureTarget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`}
+                  onClick={() => void handleBulkSecure(bulkSecureTarget)} disabled={isBulkSecureLoading}>
+                  {isBulkSecureLoading ? 'Saving...' : bulkSecureTarget ? 'Mark Secure' : 'Remove Secure'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {pendingRowSecure !== null && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+              <h2 className="text-base font-extrabold text-slate-900">
+                {pendingRowSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}
+              </h2>
+              <p className="text-sm text-slate-600">
+                {pendingRowSecure.newVal
+                  ? <>This will mark <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment as confidential, hiding it from regular Admins.</>
+                  : <>This will remove the confidential flag from <span className="font-semibold">{pendingRowSecure.name}</span>'s assignment.</>}
+              </p>
+              <div className="flex gap-3 justify-end">
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingRowSecure(null)} disabled={isRowSecureLoading}>Cancel</Button>
+                <Button size="sm" className={`rounded-xl text-white ${pendingRowSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`}
+                  onClick={() => void handleConfirmRowSecure()} disabled={isRowSecureLoading}>
+                  {isRowSecureLoading ? 'Saving...' : pendingRowSecure.newVal ? 'Mark Secure' : 'Remove Secure'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </motion.div>
-    
+
   );
 }

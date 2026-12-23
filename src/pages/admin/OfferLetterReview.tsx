@@ -12,6 +12,7 @@ import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
 import { EmployeeService, type Employee } from '../../services/api/employee';
 import { fetchAdminUsers, type AdminUser } from '../../services/api/admin';
+import { MultiSelectDropdown } from '../../components/ui/multi-select-dropdown';
 import { CreateOfferLetterDialog } from '../../components/admin/CreateOfferLetterDialog';
 import { InviteOfferLetterDialog } from '../../components/admin/InviteOfferLetterDialog';
 import { usePageSize } from '../../hooks/usePageSize';
@@ -27,6 +28,7 @@ type UntrackedRow = {
   email: string;
   role: 'employee' | 'admin';
 };
+
 
 type TableItem =
   | { type: 'offer'; data: OfferLetter }
@@ -79,7 +81,9 @@ export function OfferLetterReview() {
   const [allAdmins, setAllAdmins] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [roleFilter, setRoleFilter] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = usePageSize('offerLetterReview', 10);
   const [sortBy, setSortBy] = useState<string>('firstName');
@@ -212,7 +216,7 @@ export function OfferLetterReview() {
         approved: reviewOffer.action === 'approve',
         rejectionReason: rejectionReason.trim() || undefined,
       });
-      showToast('success', reviewOffer.action === 'approve' ? 'Offer approved — employee activated' : 'Offer rejected');
+      showToast('success', reviewOffer.action === 'approve' ? 'Offer approved' : 'Offer rejected');
       setReviewOffer(null);
       setRejectionReason('');
       loadOffers();
@@ -223,36 +227,46 @@ export function OfferLetterReview() {
     }
   };
 
+  const activeFilterCount = useMemo(
+    () => [roleFilter, statusFilter].filter(arr => arr.length > 0).length,
+    [roleFilter, statusFilter]
+  );
+
+  const clearAllFilters = () => { setRoleFilter([]); setStatusFilter([]); };
+
   const filteredItems = useMemo<TableItem[]>(() => {
     const matchName = (fn: string, ln: string, email: string) => {
       if (!searchTerm) return true;
       const q = searchTerm.toLowerCase();
       return `${fn} ${ln}`.toLowerCase().includes(q) || email.toLowerCase().includes(q);
     };
+    const matchesRole = (role: string | undefined) =>
+      roleFilter.length === 0 || (role !== undefined && roleFilter.includes(role));
+    const matchesStatus = (status: string) =>
+      statusFilter.length === 0 || statusFilter.includes(statusLabel(status));
 
     const offerItems: TableItem[] = offers
-      .filter(o => {
-        const matchesStatus = statusFilter === 'all' || statusLabel(o.status) === statusFilter;
-        return matchesStatus && matchName(o.firstName, o.lastName, o.email);
-      })
+      .filter(o => matchesStatus(o.status) && matchName(o.firstName, o.lastName, o.email) && matchesRole(o.role))
       .map(o => ({ type: 'offer', data: o }));
 
-    const untrackedItems: TableItem[] = (statusFilter === 'all' || statusFilter === 'No Offer Letter')
+    const untrackedItems: TableItem[] = (statusFilter.length === 0 || statusFilter.includes('No Offer Letter'))
       ? untrackedRows
-          .filter(r => matchName(r.firstName, r.lastName, r.email))
+          .filter(r => matchName(r.firstName, r.lastName, r.email) && matchesRole(r.role))
           .map(r => ({ type: 'untracked', data: r }))
       : [];
 
     return [...offerItems, ...untrackedItems];
-  }, [offers, untrackedRows, searchTerm, statusFilter]);
+  }, [offers, untrackedRows, searchTerm, statusFilter, roleFilter]);
 
   const statusFilterOptions = useMemo(() => {
     const seenLabels = new Set<string>();
     if (untrackedRows.length > 0) seenLabels.add(statusLabel('no_offer_letter'));
     offers.forEach(o => seenLabels.add(statusLabel(o.status)));
     const order = ['No Offer Letter', 'Draft', 'Offer Sent', 'Viewed', 'Awaiting Admin Approval', 'Rejected', 'Active', 'Uploaded'];
-    return order.filter(l => seenLabels.has(l)).map(l => ({ value: l, label: l }));
+    return order.filter(l => seenLabels.has(l));
   }, [offers, untrackedRows]);
+
+  const roleOptions = ['employee', 'admin'];
 
   const OFFER_SORT_OPTIONS: SortOption[] = [
     { label: 'First Name A→Z', sortBy: 'firstName', sortOrder: 'asc' },
@@ -329,9 +343,9 @@ export function OfferLetterReview() {
                 <p className="text-xs text-slate-400 mt-0.5 font-semibold">Showing {sortedItems.length} of {totalOffers + untrackedRows.length}</p>
               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-3 mb-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors ${searchTerm ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
                 <input placeholder="Search by name or email…"
                   className="w-full pl-9 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
                   value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
@@ -341,27 +355,69 @@ export function OfferLetterReview() {
                   </button>
                 )}
               </div>
-              <div className="relative w-full sm:w-48">
-                <select value={statusFilter}
-                  onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-                  className="w-full pl-3 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 appearance-none cursor-pointer font-medium">
-                  <option value="all">All Statuses</option>
-                  {statusFilterOptions.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                  <Filter className="h-3.5 w-3.5" />
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowFilters(prev => !prev)}
+                  size="sm"
+                  className="h-10 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-all relative"
+                >
+                  {showFilters ? (
+                    <><X className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">Hide Filters</span></>
+                  ) : (
+                    <><Filter className="h-4 w-4 sm:mr-1.5 text-slate-400" /><span className="hidden sm:inline">Filters</span></>
+                  )}
+                  {!showFilters && activeFilterCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold text-white animate-pulse">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
+                <SortDropdown
+                  currentSortBy={sortBy}
+                  currentSortOrder={sortOrder}
+                  options={OFFER_SORT_OPTIONS}
+                  labels={OFFER_SORT_LABELS}
+                  onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
+                />
+              </div>
+            </div>
+
+            {showFilters && (
+              <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-xl space-y-3">
+                {activeFilterCount > 0 && (
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                    <span className="text-xs text-slate-500 font-bold">
+                      {activeFilterCount} {activeFilterCount === 1 ? 'filter' : 'filters'} applied
+                    </span>
+                    <Button variant="outline" size="sm" onClick={clearAllFilters} className="h-8 rounded-lg bg-white border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-extrabold transition-all">
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Clear All
+                    </Button>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Role</label>
+                    <MultiSelectDropdown
+                      value={roleFilter}
+                      onValueChange={v => { setRoleFilter(v); setCurrentPage(1); }}
+                      options={roleOptions}
+                      placeholder="Select roles"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+                    <MultiSelectDropdown
+                      value={statusFilter}
+                      onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}
+                      options={statusFilterOptions}
+                      placeholder="Select statuses"
+                    />
+                  </div>
                 </div>
               </div>
-              <SortDropdown
-                currentSortBy={sortBy}
-                currentSortOrder={sortOrder}
-                options={OFFER_SORT_OPTIONS}
-                labels={OFFER_SORT_LABELS}
-                onSort={(by, order) => { setSortBy(by); setSortOrder(order); setCurrentPage(1); }}
-              />
-            </div>
+            )}
           </div>
 
           <DataTable
@@ -376,7 +432,7 @@ export function OfferLetterReview() {
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}
             columns={[
-              { header: 'Employee', className: 'w-1/4' },
+              { header: 'Teacher', className: 'w-1/4' },
               { header: 'Email', className: 'w-1/4' },
               { header: 'Role', className: 'w-24' },
               { header: 'Status', className: 'w-auto' },
@@ -404,7 +460,7 @@ export function OfferLetterReview() {
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
-                        {row.role === 'admin' ? 'Admin' : 'Employee'}
+                        {row.role === 'admin' ? 'Admin' : 'Teacher'}
                       </span>
                     </td>
                     <td className="py-4 px-4">
@@ -457,7 +513,7 @@ export function OfferLetterReview() {
                         ? 'bg-blue-50 text-blue-700 border-blue-200'
                         : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {offer.role === 'admin' ? 'Admin' : 'Employee'}
+                      {offer.role === 'admin' ? 'Admin' : 'Teacher'}
                     </span>
                   </td>
                   <td className="py-4 px-4">

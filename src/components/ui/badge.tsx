@@ -17,6 +17,8 @@ const badgeVariants = cva(
           'border-slate-200/60 bg-slate-100 text-slate-600',
         destructive:
           'border-red-200/60 bg-red-50 text-red-600',
+        'dark-red':
+          'border-red-700/60 bg-red-100 text-red-800',
         outline:
           'border-slate-200 text-slate-600 bg-transparent',
         success:

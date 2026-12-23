@@ -32,6 +32,13 @@ export interface SlotDetail {
   is_available: boolean;
   my_booking_id: string | null;
   child_booking_id: string | null;
+  booked_child_name?: string | null;
+  booked_by_name?: string | null;
+}
+
+export interface StudentBookingStatus {
+  child_name: string;
+  is_booked: boolean;
 }
 
 export interface ClassroomSlotsResponse {
@@ -59,6 +66,7 @@ export interface BookingListItem {
   classroom_name: string;
   booked_at: string;
   status: string;
+  booked_by_name?: string | null;
 }
 
 export interface BookingInfo {
@@ -187,6 +195,8 @@ const SlotDetailSchema = z.object({
   is_available: z.boolean(),
   my_booking_id: z.string().nullable(),
   child_booking_id: z.string().nullable(),
+  booked_child_name: z.string().nullable().optional(),
+  booked_by_name: z.string().nullable().optional(),
 });
 
 const ClassroomSlotsResponseSchema = z.object({
@@ -214,6 +224,7 @@ const BookingListItemSchema = z.object({
   classroom_name: z.string(),
   booked_at: z.string(),
   status: z.string(),
+  booked_by_name: z.string().nullable().optional(),
 });
 
 const ConferenceStatsSchema = z.object({
@@ -364,3 +375,10 @@ export const updateBooking = (bookingId: string, payload: UpdateBookingPayload):
 /** Parent: cancel booking */
 export const cancelBooking = (bookingId: string): Promise<void> =>
   authedFetch({ method: 'DELETE', url: `/conference-bookings/${bookingId}` }, z.any()) as Promise<void>;
+
+/** Any school user: list students + booking status for a classroom in a conference */
+export const getStudentBookings = (conferenceId: string, classroomId: string): Promise<StudentBookingStatus[]> =>
+  authedFetch(
+    { method: 'GET', url: `/conferences/${conferenceId}/student-bookings?classroom_id=${classroomId}` },
+    z.array(z.object({ child_name: z.string(), is_booked: z.boolean() })),
+  ) as Promise<StudentBookingStatus[]>;

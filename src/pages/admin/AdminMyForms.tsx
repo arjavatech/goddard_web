@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { FileText, Eye, CheckCircle, Clock, RefreshCw, Download, Printer } from 'lucide-react';
+import { FileText, Eye, CheckCircle, Clock, RefreshCw, Download, Printer, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { StatusBadge } from '../../components/dashboard/StatusBadge';
-import { fetchMyFormAssignments, type EmployeeFormAssignment } from '../../services/api/employee';
+import { fetchMyFormAssignments, updateEmployeeFormAssignmentSecureSelf, type EmployeeFormAssignment } from '../../services/api/employee';
 import { normalizeFormStatus, type NormalizedFormStatus } from '../../lib/formStatus';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -22,6 +22,9 @@ export function AdminMyForms() {
   const [assignments, setAssignments] = useState<EnrichedAssignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingAction, setLoadingAction] = useState<{ formId: string; action: 'download' | 'print' } | null>(null);
+  const [pendingSecure, setPendingSecure] = useState<EnrichedAssignment | null>(null);
+  const [isSecureLoading, setIsSecureLoading] = useState(false);
+  const schoolId = userData?.schoolId;
 
   useEffect(() => {
     if ((location.state as { formCompleted?: boolean } | null)?.formCompleted) {
@@ -82,6 +85,23 @@ export function AdminMyForms() {
     }
   };
 
+  const handleConfirmSecure = async () => {
+    if (!schoolId || !pendingSecure || !pendingSecure.id) return;
+    const a = pendingSecure;
+    const newVal = !(a.isSecure ?? false);
+    setIsSecureLoading(true);
+    setAssignments(prev => prev.map(x => x.id === a.id ? { ...x, isSecure: newVal } : x));
+    try {
+      await updateEmployeeFormAssignmentSecureSelf(a.id, schoolId, newVal);
+      setPendingSecure(null);
+    } catch {
+      setAssignments(prev => prev.map(x => x.id === a.id ? { ...x, isSecure: !newVal } : x));
+      showToast('error', 'Failed to update confidential flag');
+    } finally {
+      setIsSecureLoading(false);
+    }
+  };
+
   const open = (a: EnrichedAssignment) => {
     navigate(`/${schoolSubdomain}/admin/my-form/${a.id}`, {
       state: { assignment: a, assignments, completedCount: completed, totalForms: total },
@@ -89,7 +109,7 @@ export function AdminMyForms() {
   };
 
   return (
-    
+    <>
       <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
@@ -142,9 +162,11 @@ export function AdminMyForms() {
                 <div className="mx-4 border-t border-slate-50" />
                 {/* Footer */}
                 <div className="px-4 py-3 flex items-center justify-between gap-2">
-                  <p className="text-[11px] text-slate-400 font-medium truncate">
-                    Assigned: {a.assignedOn ? new Date(a.assignedOn).toLocaleDateString() : '—'}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-400 font-medium truncate">
+                      Assigned: {a.assignedOn ? new Date(a.assignedOn).toLocaleDateString() : '—'}
+                    </p>
+                  </div>
                   <div className="flex gap-1 flex-shrink-0">
                     {a.normalizedStatus === 'Approved' ? (
                       a.recentPdfLink && (
@@ -176,12 +198,39 @@ export function AdminMyForms() {
                     )}
                   </div>
                 </div>
+                <div className="px-4 pb-3 flex items-center" onClick={e => e.stopPropagation()}>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setPendingSecure(a); }} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${a.isSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                    <ShieldCheck className="h-3 w-3" />{a.isSecure ? 'Secure' : 'Not Secure'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
-    
+
+      {/* Secure Confirmation Dialog */}
+      {pendingSecure !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">
+              {pendingSecure.isSecure ? 'Remove Secure Flag' : 'Mark as Secure'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {pendingSecure.isSecure
+                ? <>This will remove the secure flag from <span className="font-semibold">{pendingSecure.formTitle}</span>.</>
+                : <>This will mark <span className="font-semibold">{pendingSecure.formTitle}</span> as secure, hiding it from regular Admins.</>}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingSecure(null)} disabled={isSecureLoading}>Cancel</Button>
+              <Button size="sm" className={`rounded-xl text-white ${pendingSecure.isSecure ? 'bg-slate-600 hover:bg-slate-700' : 'bg-amber-600 hover:bg-amber-700'}`} onClick={() => void handleConfirmSecure()} disabled={isSecureLoading}>
+                {isSecureLoading ? 'Saving...' : pendingSecure.isSecure ? 'Remove Secure' : 'Mark Secure'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

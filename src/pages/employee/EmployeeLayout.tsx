@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  BarChart2, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList
+  BarChart2, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList, CalendarDays
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NotificationBell } from '../../components/notifications/NotificationBell';
 import { Loading } from '../../components/ui/loading';
 import { cn } from '../../lib/utils';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { Footer } from '../../components/layout/Footer';
 import { EmployeeService } from '../../services/api/employee';
 
@@ -33,7 +34,8 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolFeatures, isReady } = useUserContext();
-  const { formsPending, docsPending, formsNeedingRevision, surveysPending } = useNavCounts();
+  const { isImpersonating } = useImpersonation();
+  const { formsPending, surveysPending } = useNavCounts();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -72,7 +74,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       });
   }, [isReady, userData?.schoolId]);
 
-  const currentPath = location.pathname.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+  const currentPath = location.pathname.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
 
   const schoolPrefix = `/${schoolSubdomain || 'goddard'}`;
 
@@ -81,13 +83,13 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   useEffect(() => {
     if (employeeOfferStatus === undefined) return;
     if (!isOfferPending) return;
-    if (currentPath === '/employee/offer-letter') return;
-    navigate(`${schoolPrefix}/employee/offer-letter`, { replace: true });
+    if (currentPath === '/teacher/offer-letter') return;
+    navigate(`${schoolPrefix}/teacher/offer-letter`, { replace: true });
   }, [employeeOfferStatus, isOfferPending, currentPath, schoolPrefix, navigate]);
 
   const isNavItemActive = (normalizedItemPath: string) => {
-    if (normalizedItemPath === '/employee/dashboard') return currentPath === '/employee/dashboard';
-    if (normalizedItemPath === '/employee/requests') return currentPath === '/employee/requests';
+    if (normalizedItemPath === '/teacher/dashboard') return currentPath === '/teacher/dashboard';
+    if (normalizedItemPath === '/teacher/requests') return currentPath === '/teacher/requests';
     return currentPath === normalizedItemPath || currentPath.startsWith(normalizedItemPath + '/');
   };
 
@@ -95,22 +97,21 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
   const hasOfferStatus = schoolFeatures.offerLetterEnabled === true;
 
   const offerOnlyItems: Array<{ icon: React.ReactNode; label: string; path: string; badge?: number }> = [
-    { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` },
+    { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` },
   ];
 
   const fullItems = [
-    { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/employee/dashboard`, badge: formsPending },
-    ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/employee/surveys`, badge: surveysPending }] : []),
-    ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/employee/requests` }] : []),
+    { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/teacher/dashboard`, badge: formsPending },
+    ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/teacher/surveys`, badge: surveysPending }] : []),
+    ...(schoolFeatures.expenseManagementEnabled ? [{ icon: <ShoppingBag className="w-[18px] h-[18px]" />, label: 'Requests', path: `${schoolPrefix}/teacher/requests` }] : []),
     ...(schoolFeatures.taptimeEnabled
       ? [
-        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Attendance', path: `${schoolPrefix}/employee/attendance` },
-        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/employee/weekly-report` },
+        { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Attendance', path: `${schoolPrefix}/teacher/attendance` },
+        { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/teacher/weekly-report` },
       ]
       : []),
-    ...(schoolFeatures.employeeManagementEnabled ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents', path: `${schoolPrefix}/employee/documents`, badge: docsPending }] : []),
-    ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/employee/offer-letter` }] : []),
-    { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/employee/profile` },
+    ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` }] : []),
+    { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/teacher/profile` },
   ];
 
   const navGroups = [
@@ -170,11 +171,13 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       <div className="flex flex-1 min-h-screen">
         {/* ── Sidebar — sticky, scrolls up with footer ── */}
         {/* Mobile drawer (fixed overlay) */}
-        <aside className={cn(
-          'fixed top-0 left-0 h-full w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
-          'bg-white border-r border-slate-100 shadow-2xl',
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        )}>
+        <aside
+          style={{ top: 'var(--banner-h, 0px)', height: 'calc(100% - var(--banner-h, 0px))' }}
+          className={cn(
+            'fixed left-0 w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
+            'bg-white border-r border-slate-100 shadow-2xl',
+            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          )}>
           {/* Logo area */}
           <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
             <img
@@ -192,7 +195,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500/70 px-3 mb-1.5">{group.label}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item, i) => {
-                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
                     const isActive = isNavItemActive(normalizedItemPath);
                     return (
                       <Link key={i} to={item.path} onClick={() => setIsSidebarOpen(false)}
@@ -239,7 +242,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
         </aside>
 
         {/* Desktop sidebar — fixed position */}
-        <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed top-0 left-0 h-screen bg-[#0F2D52] border-r border-[#1a3a60] z-30">
+        <aside style={{ top: 'var(--banner-h, 0px)', height: 'calc(100vh - var(--banner-h, 0px))' }} className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed left-0 bg-[#0F2D52] border-r border-[#1a3a60] z-30">
           {/* Logo area */}
           <div className="h-20 px-5 flex items-center border-b border-[#1a3a60] flex-shrink-0 bg-[#0F2D52]">
             <img
@@ -254,7 +257,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500/70 px-3 mb-1.5">{group.label}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item, i) => {
-                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/profile)/, '');
+                    const normalizedItemPath = item.path.replace(/^\/[^/]+(?=\/employee|\/teacher|\/profile)/, '');
                     const isActive = isNavItemActive(normalizedItemPath);
                     return (
                       <Link key={i} to={item.path}
@@ -304,8 +307,8 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
         <div className="flex-1 flex flex-col min-w-0 lg:ml-60">
           {/* Top header */}
           {userData?.role && (
-            <header className={cn(
-              "fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
+            <header style={{ top: 'var(--banner-h, 0px)' }} className={cn(
+              "fixed right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
               isSidebarOpen ? "bg-[#0F2D52] border-[#1a3a60]" : "bg-white border-slate-200"
             )}>
               {/* Left col — hamburger (mobile only), flex-1 to balance right col */}
@@ -369,7 +372,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
                       </div>
                     </div>
                     <div className="p-2 space-y-0.5">
-                      <DropdownMenuItem onClick={() => navigate(`${schoolPrefix}/employee/dashboard`)} className="rounded-lg text-sm text-slate-700 hover:bg-slate-50 py-2 cursor-pointer gap-2">
+                      <DropdownMenuItem onClick={() => navigate(`${schoolPrefix}/teacher/dashboard`)} className="rounded-lg text-sm text-slate-700 hover:bg-slate-50 py-2 cursor-pointer gap-2">
                         <Home className="w-4 h-4 text-slate-400" /> Dashboard
                       </DropdownMenuItem>
                     </div>
@@ -390,7 +393,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
             'flex-1 flex flex-col min-w-0 bg-[#F7F9FC]',
             // Keep page content below the fixed app bar; `p-*` also sets top
             // padding and would otherwise cover this offset.
-            userData?.role ? '!pt-16' : 'pt-0',
+            userData?.role ? (isImpersonating ? '!pt-[6.5rem]' : '!pt-16') : 'pt-0',
             'p-3 sm:p-4 md:p-6'
           )}>
             {children}

@@ -22,6 +22,7 @@ import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
 import { PageLoader } from '../../components/ui/page-loader';
 import { AddFormModal } from '../../components/admin/AddFormModal';
 import { validateAddFormFields } from '../../lib/addFormValidation';
+import { useUserContext } from '../../contexts/UserContext';
 
 type FormStatus = 'school_default' | 'active' | 'inactive' | 'archived' | 'draft' | 'available';
 interface Form {
@@ -50,6 +51,8 @@ const mapStatus = (status: string | null | undefined): FormStatus => {
 export function FormsManagement() {
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
+  const { userData } = useUserContext();
+  const hasElevatedAccess = userData?.role === 'SuperAdmin';
   const [forms, setForms] = useState<Form[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -124,7 +127,8 @@ export function FormsManagement() {
           status: mapStatus(template.status),
           classroomsCount: 0,
           dueDate: template.due_date || ['2024-01-15', '2024-01-20', '2024-01-25', '2024-02-01'][index % 4],
-          pdfFileName: template.pdfFileName
+          pdfFileName: template.pdfFileName,
+          isSecure: template.isSecure ?? false,
         }));
         setForms(mappedForms);
       } catch (error) {
@@ -192,7 +196,7 @@ export function FormsManagement() {
       className: 'w-[20%]',
       hideInCardBody: true,
       cell: (form) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <FileText className="h-4 w-4 text-[#0F2D52] flex-shrink-0" />
           <span className="font-bold text-slate-900 text-sm truncate">{form.name}</span>
         </div>
@@ -319,7 +323,7 @@ export function FormsManagement() {
         </div>
       )
     }
-  ], [copiedFormId, schoolId, showToast]);
+  ], [copiedFormId, schoolId, showToast, hasElevatedAccess]);
 
   const fetchForms = async (showLoader = true) => {
     if (!schoolId) return;
@@ -334,7 +338,7 @@ export function FormsManagement() {
         status: mapStatus(template.status),
         classroomsCount: 0,
         dueDate: template.due_date || ['2024-01-15', '2024-01-20', '2024-01-25', '2024-02-01'][index % 4],
-        pdfFileName: template.pdfFileName
+        pdfFileName: template.pdfFileName,
       }));
       setForms(mappedForms);
     } catch (error) {
@@ -709,6 +713,19 @@ export function FormsManagement() {
                         onChange={e => setSearchQuery(e.target.value)}
                       />
                     </div>
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger className="h-10 w-[160px] rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                        <SelectValue placeholder="Filter by status" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                        <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
+                        {statuses.map(status => (
+                          <SelectItem key={status} value={status} className="cursor-pointer text-xs">
+                            {getStatusDisplayName(status)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <SortDropdown
                       currentSortBy={sortBy}
                       currentSortOrder={sortOrder}
@@ -717,20 +734,6 @@ export function FormsManagement() {
                       onSort={(by, order) => { setSortBy(by); setSortOrder(order); }}
                     />
                   </div>
-
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                      <SelectValue placeholder="Filter by status" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                      <SelectItem value="all" className="cursor-pointer text-xs">All Statuses</SelectItem>
-                      {statuses.map(status => (
-                        <SelectItem key={status} value={status} className="cursor-pointer text-xs">
-                          {getStatusDisplayName(status)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
 
                 {/* Data Grid */}
@@ -757,7 +760,9 @@ export function FormsManagement() {
                           <FileText className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-bold text-sm text-slate-900 truncate leading-tight">{form.name}</h3>
+                          </div>
                           <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                             Due: {form.dueDate ? parseLocalDate(form.dueDate).toLocaleDateString('en-US') : 'No due date'}
                           </p>

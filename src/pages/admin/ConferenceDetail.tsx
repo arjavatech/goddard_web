@@ -40,7 +40,7 @@ function SlotRow({ slot }: { slot: SlotReport }) {
       </span>
       <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium w-fit',
         full ? 'bg-green-50 text-green-700' : hasBookings ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500')}>
-        {full ? 'Full' : hasBookings ? 'Partial' : 'Empty'}
+        {full ? 'Fully Booked' : hasBookings ? 'Partial' : 'Empty'}
       </span>
       <div className="space-y-0.5">
         {slot.bookings.length === 0 ? (
@@ -316,7 +316,7 @@ export function AdminConferenceDetail() {
                   <div className="flex items-center gap-4 mt-2 text-sm text-slate-600">
                     <span className="flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-slate-400" />{formatDate(conference.conference_date)}</span>
                     {conference.booking_close_at && (
-                      <span className="flex items-center gap-1.5"><Clock className="h-4 w-4 text-slate-400" />Deadline: {new Date(conference.booking_close_at).toLocaleDateString()}</span>
+                      <span className="flex items-center gap-1.5"><Clock className="h-4 w-4 text-slate-400" />Deadline: {formatDate(conference.booking_close_at.slice(0, 10))}</span>
                     )}
                   </div>
                 </div>

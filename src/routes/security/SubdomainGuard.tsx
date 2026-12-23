@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { GraduationCap, ShieldOff } from 'lucide-react';
 import { useAuth } from '../../services/auth/useAuth';
 import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 
 export function SchoolNotFound() {
   const navigate = useNavigate();
@@ -112,6 +113,7 @@ export function SubdomainGuard() {
   const location = useLocation();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const { userData, schoolSubdomain, isReady } = useUserContext();
+  const { isLoading: impersonationLoading } = useImpersonation();
 
   if (authLoading || !isReady) {
     return (
@@ -139,6 +141,12 @@ export function SubdomainGuard() {
     );
   }
 
+  // Keep the current page visible during impersonation — suppresses role-based redirects
+  // while the token swap, context refresh, and navigation are still in-flight.
+  if (impersonationLoading) {
+    return <Outlet />;
+  }
+
   if (schoolSlug !== schoolSubdomain) {
     return <SchoolNotFound />;
   }
@@ -147,25 +155,25 @@ export function SubdomainGuard() {
 
   // Check if trying to access admin routes without admin role
   const isAdminRoute = location.pathname.includes('/admin');
-  if (isAdminRoute && role !== 'admin' && role !== 'superadmin' && role !== 'owner') {
+  if (isAdminRoute && role !== 'admin' && role !== 'superadmin') {
     return <Navigate to={`/${schoolSubdomain}/dashboard`} replace />;
   }
 
-  // Check if trying to access employee routes without employee role
-  // Use exact segment match to avoid false positives like /admin/employees
+  // Check if trying to access teacher routes without teacher role
+  // Use exact segment match to avoid false positives like /admin/teachers
   const pathSegments = location.pathname.split('/');
-  const isEmployeeRoute = pathSegments.includes('employee');
-  if (isEmployeeRoute && !isAdminRoute && role !== 'employee') {
-    const fallback = (role === 'admin' || role === 'superadmin' || role === 'owner')
+  const isTeacherRoute = pathSegments.includes('teacher');
+  if (isTeacherRoute && !isAdminRoute && role !== 'teacher') {
+    const fallback = (role === 'admin' || role === 'superadmin')
       ? `/${schoolSubdomain}/admin`
       : `/${schoolSubdomain}/dashboard`;
     return <Navigate to={fallback} replace />;
   }
 
-  // Prevent employee users from accessing parent dashboard
+  // Prevent teacher users from accessing parent dashboard
   const isParentDashboard = location.pathname === `/${schoolSubdomain}/dashboard`;
-  if (isParentDashboard && role === 'employee') {
-    return <Navigate to={`/${schoolSubdomain}/employee/dashboard`} replace />;
+  if (isParentDashboard && role === 'teacher') {
+    return <Navigate to={`/${schoolSubdomain}/teacher/dashboard`} replace />;
   }
 
   return <Outlet />;

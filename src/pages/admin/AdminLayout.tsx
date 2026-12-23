@@ -20,6 +20,7 @@ import { HelpCenterContent } from '../../components/HelpCenterContent';
 import { SuperAdminGuideContent } from '../../components/SuperAdminGuideContent';
 import { cn } from '../../lib/utils';
 import { LEGACY_PERMISSION_MAP } from '../../constants/permissions';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 
 interface AdminLayoutProps { children: ReactNode; }
 
@@ -35,9 +36,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       const saved = localStorage.getItem('admin-sidebar-collapsed');
       return saved
         ? new Set(JSON.parse(saved) as string[])
-        : new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
+        : new Set(['Student Management', 'Staff Management', 'My Space', 'Time Tracking']);
     } catch {
-      return new Set(['Student Management', 'Employee Management', 'My Space', 'Time Tracking', 'Settings']);
+      return new Set(['Student Management', 'Staff Management', 'My Space', 'Time Tracking']);
     }
   });
   const [collapsedSubSections, setCollapsedSubSections] = useState<Set<string>>(() => {
@@ -53,9 +54,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const { signOut } = useAuth();
   const { userData, schoolName, schoolSubdomain, schoolPhone, schoolEmail, schoolAddress, schoolWebsiteUrl, isReady, schoolFeatures, adminPermissions } = useUserContext();
   const { studentFormsDue, studentFormsReview, employeeFormsDue, employeeFormsReview, studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview, surveysPending, offerLettersReview, parentSurveysActive, employeeSurveysActive } = useNavCounts();
+  const { isImpersonating } = useImpersonation();
   const isSuperAdmin = userData?.role?.toLowerCase() === 'superadmin';
-  const isOwner = userData?.role?.toLowerCase() === 'owner';
-  const hasElevatedAccess = isSuperAdmin || isOwner;
+  const hasElevatedAccess = isSuperAdmin;
   const hasPermission = (perm: string) => {
     if (hasElevatedAccess) return true;
     if (adminPermissions.includes(perm)) return true;
@@ -146,10 +147,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       );
     }
 
-    if (normalizedItemPath === '/admin/employee-forms') {
+    if (normalizedItemPath === '/admin/staff-forms') {
       if (isEmployeeFormView) return true;
-      if (currentPath === '/admin/employee-forms/due') return false;
-      return currentPath === '/admin/employee-forms';
+      if (currentPath === '/admin/staff-forms/due') return false;
+      return currentPath === '/admin/staff-forms';
     }
 
     if (normalizedItemPath === '/admin/offer-letters') {
@@ -157,7 +158,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     }
 
     if (normalizedItemPath === '/admin/surveys/parents') return currentPath === '/admin/surveys/parents';
-    if (normalizedItemPath === '/admin/surveys/employees') return currentPath === '/admin/surveys/employees';
+    if (normalizedItemPath === '/admin/surveys/staff') return currentPath === '/admin/surveys/staff';
 
     if (normalizedItemPath === '/admin/documents') {
       return currentPath === '/admin/documents' || (
@@ -168,12 +169,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       );
     }
 
-    if (normalizedItemPath === '/admin/employee-documents') {
-      return currentPath === '/admin/employee-documents' || (
-        currentPath.startsWith('/admin/employee-documents/') &&
-        currentPath !== '/admin/employee-documents/due' &&
-        currentPath !== '/admin/employee-documents/review' &&
-        !currentPath.startsWith('/admin/employee-documents/review/')
+    if (normalizedItemPath === '/admin/staff-documents') {
+      return currentPath === '/admin/staff-documents' || (
+        currentPath.startsWith('/admin/staff-documents/') &&
+        currentPath !== '/admin/staff-documents/due' &&
+        currentPath !== '/admin/staff-documents/review' &&
+        !currentPath.startsWith('/admin/staff-documents/review/')
       );
     }
 
@@ -269,21 +270,30 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Employee Management ──────────────────────────────────────────────────
+    // ── Staff Management ─────────────────────────────────────────────────────
     ...((
-      (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
       hasElevatedAccess ||
+      (schoolFeatures.employeeManagementEnabled && (hasPermission('employee_employees') || hasPermission('employee_forms') || hasPermission('employee_documents'))) ||
+      (schoolFeatures.vendorManagementEnabled && hasPermission('vendor_vendors')) ||
+      hasPermission('staff_admins') ||
+      hasPermission('staff_superadmins') ||
       (schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters')) ||
       (schoolFeatures.surveyEnabled && hasPermission('employee_surveys')) ||
       (schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses'))
     ) ? [{
-      label: 'Employee Management',
+      label: 'Staff Management',
       items: [
-        ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_employees') ? [
-          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Employees', path: `${schoolPrefix}/admin/employees` },
+        ...(schoolFeatures.employeeManagementEnabled && (hasElevatedAccess || hasPermission('employee_employees')) ? [
+          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Teachers', path: `${schoolPrefix}/admin/teachers` },
         ] : []),
-        ...(hasElevatedAccess ? [
-          { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admin Employees', path: `${schoolPrefix}/admin/admin-management` },
+        ...(schoolFeatures.vendorManagementEnabled && (hasElevatedAccess || hasPermission('vendor_vendors')) ? [
+          { icon: <Users className="w-[18px] h-[18px]" />, label: 'Vendors', path: `${schoolPrefix}/admin/vendors` },
+        ] : []),
+        ...(hasElevatedAccess || hasPermission('staff_admins') ? [
+          { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Admins', path: `${schoolPrefix}/admin/admin-management` },
+        ] : []),
+        ...(hasElevatedAccess || hasPermission('staff_superadmins') ? [
+          { icon: <Shield className="w-[18px] h-[18px]" />, label: 'Super Admins', path: `${schoolPrefix}/admin/superadmin-management` },
         ] : []),
         ...(schoolFeatures.offerLetterEnabled && hasPermission('employee_offer_letters') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter',
@@ -295,21 +305,21 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_forms') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms',
           children: [
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/employee-forms` },
-            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/employee-forms/due`, badge: employeeFormsDue },
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/employee-forms/review`, badge: employeeFormsReview },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Forms Template', path: `${schoolPrefix}/admin/staff-forms` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Forms', path: `${schoolPrefix}/admin/staff-forms/due`, badge: employeeFormsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Forms', path: `${schoolPrefix}/admin/staff-forms/review`, badge: employeeFormsReview },
           ],
         }] : []),
         ...(schoolFeatures.employeeManagementEnabled && hasPermission('employee_documents') ? [{
           icon: <FileText className="w-[18px] h-[18px]" />, label: 'Documents',
           children: [
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/employee-documents` },
-            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/employee-documents/due`, badge: employeeDocsDue },
-            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/employee-documents/review`, badge: employeeDocsReview },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Documents Template', path: `${schoolPrefix}/admin/staff-documents` },
+            { icon: <Calendar className="w-[16px] h-[16px]" />, label: 'Due Documents', path: `${schoolPrefix}/admin/staff-documents/due`, badge: employeeDocsDue },
+            { icon: <FileText className="w-[16px] h-[16px]" />, label: 'Review Documents', path: `${schoolPrefix}/admin/staff-documents/review`, badge: employeeDocsReview },
           ],
         }] : []),
         ...(schoolFeatures.surveyEnabled && hasPermission('employee_surveys') ? [
-          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/employees`, badge: employeeSurveysActive },
+          { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Survey', path: `${schoolPrefix}/admin/surveys/staff`, badge: employeeSurveysActive },
         ] : []),
         ...(schoolFeatures.expenseManagementEnabled && hasPermission('employee_expenses') ? [{
           icon: <PieChart className="w-[18px] h-[18px]" />, label: 'Expenses',
@@ -322,33 +332,32 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     }] : []),
 
     // ── Time Tracking ────────────────────────────────────────────────────────
-    ...(schoolFeatures.taptimeEnabled && hasPermission('manage_taptime') ? [{
+    ...(schoolFeatures.taptimeEnabled ? [{
       label: 'Time Tracking',
       items: [
         { icon: <Clock className="w-[18px] h-[18px]" />, label: 'Log', path: `${schoolPrefix}/admin/time-tracking` },
         { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Salary Report', path: `${schoolPrefix}/admin/salary-report` },
         { icon: <BarChart2 className="w-[18px] h-[18px]" />, label: 'Weekly Report', path: `${schoolPrefix}/admin/weekly-report` },
-        ...(hasElevatedAccess ? [{ icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` }] : []),
-        ...(hasElevatedAccess ? [{ icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` }] : []),
+        { icon: <Calendar className="w-[18px] h-[18px]" />, label: 'Report Settings', path: `${schoolPrefix}/admin/report-settings` },
+        { icon: <Link2 className="w-[18px] h-[18px]" />, label: 'Integration', path: `${schoolPrefix}/admin/taptime-integration` },
       ],
     }] : []),
 
-    // ── My Space (personal items for non-elevated admins) ──────────────────
-    ...(!hasElevatedAccess && (
+    // ── My Space (personal forms, documents, surveys — all roles; offer letter for non-elevated only) ──
+    ...((
       schoolFeatures.employeeManagementEnabled ||
       (schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys'))) ||
-      schoolFeatures.offerLetterEnabled === true
+      (!hasElevatedAccess && schoolFeatures.offerLetterEnabled === true)
     ) ? [{
       label: 'My Space',
       items: [
         ...(schoolFeatures.employeeManagementEnabled ? [
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Forms', path: `${schoolPrefix}/admin/my-forms` },
-          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Documents', path: `${schoolPrefix}/admin/my-documents` },
+          { icon: <FileText className="w-[18px] h-[18px]" />, label: 'Forms & Documents', path: `${schoolPrefix}/admin/my-space` },
         ] : []),
         ...(schoolFeatures.surveyEnabled && (hasPermission('student_surveys') || hasPermission('employee_surveys')) ? [
           { icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'My Surveys', path: `${schoolPrefix}/admin/my-surveys`, badge: surveysPending },
         ] : []),
-        ...(schoolFeatures.offerLetterEnabled === true ? [
+        ...(!hasElevatedAccess && schoolFeatures.offerLetterEnabled === true ? [
           { icon: <FileText className="w-[18px] h-[18px]" />, label: 'My Offer Letter', path: `${schoolPrefix}/admin/offer-letter` },
         ] : []),
       ],
@@ -362,12 +371,11 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
-    // ── Settings ─────────────────────────────────────────────────────────────
+    // ── Settings (shown as plain items, no group header) ─────────────────────
     {
-      label: 'Settings',
+      label: '',
       items: [
-        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Core Settings', path: `${schoolPrefix}/admin/settings` },
-        ...(hasElevatedAccess ? [{ icon: <Shield className="w-[18px] h-[18px]" />, label: 'Owners', path: `${schoolPrefix}/admin/owner-management` }] : []),
+        { icon: <SlidersHorizontal className="w-[18px] h-[18px]" />, label: 'Settings', path: `${schoolPrefix}/admin/settings` },
       ],
     },
   ];
@@ -393,11 +401,13 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <div className="flex flex-1 min-h-screen">
         {/* ── Sidebar — sticky, scrolls up with footer ── */}
         {/* Mobile drawer (fixed overlay) */}
-        <aside className={cn(
-          'fixed top-0 left-0 h-full w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
-          'bg-white border-r border-slate-100 shadow-2xl',
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        )}>
+        <aside
+          style={{ top: 'var(--banner-h, 0px)', height: 'calc(100% - var(--banner-h, 0px))' }}
+          className={cn(
+            'fixed left-0 w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:hidden',
+            'bg-white border-r border-slate-100 shadow-2xl',
+            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          )}>
           {/* Logo area */}
           <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
             <img
@@ -554,7 +564,7 @@ className={cn(
         </aside>
 
         {/* Desktop sidebar — fixed position */}
-        <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed top-0 left-0 h-screen bg-[#0F2D52] border-r border-[#1a3a60] z-30">
+        <aside style={{ top: 'var(--banner-h, 0px)', height: 'calc(100vh - var(--banner-h, 0px))' }} className="hidden lg:flex flex-col w-60 flex-shrink-0 fixed left-0 bg-[#0F2D52] border-r border-[#1a3a60] z-30">
           {/* Logo area */}
           <div className="h-20 px-5 flex items-center border-b border-[#1a3a60] flex-shrink-0 bg-[#0F2D52]">
             <img
@@ -711,8 +721,8 @@ className={cn(
         <div className="flex-1 flex flex-col min-w-0 lg:ml-60">
           {/* Top header */}
           {userData?.role && (
-            <header className={cn(
-              "fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
+            <header style={{ top: 'var(--banner-h, 0px)' }} className={cn(
+              "fixed right-0 left-0 lg:left-60 z-40 h-16 px-2 lg:px-6 flex items-center border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-colors duration-300",
               isSidebarOpen ? "bg-[#0F2D52] border-[#1a3a60]" : "bg-white border-slate-200"
             )}>
               {/* Left col — hamburger (mobile only), flex-1 to balance right col */}
@@ -771,7 +781,7 @@ className={cn(
                         <div>
                           <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{userData?.firstName} {userData?.lastName}</p>
                           <div className="whitespace-nowrap text-xs text-slate-400">{userData?.email}</div>
-                          <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#1a6fc4]">{isSuperAdmin ? 'Super Admin' : isOwner ? 'Owner' : 'Admin'}</span>
+                          <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#1a6fc4]">{isSuperAdmin ? 'Super Admin' : 'Admin'}</span>
                         </div>
                       </div>
                     </div>
@@ -811,7 +821,7 @@ className={cn(
             // The generic `p-*` utility below also sets padding-top.  Make the
             // fixed-header offset important so page content can never render
             // beneath the app bar.
-            userData?.role ? '!pt-16' : 'pt-0',
+            userData?.role ? (isImpersonating ? '!pt-[6.5rem]' : '!pt-16') : 'pt-0',
             isParentDetailsPage ? 'p-2.5 sm:p-3 md:p-5' : 'p-3 sm:p-4 md:p-6'
           )}>
             {children}
@@ -939,7 +949,7 @@ className={cn(
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest">
-                  {isSuperAdmin ? 'SuperAdmin Portal' : isOwner ? 'Owner Portal' : 'Admin Portal'}
+                  {isSuperAdmin ? 'SuperAdmin Portal' : 'Admin Portal'}
                 </span>
               </div>
             </div>

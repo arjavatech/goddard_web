@@ -127,7 +127,8 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
         permissions: role === 'admin' ? permissions : undefined,
         customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
       });
-      showToast('success', result.offerSent
+      const offerSent = result.offerSent;
+      showToast('success', offerSent
         ? 'Offer letter invitation sent successfully'
         : 'Person added — set a Form URL to send the offer letter');
       onSuccess();
@@ -179,8 +180,11 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
 
           {/* Step 0: Role selection */}
           {step === 0 && (
-            <div className="grid grid-cols-2 gap-3 py-2">
-              {(['employee', 'admin'] as Role[]).map(r => (
+            <div className="grid gap-3 py-2 grid-cols-2">
+              {([
+                { r: 'employee' as Role, label: 'Teacher', sub: 'Staff / teacher role', icon: <UserCircle className={`w-8 h-8 ${role === 'employee' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
+                { r: 'admin' as Role, label: 'Admin', sub: 'Administrator role', icon: <Shield className={`w-8 h-8 ${role === 'admin' ? 'text-[#0F2D52]' : 'text-slate-400'}`} /> },
+              ]).map(({ r, label, sub, icon }) => (
                 <button
                   key={r}
                   onClick={() => handleRoleChange(r)}
@@ -190,17 +194,10 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
                       : 'border-slate-200 hover:border-slate-300 bg-white'
                   }`}
                 >
-                  {r === 'employee'
-                    ? <UserCircle className={`w-8 h-8 ${role === r ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
-                    : <Shield className={`w-8 h-8 ${role === r ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
-                  }
+                  {icon}
                   <div className="text-center">
-                    <p className={`text-sm font-bold ${role === r ? 'text-[#0F2D52]' : 'text-slate-700'}`}>
-                      {r === 'employee' ? 'Employee' : 'Admin'}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {r === 'employee' ? 'Staff / teacher role' : 'Administrator role'}
-                    </p>
+                    <p className={`text-sm font-bold ${role === r ? 'text-[#0F2D52]' : 'text-slate-700'}`}>{label}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{sub}</p>
                   </div>
                 </button>
               ))}

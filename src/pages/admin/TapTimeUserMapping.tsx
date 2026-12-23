@@ -15,7 +15,7 @@ type GoddardUser = {
   last_name: string;
   email: string;
   phone?: string | null;
-  role: 'Employee' | 'Admin';
+  role: 'Teacher' | 'Admin';
   mapping_status: 'mapped' | 'not_mapped';
   taptime_employee?: { emp_id?: string } | null;
 };

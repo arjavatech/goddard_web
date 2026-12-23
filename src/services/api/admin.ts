@@ -63,6 +63,7 @@ export type ParentDetail = {
       assigned_at?: string | null;
       due_date?: string | null;
       manual_pdf_uploaded_at?: string | null;
+      is_secure?: boolean;
     }[];
   }[];
 };
@@ -253,6 +254,7 @@ export async function fetchParentDetails(schoolId: string): Promise<{ activePare
         primaryParentEmail: child.primary_parent_email || child.primaryParentEmail || null,
         primaryParentFirstName: child.primary_parent_first_name || child.primaryParentFirstName || null,
         primaryParentLastName: child.primary_parent_last_name || child.primaryParentLastName || null,
+        secondaryParentId: child.secondary_parent_id || child.secondaryParentId || null,
         secondaryParentEmail: child.secondary_parent_email || child.secondaryParentEmail || null,
         secondaryParentFirstName: child.secondary_parent_first_name || child.secondaryParentFirstName || null,
         secondaryParentLastName: child.secondary_parent_last_name || child.secondaryParentLastName || null,
@@ -271,7 +273,8 @@ export async function fetchParentDetails(schoolId: string): Promise<{ activePare
           due_date: form.due_date || null,
           manual_pdf_uploaded_at: form.manual_pdf_uploaded_at || null,
           form_academic_year: form.form_academic_year || null,
-          approved_form_name: form.approved_form_name || null
+          approved_form_name: form.approved_form_name || null,
+          is_secure: form.is_secure ?? false
         }))
       }))
     });
@@ -381,7 +384,8 @@ export async function fetchSingleParent(parentId: string, schoolId: string): Pro
           created_at: form.created_at || null,
           manual_pdf_uploaded_at: form.manual_pdf_uploaded_at || null,
           form_academic_year: form.form_academic_year || null,
-          approved_form_name: form.approved_form_name || null
+          approved_form_name: form.approved_form_name || null,
+          is_secure: form.is_secure ?? false
         }))
       }))
     };
@@ -752,20 +756,38 @@ export async function addChild(schoolId: string, _enrollmentId: string, childDat
   gender: string;
   classroomId: string;
   parentId: string;
-}): Promise<void> {
-  await authedFetch({
-    method: 'POST',
-    url: '/enrollments/add-child',
-    body: {
-      school_id: schoolId,
-      child_first_name: childData.childFirstName,
-      child_last_name: childData.childLastName,
-      child_birth_date: childData.childDob,
-      gender: childData.gender,
-      class_id: childData.classroomId,
-      parent_id: childData.parentId
-    }
-  }, z.union([z.object({}), z.string()]));
+  secondaryParentId?: string;
+  secondaryParentEmail?: string;
+  secondaryParentFirstName?: string;
+  secondaryParentLastName?: string;
+  secondaryParentPhoneNumber?: string;
+  secondaryParentRelationType?: string;
+}): Promise<{ enrollmentId: string; secondaryParentId: string | null; secondaryParentAlreadyExisted?: boolean }> {
+  const body: Record<string, any> = {
+    school_id: schoolId,
+    child_first_name: childData.childFirstName,
+    child_last_name: childData.childLastName,
+    child_birth_date: childData.childDob || null,
+    gender: childData.gender,
+    class_id: childData.classroomId,
+    parent_id: childData.parentId,
+  };
+  if (childData.secondaryParentId) {
+    body.secondary_parent_id = childData.secondaryParentId;
+  } else if (childData.secondaryParentEmail) {
+    body.secondary_parent_email = childData.secondaryParentEmail;
+    body.secondary_parent_first_name = childData.secondaryParentFirstName || '';
+    body.secondary_parent_last_name = childData.secondaryParentLastName || '';
+    if (childData.secondaryParentPhoneNumber) body.secondary_parent_phone_number = childData.secondaryParentPhoneNumber;
+    if (childData.secondaryParentRelationType) body.secondary_parent_relation_type = childData.secondaryParentRelationType;
+  }
+  const raw = await authedFetch({ method: 'POST', url: '/enrollments/add-child', body }, z.any());
+  const d = (raw as any)?.data ?? raw;
+  return {
+    enrollmentId: d?.enrollment_id ?? '',
+    secondaryParentId: d?.secondary_parent_id ?? null,
+    secondaryParentAlreadyExisted: d?.secondary_parent_already_existed ?? undefined,
+  };
 }
 export async function createClassroom(schoolId: string, className: string): Promise<void> {
   await authedFetch({
@@ -1422,6 +1444,7 @@ export type DueForm = {
   dueDate: string | null;
   status: 'pending' | 'completed' | 'overdue' | 'submitted';
   assignedDate: string;
+  isSecure?: boolean;
 };
 
 export function calculateFormDueDate(form: any, formTemplates: any[]): string | null {
@@ -1536,7 +1559,8 @@ export async function fetchDueForms(schoolId: string): Promise<DueForm[]> {
               parentEmail: combinedParentEmail,
               dueDate: dueDateString,
               status,
-              assignedDate: form.assigned_at || new Date().toISOString().split('T')[0]
+              assignedDate: form.assigned_at || new Date().toISOString().split('T')[0],
+              isSecure: form.is_secure ?? false,
             });
           }
         });
@@ -1729,6 +1753,7 @@ export type FormAssignmentDetailItem = {
   parent_email: string;
   classroom_name: string | null;
   assigned_at: string | null;
+  is_secure?: boolean;
 };
 
 export async function fetchFormAssignmentsByTemplate(
@@ -1750,4 +1775,52 @@ export async function hardDeleteStudentFormAssignment(assignmentId: string, scho
     url: `/student-form-assignments/${encodeURIComponent(assignmentId)}/revoke`,
     body: { school_id: schoolId, reason },
   }, z.any());
+}
+
+export async function updateStudentFormAssignmentSecure(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/student-form-assignments/${encodeURIComponent(id)}/secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function updateStudentFormAssignmentSecureSelf(id: string, schoolId: string, isSecure: boolean): Promise<void> {
+  await authedFetch({
+    method: 'PATCH',
+    url: `/student-form-assignments/${encodeURIComponent(id)}/my-secure`,
+    body: { school_id: schoolId, is_secure: isSecure },
+  }, z.any());
+}
+
+export async function bulkSecureStudentFormAssignments(assignmentIds: string[], schoolId: string, isSecure: boolean): Promise<{ updated_count: number }> {
+  return authedFetch({
+    method: 'PATCH',
+    url: '/student-form-assignments/bulk-secure',
+    body: { assignment_ids: assignmentIds, school_id: schoolId, is_secure: isSecure },
+  }, z.object({ updated_count: z.number() }));
+}
+
+export async function bulkReviewStudentFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string, formAcademicYear?: string, approvedFormName?: string): Promise<{ updated_count: number }> {
+  const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
+  if (notes) body.notes = notes;
+  if (status === 'approved') {
+    if (formAcademicYear) body.form_academic_year = formAcademicYear;
+    if (approvedFormName) body.approved_form_name = approvedFormName;
+  }
+  return authedFetch({ method: 'POST', url: '/student-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+}
+
+export async function bulkReviewEmployeeFormAssignments(schoolId: string, assignmentIds: string[], status: 'approved' | 'rejected', notes?: string): Promise<{ updated_count: number }> {
+  const body: Record<string, unknown> = { assignment_ids: assignmentIds, school_id: schoolId, status };
+  if (notes) body.notes = notes;
+  return authedFetch({ method: 'POST', url: '/staff-form-assignments/bulk-review', body }, z.any()) as Promise<{ updated_count: number }>;
+}
+
+export async function bulkDeleteStudentFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
+  return authedFetch({ method: 'DELETE', url: '/student-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
+}
+
+export async function bulkDeleteEmployeeFormAssignments(schoolId: string, assignmentIds: string[]): Promise<{ updated_count: number }> {
+  return authedFetch({ method: 'DELETE', url: '/staff-form-assignments/bulk', body: { school_id: schoolId, assignment_ids: assignmentIds } }, z.any()) as Promise<{ updated_count: number }>;
 }

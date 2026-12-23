@@ -14,6 +14,7 @@ import { fetchAdminUsers, inviteAdmin, updateAdmin, deleteAdmin, resendAdminInvi
 import { type OfferLetterField, OfferLetterService, type OfferLetter } from '../../services/api/offerLetter';
 import { OfferLetterDetailDialog } from '../../components/admin/OfferLetterDetailDialog';
 import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { PERMISSION_GROUPS, expandLegacyPermissions, getPermissionLabel, isPermissionEnabled } from '../../constants/permissions';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
@@ -75,10 +76,12 @@ export function AdminManagement() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
   const { userData, schoolFeatures } = useUserContext();
+  const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
   const navigate = useNavigate();
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
-  const canManageAdministratorPins = isTapTimeEnabled && (userData?.role?.toLowerCase() === 'superadmin' || userData?.role?.toLowerCase() === 'owner');
+  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin';
+  const canManageAdministratorPins = isTapTimeEnabled && hasElevatedAccess;
 
   const [invitePermissions, setInvitePermissions] = useState<string[]>([]);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
@@ -105,6 +108,10 @@ export function AdminManagement() {
   const [tapTimePin, setTapTimePin] = useState('');
   const [isUpdatingTapTimePin, setIsUpdatingTapTimePin] = useState(false);
   const [isUpdatingAdmin, setIsUpdatingAdmin] = useState(false);
+  const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
+  const [permissionsModalAdmin, setPermissionsModalAdmin] = useState<AdminUser | null>(null);
+  const [quickEditPermissions, setQuickEditPermissions] = useState<string[]>([]);
+  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
@@ -362,6 +369,43 @@ export function AdminManagement() {
     }
   };
 
+  const handleOpenPermissionsModal = (admin: AdminUser, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPermissionsModalAdmin(admin);
+    setQuickEditPermissions(
+      expandLegacyPermissions(admin.permissions ?? [])
+        .filter(perm => isPermissionEnabled(perm, schoolFeatures))
+    );
+    setIsPermissionsModalOpen(true);
+  };
+
+  const handleQuickSavePermissions = async () => {
+    if (!permissionsModalAdmin) return;
+    setIsSavingPermissions(true);
+    try {
+      await updateAdmin(
+        permissionsModalAdmin.id,
+        permissionsModalAdmin.first_name,
+        permissionsModalAdmin.last_name,
+        permissionsModalAdmin.phone_number ?? undefined,
+        quickEditPermissions,
+        permissionsModalAdmin.address ?? undefined,
+        permissionsModalAdmin.employee_type ?? undefined,
+        permissionsModalAdmin.joined_on ?? undefined
+      );
+      setAdmins(prev => prev.map(a =>
+        a.id === permissionsModalAdmin.id ? { ...a, permissions: quickEditPermissions } : a
+      ));
+      showToast('success', 'Permissions updated successfully');
+      setIsPermissionsModalOpen(false);
+      setPermissionsModalAdmin(null);
+    } catch {
+      showToast('error', 'Failed to update permissions');
+    } finally {
+      setIsSavingPermissions(false);
+    }
+  };
+
   const handleViewAdmin = (admin: AdminUser) => {
     setSelectedAdmin(admin);
     setEmailError(''); // Clear any existing email errors
@@ -424,22 +468,19 @@ export function AdminManagement() {
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Admin Management</h1>
             <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">
-              Manage system administrator accounts and access
+              {hasElevatedAccess ? 'Manage system administrator accounts and access' : 'View system administrator accounts'}
             </p>
           </div>
-          <div>
-             <Button 
-            className="bg-[#0F2D52] hover:bg-[#1c477c] text-white rounded-xl shadow-sm transition-all duration-200 font-semibold px-4 h-10 flex items-center gap-2" 
-            size="sm" 
-            onClick={() => {
-              setEmailError('');
-              setIsAddDialogOpen(true);
-            }}
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Invite Admin
-          </Button>
-          </div>
+          {hasElevatedAccess && (
+            <Button
+              className="bg-[#0F2D52] hover:bg-[#1c477c] text-white rounded-xl shadow-sm transition-all duration-200 font-semibold px-4 h-10 flex items-center gap-2"
+              size="sm"
+              onClick={() => { setEmailError(''); setIsAddDialogOpen(true); }}
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Invite Admin
+            </Button>
+          )}
         </div>
 
         {loadError && (
@@ -609,71 +650,80 @@ export function AdminManagement() {
                               <span className="text-sm font-bold text-slate-800 block truncate">
                                 {admin.first_name} {admin.last_name}
                               </span>
-                              {admin.role.toLowerCase() === 'owner' && (
+                              {admin.role.toLowerCase() === 'superadmin' && (
                                 <Shield className="w-3.5 h-3.5 text-brand-blue flex-shrink-0" />
                               )}
                             </div>
                             <p className="text-xs text-slate-400 font-semibold mt-0.5 break-all">{admin.email}</p>
                           </div>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-650 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <MoreHorizontal className="h-4 w-4" />
+                        <div className="flex items-center gap-1.5">
+                          {userData?.role?.toLowerCase() === 'superadmin' && admin.is_verified && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isImpersonationLoading}
+                              onClick={(e) => { e.stopPropagation(); void startImpersonation(admin.id, `${admin.first_name} ${admin.last_name}`, admin.role, schoolSlug ?? 'goddard'); }}
+                              className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                            >
+                              {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                              View as {admin.role}
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
-                              <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                              <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                            </DropdownMenuItem>
-                            {canManageAdministratorPins && admin.taptime_employee_id && (
-                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
-                                <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-650 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50" onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
+                                <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                               </DropdownMenuItem>
-                            )}
-                            {!admin.is_verified && (
-                              <DropdownMenuItem
-                                className="cursor-pointer font-medium text-xs text-slate-700"
-                                disabled={resendingAdminId === admin.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  e.preventDefault();
-                                  handleResendInvite(admin);
-                                }}
-                              >
-                                {resendingAdminId === admin.id ? (
-                                  <>
-                                    <RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending Invite...
-                                  </>
-                                ) : (
-                                  <>
-                                    <RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              {hasElevatedAccess && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                                  <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
+                                </DropdownMenuItem>
+                              )}
+                              {canManageAdministratorPins && admin.taptime_employee_id && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
+                                  <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                                </DropdownMenuItem>
+                              )}
+                              {hasElevatedAccess && !admin.is_verified && (
+                                <DropdownMenuItem
+                                  className="cursor-pointer font-medium text-xs text-slate-700"
+                                  disabled={resendingAdminId === admin.id}
+                                  onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleResendInvite(admin); }}
+                                >
+                                  {resendingAdminId === admin.id ? (
+                                    <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending Invite...</>
+                                  ) : (
+                                    <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>
+                                  )}
+                                </DropdownMenuItem>
+                              )}
+                              {hasElevatedAccess && (
+                                <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-650 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                                  <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                      
+
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs text-slate-400 font-semibold">Role:</span>
                           <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            admin.role.toLowerCase() === 'owner' 
-                              ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50' 
+                            admin.role.toLowerCase() === 'superadmin'
+                              ? 'bg-[#EFF5FB] text-[#0F2D52] border border-blue-200/50'
                               : 'bg-slate-50 text-slate-600 border border-slate-200/50'
                           }`}>
                             {admin.role.charAt(0).toUpperCase() + admin.role.slice(1)}
                           </span>
                         </div>
-                        {renderAdminSetupStatusBadge(admin)}
                       </div>
                       {isTapTimeEnabled && admin.taptime_employee_id && <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-500">TapTime PIN</span>
@@ -714,9 +764,8 @@ export function AdminManagement() {
                 { header: 'Administrator', className: 'w-1/3' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-auto' }] : []),
                 { header: 'Permissions', className: 'min-w-[180px]' },
-                { header: 'Signed Status', className: 'w-auto' },
-                { header: 'Account Status', className: 'w-auto' },
-                { header: 'Actions', className: 'w-auto' },
+                { header: 'Status', className: 'w-auto' },
+                { header: 'Actions', className: 'w-[200px] text-center' },
               ]}
               rows={paginatedAdmins.map((admin) => {
                 const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
@@ -730,7 +779,7 @@ export function AdminManagement() {
                             <span className="text-sm font-bold text-slate-900 block truncate">
                               {admin.first_name} {admin.last_name}
                             </span>
-                            {admin.role.toLowerCase() === 'owner' && (
+                            {admin.role.toLowerCase() === 'superadmin' && (
                               <Shield className="w-3.5 h-3.5 text-brand-blue flex-shrink-0" />
                             )}
                           </div>
@@ -741,11 +790,15 @@ export function AdminManagement() {
                     {isTapTimeEnabled && <td className="py-4 px-4">
                       {admin.taptime_employee_id && <span className="font-mono text-sm font-bold text-[#0F2D52]">{admin.taptime_pin || '—'}</span>}
                     </td>}
-                    <td className="py-4 px-4">
+                    <td
+                      className={`py-4 px-4 ${hasElevatedAccess ? 'cursor-pointer group' : ''}`}
+                      onClick={hasElevatedAccess ? (e) => handleOpenPermissionsModal(admin, e) : undefined}
+                      title={hasElevatedAccess ? 'Click to edit permissions' : undefined}
+                    >
                       {(() => {
                         const visiblePerms = (admin.permissions ?? []).filter(perm => isPermissionEnabled(perm, schoolFeatures));
                         return visiblePerms.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
+                          <div className={`flex flex-wrap gap-1 ${hasElevatedAccess ? 'group-hover:opacity-80 transition-opacity' : ''}`}>
                             {visiblePerms.slice(0, 3).map(perm => (
                               <span key={perm} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0F2D52] border border-blue-100 whitespace-nowrap">
                                 {getPermissionLabel(perm)}
@@ -756,70 +809,78 @@ export function AdminManagement() {
                                 +{visiblePerms.length - 3}
                               </span>
                             )}
+                            {hasElevatedAccess && <Edit className="w-3 h-3 text-slate-300 group-hover:text-[#0F2D52] opacity-0 group-hover:opacity-100 transition-all ml-0.5 self-center" />}
                           </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        );
+                        ) : hasElevatedAccess ? (
+                          <span className="text-xs text-slate-400 group-hover:text-[#0F2D52] transition-colors">+ Add permissions</span>
+                        ) : null;
                       })()}
                     </td>
                     <td className="py-4 px-4">
-                      {renderAdminSetupStatusBadge(admin)}
-                    </td>
-                    <td className="py-4 px-4">
-                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+                      <Badge variant={admin.is_verified ? 'success' : 'secondary'} className={admin.is_verified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                         {admin.is_verified ? 'Active' : 'Pending'}
                       </Badge>
                     </td>
                     <td className="py-4 px-4">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600" onClick={(e) => e.stopPropagation()}>
-                            <MoreHorizontal className="h-4 w-4" />
+                      <div className="flex items-center gap-2 justify-end">
+                        {userData?.role?.toLowerCase() === 'superadmin' && admin.is_verified && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isImpersonationLoading}
+                            onClick={(e) => { e.stopPropagation(); void startImpersonation(admin.id, `${admin.first_name} ${admin.last_name}`, admin.role, schoolSlug ?? 'goddard'); }}
+                            className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                          >
+                            {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                            View as {admin.role}
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl" onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
-                            <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
-                            <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
-                          </DropdownMenuItem>
-                          {canManageAdministratorPins && admin.taptime_employee_id && (
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
-                              <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600" onClick={(e) => e.stopPropagation()}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewAdmin(admin); }}>
+                              <Eye className="w-4 h-4 mr-2 text-slate-400" /> View Details
                             </DropdownMenuItem>
-                          )}
-                          {!admin.is_verified && (
-                            <DropdownMenuItem
-                              className="cursor-pointer font-medium text-xs text-slate-700"
-                              disabled={resendingAdminId === admin.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                e.preventDefault();
-                                handleResendInvite(admin);
-                              }}
-                            >
-                              {resendingAdminId === admin.id ? (
-                                <>
-                                  <RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending...
-                                </>
-                              ) : (
-                                <>
-                                  <RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                          )}
-                          {isOfferLetterEnabled && !!admin.offer_status && (
-                            <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(admin); }}>
-                              <FileText className="w-4 h-4 mr-2 text-slate-400" /> View Offer Letter
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
-                            <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            {hasElevatedAccess && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleEditAdmin(admin); }}>
+                                <Edit className="w-4 h-4 mr-2 text-slate-400" /> Edit Admin
+                              </DropdownMenuItem>
+                            )}
+                            {canManageAdministratorPins && admin.taptime_employee_id && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(admin); }}>
+                                <KeyRound className="w-4 h-4 mr-2 text-slate-400" /> Update TapTime PIN
+                              </DropdownMenuItem>
+                            )}
+                            {hasElevatedAccess && !admin.is_verified && (
+                              <DropdownMenuItem
+                                className="cursor-pointer font-medium text-xs text-slate-700"
+                                disabled={resendingAdminId === admin.id}
+                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleResendInvite(admin); }}
+                              >
+                                {resendingAdminId === admin.id ? (
+                                  <><RefreshCw className="w-4 h-4 mr-2 text-slate-400 animate-spin" /> Resending...</>
+                                ) : (
+                                  <><RefreshCw className="w-4 h-4 mr-2 text-slate-400" /> Resend Invite</>
+                                )}
+                              </DropdownMenuItem>
+                            )}
+                            {hasElevatedAccess && isOfferLetterEnabled && !!admin.offer_status && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-slate-700" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(admin); }}>
+                                <FileText className="w-4 h-4 mr-2 text-slate-400" /> View Offer Letter
+                              </DropdownMenuItem>
+                            )}
+                            {hasElevatedAccess && (
+                              <DropdownMenuItem className="cursor-pointer font-medium text-xs text-red-600 focus:text-red-650 focus:bg-red-50" onClick={(e) => { e.stopPropagation(); handleDeleteAdmin(admin); }}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Delete Admin
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -1244,6 +1305,91 @@ export function AdminManagement() {
           </DialogContent>
         </Dialog>}
 
+        {/* Quick Permissions Edit Modal */}
+        <Dialog open={isPermissionsModalOpen} onOpenChange={(open) => {
+          if (!open) { setIsPermissionsModalOpen(false); setPermissionsModalAdmin(null); }
+        }}>
+          <DialogContent className="w-[95vw] max-w-lg max-h-[85vh] rounded-2xl shadow-lg border border-slate-100 bg-white p-0 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto p-6">
+              <DialogHeader className="mb-4">
+                <DialogTitle className="text-lg font-bold text-slate-900">Edit Permissions</DialogTitle>
+                {permissionsModalAdmin && (
+                  <p className="text-xs text-slate-500 font-medium">
+                    {permissionsModalAdmin.first_name} {permissionsModalAdmin.last_name} · {permissionsModalAdmin.email}
+                  </p>
+                )}
+              </DialogHeader>
+              <p className="text-xs text-slate-500 mb-3">Select the tabs this admin can access. Only features enabled for your school are shown.</p>
+              <div className="space-y-3">
+                {PERMISSION_GROUPS.map(group => {
+                  const visiblePerms = group.permissions.filter(p =>
+                    p.featureKey === null || !!schoolFeatures[p.featureKey as keyof typeof schoolFeatures]
+                  );
+                  const sectionEnabled = group.sectionFeatureKey === null
+                    ? visiblePerms.length > 0
+                    : !!schoolFeatures[group.sectionFeatureKey as keyof typeof schoolFeatures] && visiblePerms.length > 0;
+                  if (!sectionEnabled) return null;
+                  const allChecked = visiblePerms.length > 0 && visiblePerms.every(p => quickEditPermissions.includes(p.key));
+                  const someChecked = visiblePerms.some(p => quickEditPermissions.includes(p.key));
+                  return (
+                    <div key={group.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 border-b border-slate-200">
+                        <span className="text-xs font-bold text-slate-700">{group.label}</span>
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }}
+                            checked={allChecked}
+                            onChange={(e) => {
+                              const keys = visiblePerms.map(p => p.key);
+                              setQuickEditPermissions(prev =>
+                                e.target.checked ? [...new Set([...prev, ...keys])] : prev.filter(p => !keys.includes(p))
+                              );
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                          />
+                          <span className="text-xs text-slate-500">All</span>
+                        </label>
+                      </div>
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {visiblePerms.map(perm => (
+                          <label key={perm.key} className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={quickEditPermissions.includes(perm.key)}
+                              onChange={(e) => setQuickEditPermissions(prev =>
+                                e.target.checked ? [...prev, perm.key] : prev.filter(p => p !== perm.key)
+                              )}
+                              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0F2D52]"
+                            />
+                            <span className="text-sm text-slate-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <DialogFooter className="px-6 pb-6 flex flex-col sm:flex-row gap-2 sm:gap-3 border-t border-slate-100 pt-4 flex-shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => { setIsPermissionsModalOpen(false); setPermissionsModalAdmin(null); }}
+                className="w-full sm:w-auto h-10 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleQuickSavePermissions}
+                disabled={isSavingPermissions}
+                className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#1c477c] text-white font-semibold disabled:opacity-50"
+              >
+                {isSavingPermissions ? 'Saving...' : 'Save Permissions'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* View Admin Details Dialog */}
         <Dialog open={isViewDialogOpen} onOpenChange={(open) => {
           if (!open) {
@@ -1271,7 +1417,7 @@ export function AdminManagement() {
                 <div className="grid grid-cols-2 gap-4 border-t border-slate-50 pt-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Status</label>
-                    <Badge variant={selectedAdmin.is_verified ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2 py-0.5">
+                    <Badge variant={selectedAdmin.is_verified ? 'success' : 'secondary'} className={selectedAdmin.is_verified ? 'text-[10px] font-bold rounded-full px-2 py-0.5' : 'text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200'}>
                       {selectedAdmin.is_verified ? 'Approved' : 'Pending'}
                     </Badge>
                   </div>

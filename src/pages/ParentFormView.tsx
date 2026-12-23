@@ -278,9 +278,9 @@ export function ParentFormView() {
   if (!viewUrl) return null;
 
   return (
-    <div className="h-screen bg-[#F7F9FC] flex flex-col overflow-hidden">
+    <div style={{ paddingTop: 'var(--banner-h, 0px)' }} className="h-screen bg-[#F7F9FC] flex flex-col">
       <Header />
-      <main className="flex-1 flex min-h-0 relative">
+      <main className="flex-1 flex min-h-0 relative overflow-hidden">
 
         {/* ── Mobile drawer backdrop ── */}
         {hasSidebar && drawerOpen && (

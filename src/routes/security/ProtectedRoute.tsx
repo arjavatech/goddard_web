@@ -53,7 +53,7 @@ export function ProtectedRoute({
       </div>;
   }
 
-  if (location.pathname === '/admin/admin-management' && userData?.role?.toLowerCase() !== 'superadmin' && userData?.role?.toLowerCase() !== 'owner') {
+  if (location.pathname === '/admin/admin-management' && userData?.role?.toLowerCase() !== 'superadmin') {
     return <Navigate to="/admin" replace />;
   }
 

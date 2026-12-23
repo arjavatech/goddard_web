@@ -13,7 +13,7 @@ export function PermissionRoute({
 }) {
   const { adminPermissions, userData, isReady } = useUserContext();
   if (!isReady) return null;
-  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin' || userData?.role?.toLowerCase() === 'owner';
+  const hasElevatedAccess = userData?.role?.toLowerCase() === 'superadmin';
   if (hasElevatedAccess) return <>{children}</>;
 
   const checkPerm = (perm: string): boolean => {

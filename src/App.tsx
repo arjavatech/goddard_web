@@ -35,7 +35,7 @@ export function App() {
       const expectedPath = isAdmin
         ? `/${schoolSubdomain}/admin`
         : isEmployee
-        ? `/${schoolSubdomain}/employee/dashboard`
+        ? `/${schoolSubdomain}/teacher/dashboard`
         : `/${schoolSubdomain}/dashboard`;
 
       const isGenericPath = currentPath === '/dashboard' || currentPath === '/admin' || currentPath === '/';

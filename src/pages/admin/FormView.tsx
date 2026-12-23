@@ -11,6 +11,7 @@ import { StatusBadge } from '../../components/dashboard/StatusBadge';
 import { Loading } from '../../components/ui/loading';
 import { reviewStudentFormAssignment, revokeStudentFormAssignment, getFormResumeLink, getStudentManualPdfUrl, deleteStudentManualPdf } from '../../services/api/admin';
 import { EmployeeService } from '../../services/api/employee';
+import { VendorService } from '../../services/api/vendor';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { useAuth } from '../../services/auth/useAuth';
 import { useUserContext } from '../../contexts/UserContext';
@@ -46,14 +47,14 @@ export function FormView() {
   const { user } = useAuth();
   const { userData } = useUserContext();
   const { showToast } = useToast();
-  const isViewOnly = userData?.role !== 'Admin' && userData?.role !== 'SuperAdmin' && userData?.role !== 'Owner';
+  const isViewOnly = userData?.role !== 'Admin' && userData?.role !== 'SuperAdmin';
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [isApproving, setIsApproving] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [isRevokeDialogOpen, setIsRevokeDialogOpen] = useState(false);
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const isEditable = userData?.role === 'Admin' || userData?.role === 'SuperAdmin' || userData?.role === 'Owner';
+  const isEditable = userData?.role === 'Admin' || userData?.role === 'SuperAdmin';
 
   // State for approval actions and notes
   const [notes, setNotes] = useState('');
@@ -157,9 +158,11 @@ export function FormView() {
   const filloutFormUrl = location.state?.filloutFormUrl;
   const recentEditLink = location.state?.recentEditLink;
   // const filloutFormId = location.state?.filloutFormId;
-  const studentFormAssignmentId = location.state?.studentFormAssignmentId;
+  const studentFormAssignmentId = location.state?.studentFormAssignmentId
+    ?? location.state?.employeeFormAssignmentId;
   const recentPdfLink = location.state?.recentPdfLink;
   const isEmployeeForm = location.state?.isEmployeeForm as boolean | undefined;
+  const isVendorForm = location.state?.isVendorForm as boolean | undefined;
   const schoolId = location.state?.schoolId as string | undefined;
 
   // Fetch manual PDF URL if it's a manual upload
@@ -215,13 +218,26 @@ export function FormView() {
       }
     }
 
-    // Append student_form_assignment_id if available and not already in URL (skip for employee forms)
-    if (url && studentFormAssignmentId && !url.includes('student_form_assignment_id') && !isEmployeeForm) {
-      url += `${url.includes('?') ? '&' : '?'}student_form_assignment_id=${studentFormAssignmentId}`;
+    // Append assignment ID + person name params per form type
+    if (url && studentFormAssignmentId) {
+      if (isEmployeeForm || isVendorForm) {
+        // All non-student forms (teacher, vendor, admin, owner, super_admin) use the same params
+        if (!url.includes('employee_form_assignment_id')) {
+          url += `${url.includes('?') ? '&' : '?'}employee_form_assignment_id=${encodeURIComponent(studentFormAssignmentId)}`;
+        }
+        if (employeeName && !url.includes('employee_name')) {
+          url += `${url.includes('?') ? '&' : '?'}employee_name=${encodeURIComponent(employeeName)}`;
+        }
+      } else {
+        // Student forms
+        if (!url.includes('student_form_assignment_id')) {
+          url += `${url.includes('?') ? '&' : '?'}student_form_assignment_id=${encodeURIComponent(studentFormAssignmentId)}`;
+        }
+      }
     }
 
-    // Append child/parent params to all form URLs
-    if (url && url !== '#') {
+    // Append child/parent params for student forms
+    if (url && url !== '#' && !isEmployeeForm && !isVendorForm) {
       const toYMD = (v: string | undefined | null): string | null => {
         if (!v || v === '—') return null;
         if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
@@ -265,7 +281,9 @@ export function FormView() {
     if (!studentFormAssignmentId || !user?.id) return;
     setIsApproving(true);
     try {
-      if (isEmployeeForm && schoolId) {
+      if (isVendorForm && schoolId) {
+        await VendorService.reviewVendorForm(studentFormAssignmentId, schoolId, 'approved', notes || undefined, data.approvedFormName);
+      } else if (isEmployeeForm && schoolId) {
         await EmployeeService.reviewEmployeeForm(studentFormAssignmentId, schoolId, 'approved', notes, data.approvedFormName);
       } else {
         await reviewStudentFormAssignment(studentFormAssignmentId, 'approved', notes, user.id, data.formAcademicYear, data.approvedFormName);
@@ -300,7 +318,9 @@ export function FormView() {
 
     setIsRejecting(true);
     try {
-      if (isEmployeeForm && schoolId) {
+      if (isVendorForm && schoolId) {
+        await VendorService.reviewVendorForm(studentFormAssignmentId, schoolId, 'rejected', notes || undefined);
+      } else if (isEmployeeForm && schoolId) {
         await EmployeeService.reviewEmployeeForm(studentFormAssignmentId, schoolId, 'rejected', notes);
       } else {
         await reviewStudentFormAssignment(studentFormAssignmentId, 'rejected', notes, user.id);
@@ -624,8 +644,8 @@ export function FormView() {
         open={isApproveModalOpen}
         onClose={() => setIsApproveModalOpen(false)}
         onConfirm={handleApproveConfirm}
-        isEmployee={!!isEmployeeForm}
-        formTemplateName={formData?.title || ''}
+        isEmployee={!!isEmployeeForm || !!isVendorForm}
+        formTemplateName={formData?.title || formData?.formName || ''}
         personName={childName || employeeName || ''}
         isEditable={isEditable}
         isSubmitting={isApproving}

@@ -507,10 +507,9 @@ export function SuperAdminExpenses() {
                 title="Requests by Role"
                 icon={Users}
                 data={[
-                  { name: 'Employee', value: requests.filter(r => r.requesterRole === 'employee').length },
+                  { name: 'Teacher', value: requests.filter(r => r.requesterRole === 'teacher').length },
                   { name: 'Admin', value: requests.filter(r => r.requesterRole === 'admin').length },
-                  { name: 'Owner', value: requests.filter(r => r.requesterRole === 'owner').length },
-                  { name: 'Super Admin', value: requests.filter(r => r.requesterRole === 'superadmin').length }
+                  { name: 'Super Admin', value: requests.filter(r => r.requesterRole === 'superadmin' || r.requesterRole === 'owner').length }
                 ].filter(i => i.value > 0)}
                 isCurrency={false}
                 colorOffset={1}
@@ -1362,7 +1361,7 @@ function LollipopChartCard({
   colorOffset?: number;
   tooltipLabel?: string;
 }) {
-  const roleOrder = ['Employee', 'Admin', 'Owner', 'Super Admin'];
+  const roleOrder = ['Teacher', 'Admin', 'Super Admin'];
   const sortedData = [...data].sort((a, b) => {
     const idxA = roleOrder.indexOf(a.name);
     const idxB = roleOrder.indexOf(b.name);
@@ -1370,9 +1369,8 @@ function LollipopChartCard({
   });
 
   const getSeriesColor = (name: string, index: number) => {
-    if (name === 'Employee') return '#3B82F6'; // Blue
+    if (name === 'Teacher') return '#3B82F6'; // Blue
     if (name === 'Admin') return '#8B5CF6'; // Purple
-    if (name === 'Owner') return '#F59E0B'; // Amber
     if (name === 'Super Admin') return '#0D9488'; // Teal
     return COLORS[(index + colorOffset) % COLORS.length];
   };

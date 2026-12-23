@@ -13,7 +13,7 @@ export function RequestsRouter() {
   const { userData, schoolSubdomain } = useUserContext();
   const role = userData?.role?.toLowerCase();
 
-  if (role === 'admin' || role === 'superadmin' || role === 'owner') return <SuperAdminRequests />;
+  if (role === 'admin' || role === 'superadmin') return <SuperAdminRequests />;
 
   return <Navigate to={`/${schoolSubdomain || 'goddard'}/dashboard`} replace />;
 }
@@ -25,7 +25,7 @@ export function SuperAdminOnly({ children }: { children: React.ReactNode }) {
   const { userData, schoolSubdomain } = useUserContext();
   const role = userData?.role?.toLowerCase();
 
-  if (role === 'superadmin' || role === 'owner') return <>{children}</>;
+  if (role === 'superadmin') return <>{children}</>;
 
   return <Navigate to={`/${schoolSubdomain || 'goddard'}/dashboard`} replace />;
 }

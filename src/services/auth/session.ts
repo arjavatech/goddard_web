@@ -25,8 +25,47 @@ let isClearing = false;
 // Proactively refresh when less than 5 minutes remain before expiry
 const REFRESH_THRESHOLD_MS = 5 * 60 * 1000;
 
+export const IMPERSONATION_TOKEN_KEY = 'sa_impersonation_token';
+export const IMPERSONATION_TAPTIME_EMP_KEY = 'sa_impersonation_taptime_emp_id';
+export const IMPERSONATION_TAPTIME_TOKEN_KEY = 'sa_impersonation_taptime_token';
+
+export function getImpersonationToken(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TOKEN_KEY) : null;
+}
+
+export function getImpersonationTapTimeEmpId(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TAPTIME_EMP_KEY) : null;
+}
+
+export function clearImpersonationTapTimeEmpId(): void {
+  sessionStorage.removeItem(IMPERSONATION_TAPTIME_EMP_KEY);
+}
+
+export function getImpersonationTapTimeToken(): string | null {
+  return typeof window !== 'undefined' ? sessionStorage.getItem(IMPERSONATION_TAPTIME_TOKEN_KEY) : null;
+}
+
+export function clearImpersonationTapTimeToken(): void {
+  sessionStorage.removeItem(IMPERSONATION_TAPTIME_TOKEN_KEY);
+}
+
+export function getImpersonationUserId(): string | null {
+  const token = getImpersonationToken();
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return (payload as { user_id?: string }).user_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAuthToken(): Promise<string | null> {
   if (isAuthBypassed) return 'bypass-token';
+
+  // Impersonation token takes highest priority (SuperAdmin "View As" mode)
+  const impersonationToken = getImpersonationToken();
+  if (impersonationToken) return impersonationToken;
 
   // Our custom JWT takes priority over Supabase session
   const customToken = getStoredCustomToken();
@@ -131,6 +170,12 @@ export async function clearSession(): Promise<void> {
   setTimeout(() => {
     window.location.href = '/';
   }, 100);
+}
+
+export async function getSupabaseToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
 }
 
 export async function getCurrentUser(): Promise<User | null> {

@@ -16,7 +16,7 @@ const periodLabel = (period: any) => `${formatDate(period.start_date)} – ${for
 
 export function WeeklyReport() {
   const { userData } = useUserContext();
-  const canManage = ['admin', 'superadmin', 'owner'].includes(userData?.role?.toLowerCase() || '');
+  const canManage = ['admin', 'superadmin'].includes(userData?.role?.toLowerCase() || '');
   const [tab, setTab] = useState<'current' | 'history'>('current');
   const [current, setCurrent] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
@@ -111,7 +111,7 @@ export function WeeklyReport() {
 
     autoTable(doc, {
       startY: 104,
-      head: [['Employee', 'PIN', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Total Hours', 'Overtime']],
+      head: [['Teacher', 'PIN', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Total Hours', 'Overtime']],
       body: reportData.items.map((item: any) => [
         item.last_name ? `${item.last_name}, ${item.first_name || ''}` : item.name || '—',
         item.pin || '—',
@@ -270,7 +270,7 @@ export function WeeklyReport() {
             <>
               {/* Stats */}
               <div className="grid gap-4 sm:grid-cols-3">
-                <Stat icon={Clock3} label="Employees" value={String(report?.totals?.employees || 0)} color="text-blue-600" />
+                <Stat icon={Clock3} label="Teachers" value={String(report?.totals?.employees || 0)} color="text-blue-600" />
                 <Stat icon={FileText} label="Total Hours" value={report?.totals?.total_hours || '—'} color="text-emerald-600" />
                 <Stat
                   icon={Zap}
@@ -359,7 +359,7 @@ export function WeeklyReport() {
                                       <table className="w-full min-w-[1000px] text-sm">
                                         <thead className="bg-slate-50/80">
                                           <tr>
-                                            {['Employee', 'PIN'].map((header) => (
+                                            {['Teacher', 'PIN'].map((header) => (
                                               <th key={header} className="border-y border-slate-200/85 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">{header}</th>
                                             ))}
                                             {DAY_KEYS.map((day, idx) => (
@@ -576,7 +576,7 @@ export function WeeklyReport() {
                               <table className="w-full min-w-[1000px] text-sm">
                                 <thead className="bg-slate-50/80">
                                   <tr>
-                                    {['Employee', 'PIN', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Total Hours', 'Overtime'].map((header) => (
+                                    {['Teacher', 'PIN', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Total Hours', 'Overtime'].map((header) => (
                                       <th key={header} className="border-y border-slate-200/85 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">{header}</th>
                                     ))}
                                   </tr>

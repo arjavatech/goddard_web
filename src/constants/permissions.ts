@@ -14,16 +14,23 @@ export const LEGACY_PERMISSION_MAP: Record<string, string[]> = {
   employee_documents:      ['manage_employees'],
   employee_surveys:        ['manage_employees', 'manage_surveys'],
   employee_expenses:       ['manage_employees', 'manage_expenses'],
+  vendor_vendors:          ['manage_vendors'],
+  taptime_log:             ['manage_taptime'],
+  taptime_salary_report:   ['manage_taptime'],
+  taptime_weekly_report:   ['manage_taptime'],
+  taptime_report_settings: ['manage_taptime'],
+  taptime_integration:     ['manage_taptime'],
 };
 
 // Reverse: when editing an admin with legacy coarse perms, expand to granular equivalents
 export const LEGACY_EXPAND_MAP: Record<string, string[]> = {
   manage_parents:     ['student_students', 'student_parents', 'student_classrooms', 'student_forms', 'student_documents'],
   manage_employees:   ['employee_employees', 'employee_offer_letters', 'employee_forms', 'employee_documents'],
+  manage_vendors:     ['vendor_vendors', 'employee_offer_letters', 'employee_forms', 'employee_documents'],
   manage_expenses:    ['employee_expenses'],
   manage_conferences: ['student_conferences'],
   manage_surveys:     ['student_surveys', 'employee_surveys'],
-  manage_taptime:     ['manage_taptime'],
+  manage_taptime:     ['taptime_log', 'taptime_salary_report', 'taptime_weekly_report', 'taptime_report_settings', 'taptime_integration'],
   manage_drive:       ['manage_drive'],
 };
 
@@ -68,11 +75,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
-    id: 'employee_management',
-    label: 'Employee Management',
+    id: 'staff_management',
+    label: 'Staff Management',
     sectionFeatureKey: null,
     permissions: [
-      { key: 'employee_employees',     label: 'Employees',     featureKey: 'employeeManagementEnabled' },
+      { key: 'employee_employees',     label: 'Teachers',      featureKey: 'employeeManagementEnabled' },
+      { key: 'vendor_vendors',         label: 'Vendors',       featureKey: 'vendorManagementEnabled' },
+      { key: 'staff_admins',           label: 'Admins',        featureKey: null },
+      { key: 'staff_superadmins',        label: 'Super Admins',  featureKey: null },
       { key: 'employee_offer_letters', label: 'Offer Letters', featureKey: 'offerLetterEnabled' },
       { key: 'employee_forms',         label: 'Forms',         featureKey: 'employeeManagementEnabled' },
       { key: 'employee_documents',     label: 'Documents',     featureKey: 'employeeManagementEnabled' },
@@ -85,7 +95,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: 'Time Tracking',
     sectionFeatureKey: 'taptimeEnabled',
     permissions: [
-      { key: 'manage_taptime', label: 'Time Tracking', featureKey: 'taptimeEnabled' },
+      { key: 'taptime_log',             label: 'Attendance Log',  featureKey: 'taptimeEnabled' },
+      { key: 'taptime_salary_report',   label: 'Salary Report',   featureKey: 'taptimeEnabled' },
+      { key: 'taptime_weekly_report',   label: 'Weekly Report',   featureKey: 'taptimeEnabled' },
+      { key: 'taptime_report_settings', label: 'Report Settings', featureKey: 'taptimeEnabled' },
+      { key: 'taptime_integration',     label: 'Integration',     featureKey: 'taptimeEnabled' },
     ],
   },
 ];
@@ -93,6 +107,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 const LEGACY_LABELS: Record<string, string> = {
   manage_parents: 'Parent Mgmt',
   manage_employees: 'Employee Mgmt',
+  manage_vendors: 'Vendor Mgmt',
   manage_expenses: 'Expenses',
   manage_taptime: 'Time Tracking',
   manage_conferences: 'Conferences',
@@ -110,6 +125,7 @@ export function getPermissionLabel(perm: string): string {
 const LEGACY_FEATURE_MAP: Partial<Record<string, keyof SchoolFeatures | null>> = {
   manage_parents: 'parentManagementEnabled',
   manage_employees: 'employeeManagementEnabled',
+  manage_vendors: 'vendorManagementEnabled',
   manage_expenses: 'expenseManagementEnabled',
   manage_taptime: 'taptimeEnabled',
   manage_conferences: 'conferenceEnabled',

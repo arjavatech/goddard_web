@@ -8,6 +8,7 @@ export type ReviewQueueItem = {
   formTemplateId: string;
   formName: string;
   filloutFormId?: string;
+  isSecure: boolean;
   status: string;
   submittedAt: string;
   recentEditLink?: string;
@@ -21,6 +22,7 @@ export type ReviewQueueItem = {
   employeeId?: string;
   employeeName?: string;
   employeeEmail?: string;
+  assigneeType?: string;
 };
 
 type ReviewQueueOptions = {
@@ -30,14 +32,16 @@ type ReviewQueueOptions = {
   search?: string;
   sortBy?: 'name' | 'date';
   sortDirection?: 'asc' | 'desc';
+  isSecure?: boolean;
 };
 
-const mapItem = (item: any, kind: 'student' | 'employee'): ReviewQueueItem => ({
+const mapItem = (item: any, kind: 'student' | 'teacher'): ReviewQueueItem => ({
   assignmentId: item.assignment_id,
   schoolId: item.school_id,
   formTemplateId: item.form_template_id,
   formName: item.form_name,
   filloutFormId: item.fillout_form_id,
+  isSecure: item.is_secure ?? false,
   status: item.status,
   submittedAt: item.submitted_at,
   recentEditLink: item.recent_edit_link,
@@ -53,20 +57,22 @@ const mapItem = (item: any, kind: 'student' | 'employee'): ReviewQueueItem => ({
     employeeId: item.employee_id,
     employeeName: `${item.employee_first_name} ${item.employee_last_name}`.trim(),
     employeeEmail: item.employee_email,
+    assigneeType: item.assignee_type,
   }),
 });
 
-async function fetchQueue(kind: 'student' | 'employee', options: ReviewQueueOptions): Promise<ReviewQueueItem[]> {
+async function fetchQueue(kind: 'student' | 'teacher', options: ReviewQueueOptions): Promise<ReviewQueueItem[]> {
   const params = new URLSearchParams({ school_id: options.schoolId });
   if (options.classroomId) params.set('classroom_id', options.classroomId);
   if (options.formTemplateId) params.set('form_template_id', options.formTemplateId);
   if (options.search) params.set('search', options.search);
   if (options.sortBy) params.set('sort_by', options.sortBy);
   if (options.sortDirection) params.set('sort_direction', options.sortDirection);
-  const path = kind === 'student' ? '/student-form-assignments/review-queue' : '/employee-form-assignments/review-queue';
+  if (options.isSecure !== undefined) params.set('is_secure', String(options.isSecure));
+  const path = kind === 'student' ? '/student-form-assignments/review-queue' : '/staff-form-assignments/review-queue';
   const data = await authedFetch({ method: 'GET', url: `${path}?${params}` }, z.array(z.any()));
   return data.map((item: any) => mapItem(item, kind));
 }
 
 export const fetchStudentFormReviewQueue = (options: ReviewQueueOptions) => fetchQueue('student', options);
-export const fetchEmployeeFormReviewQueue = (options: ReviewQueueOptions) => fetchQueue('employee', options);
+export const fetchEmployeeFormReviewQueue = (options: ReviewQueueOptions) => fetchQueue('teacher', options);

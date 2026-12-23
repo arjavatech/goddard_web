@@ -7,9 +7,11 @@ import { Badge } from '../components/ui/badge';
 import { AdminLayout } from './admin/AdminLayout';
 import { EmployeeLayout } from './employee/EmployeeLayout';
 import { ParentLayout } from './parent/ParentLayout';
+import { VendorLayout } from './vendor/VendorLayout';
 import { EmployeeService, type Employee } from '../services/api/employee';
 import { fetchSingleParent } from '../services/api/admin';
 import { useAuth } from '../services/auth/useAuth';
+import { getImpersonationUserId } from '../services/auth/session';
 import { useNotificationsContext } from '../contexts/NotificationsContext';
 import { mirrorOwnTapTimePin } from '../services/api/user';
 import { TapTimeService } from '../services/api/tapTime';
@@ -18,15 +20,16 @@ function ProfileContent() {
   const { userData, schoolName, schoolPhone, schoolEmail, schoolAddress, refreshUserData } = useUserContext();
 
   const role = userData?.role?.toLowerCase() ?? '';
-  const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
-  const isEmployee = role === 'employee';
+  const isAdmin = role === 'admin' || role === 'superadmin';
+  const isEmployee = role === 'teacher';
+  const isVendor = role === 'vendor';
 
   const displayName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || userData?.email || '—';
   const initials = userData?.firstName && userData?.lastName
     ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
     : (userData?.email?.[0]?.toUpperCase() ?? 'U');
 
-  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Employee' : 'Parent';
+  const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Teacher' : isVendor ? 'Vendor' : 'Parent';
   const roleBadgeVariant: any = isAdmin ? 'default' : isEmployee ? 'info' : 'success';
 
   const joinedDate = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -84,8 +87,8 @@ function ProfileContent() {
         .then(setEmployeeDetails)
         .catch(() => {})
         .finally(() => setLoadingExtra(false));
-    } else if (!isEmployee && !isAdmin && userData?.schoolId) {
-      const parentId = userData.parentId || user?.id;
+    } else if (!isEmployee && !isAdmin && !isVendor && userData?.schoolId) {
+      const parentId = userData.parentId || getImpersonationUserId() || user?.id;
       if (parentId) {
         fetchSingleParent(parentId, userData.schoolId)
           .then(data => {
@@ -104,12 +107,14 @@ function ProfileContent() {
     } else {
       setLoadingExtra(false);
     }
-  }, [isEmployee, isAdmin, userData?.schoolId, userData?.parentId, user?.id]);
+  }, [isEmployee, isAdmin, isVendor, userData?.schoolId, userData?.parentId, user?.id]);
 
   const dashboardPath = isAdmin
     ? `/${schoolSlug}/admin`
     : isEmployee
-    ? `/${schoolSlug}/employee/dashboard`
+    ? `/${schoolSlug}/teacher/dashboard`
+    : isVendor
+    ? `/${schoolSlug}/vendor/dashboard`
     : `/${schoolSlug}/dashboard`;
 
   if (loadingExtra) {
@@ -383,22 +388,23 @@ function InfoRow({ icon, label, value, className = '' }: { icon: React.ReactNode
 export function ProfilePage({ noLayout }: { noLayout?: boolean } = {}) {
   const { userData } = useUserContext();
   const role = userData?.role?.toLowerCase() ?? '';
-  const isAdmin = role === 'admin' || role === 'superadmin' || role === 'owner';
-  const isEmployee = role === 'employee';
+  const isAdmin = role === 'admin' || role === 'superadmin';
+  const isEmployee = role === 'teacher';
+  const isVendor = role === 'vendor';
 
   if (isAdmin) {
-    return (
-      <AdminLayout>
-        <div className="max-w-4xl mx-auto w-full">
-          <ProfileContent />
-        </div>
-      </AdminLayout>
-    );
+    const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
+    return noLayout ? inner : <AdminLayout>{inner}</AdminLayout>;
   }
 
   if (isEmployee) {
     const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
     return noLayout ? inner : <EmployeeLayout>{inner}</EmployeeLayout>;
+  }
+
+  if (isVendor) {
+    const inner = <div className="max-w-4xl mx-auto w-full"><ProfileContent /></div>;
+    return noLayout ? inner : <VendorLayout>{inner}</VendorLayout>;
   }
 
   return (

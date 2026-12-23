@@ -16,10 +16,16 @@ import { cn } from '../../lib/utils';
 
 const AUDIENCE_COLOR: Record<SurveyAudience, string> = {
   parents: 'bg-blue-50 text-blue-700',
-  employees: 'bg-purple-50 text-purple-700',
+  teachers: 'bg-purple-50 text-purple-700',
+  admins: 'bg-rose-50 text-rose-700',
   all_staff: 'bg-indigo-50 text-indigo-700',
   classroom: 'bg-teal-50 text-teal-700',
   everyone: 'bg-violet-50 text-violet-700',
+  superadmin_only: 'bg-indigo-100 text-indigo-800',
+  admin_leadership: 'bg-violet-50 text-violet-700',
+  vendors: 'bg-teal-100 text-teal-800',
+  employee_vendors: 'bg-cyan-50 text-cyan-700',
+  all_staff_full: 'bg-slate-100 text-slate-700',
 };
 
 function formatDate(iso: string | undefined): string {
@@ -182,7 +188,7 @@ export function EmployeeSurveys() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="employees">Employees &amp; All Staff</SelectItem>
+                    <SelectItem value="teachers">Teachers &amp; All Staff</SelectItem>
                     <SelectItem value="everyone">{AUDIENCE_LABELS['everyone']}</SelectItem>
                   </SelectContent>
                 </Select>
@@ -277,7 +283,7 @@ export function EmployeeSurveys() {
                           {tab === 'pending' ? (
                             <Button
                               className="w-full rounded-xl bg-[#0F2D52] hover:bg-[#1a3a6b] text-white gap-1.5 shadow-sm"
-                              onClick={() => navigate(`${schoolPrefix}/employee/surveys/${survey.id}/respond`)}
+                              onClick={() => navigate(`${schoolPrefix}/teacher/surveys/${survey.id}/respond`)}
                             >
                               Fill Out <ChevronRight className="h-4 w-4" />
                             </Button>
@@ -289,7 +295,7 @@ export function EmployeeSurveys() {
                             <Button
                               variant="outline"
                               className="w-full rounded-xl text-slate-600 hover:bg-[#EFF5FB] hover:text-[#0F2D52] hover:border-[#0F2D52]"
-                              onClick={() => navigate(`${schoolPrefix}/employee/surveys/${survey.id}/my-response`)}
+                              onClick={() => navigate(`${schoolPrefix}/teacher/surveys/${survey.id}/my-response`)}
                             >
                               <Eye className="h-4 w-4 mr-2" /> View My Response
                             </Button>

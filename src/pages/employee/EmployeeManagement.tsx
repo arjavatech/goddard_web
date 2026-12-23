@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from '../../contexts/ToastContext';
 import { EmployeeService, type Employee } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
@@ -34,10 +35,11 @@ const OFFER_STATUS_LABELS: Record<string, string> = {
   manually_uploaded: 'Uploaded',
 };
 
-function getEmployeeStatusLabel(emp: { status: string; offerStatus?: string | null }): string {
+function getEmployeeStatusLabel(emp: { status: string; isVerified?: boolean; offerStatus?: string | null }): string {
   if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
     return OFFER_STATUS_LABELS[emp.offerStatus];
   }
+  if (emp.status === 'active' && !emp.isVerified) return 'Pending';
   return emp.status === 'active' ? 'Active' : 'Inactive';
 }
 
@@ -200,6 +202,7 @@ export function EmployeeManagement() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
+  const { startImpersonation, isLoading: isImpersonationLoading } = useImpersonation();
   const isTapTimeEnabled = userData?.schoolData?.features.taptimeEnabled === true;
   const isOfferLetterEnabled = userData?.schoolData?.features.offerLetterEnabled === true;
 
@@ -236,7 +239,7 @@ export function EmployeeManagement() {
   const paginatedEmployees = sortedEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalEmployees = employees.length;
-  const activeEmployees = employees.filter(e => e.status === 'active').length;
+  const activeEmployees = employees.filter(e => e.status === 'active' && e.isVerified === true).length;
 
   useEffect(() => {
     const loadEmployees = async () => {
@@ -361,7 +364,7 @@ export function EmployeeManagement() {
   };
 
   const handleViewEmployee = (emp: Employee) => {
-    navigate(`/${schoolSubdomain}/admin/employees/${emp.id}`);
+    navigate(`/${schoolSubdomain}/admin/teachers/${emp.id}`);
   };
 
   const handleDeleteEmployee = (emp: Employee) => {
@@ -402,17 +405,27 @@ export function EmployeeManagement() {
     setIsCreateOfferOpen(true);
   };
 
+  function offerStatusClass(offerStatus: string): string {
+    if (offerStatus === 'draft') return 'bg-slate-100 text-slate-600 border-slate-200';
+    if (offerStatus === 'manually_uploaded') return 'bg-slate-100 text-slate-600 border-slate-200';
+    if (offerStatus === 'offer_sent' || offerStatus === 'pending_offer' || offerStatus === 'viewed') return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (offerStatus === 'vendor_signed' || offerStatus === 'offer_accepted' || offerStatus === 'employee_signed') return 'bg-blue-50 text-blue-700 border-blue-200';
+    if (offerStatus === 'approved' || offerStatus === 'active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (offerStatus === 'offer_rejected' || offerStatus === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  }
+
   function renderStatusBadge(emp: Employee) {
     if (emp.offerStatus && OFFER_STATUS_LABELS[emp.offerStatus]) {
       return (
-        <Badge variant="outline" className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
+        <Badge variant="outline" className={`text-[10px] font-bold rounded-full px-2.5 py-0.5 ${offerStatusClass(emp.offerStatus)}`}>
           {OFFER_STATUS_LABELS[emp.offerStatus]}
         </Badge>
       );
     }
     return (
-      <Badge variant={emp.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-bold rounded-full px-2.5 py-0.5">
-        {emp.status === 'active' ? 'Active' : 'Inactive'}
+      <Badge variant={emp.status === 'active' && emp.isVerified ? 'success' : 'secondary'} className={emp.status === 'active' && !emp.isVerified ? 'text-[10px] font-bold rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-200' : 'text-[10px] font-bold rounded-full px-2.5 py-0.5'}>
+        {emp.status === 'active' && emp.isVerified ? 'Active' : emp.status === 'active' ? 'Pending' : 'Inactive'}
       </Badge>
     );
   }
@@ -491,9 +504,9 @@ export function EmployeeManagement() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between my-5 gap-4 mt-16 sm:mt-14 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Employee Management</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Teacher Management</h1>
             <p className="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">
-              Manage and assign forms to employees.
+              Manage and assign forms to teachers.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -515,7 +528,7 @@ export function EmployeeManagement() {
               }}
             >
               <Plus className="w-4 h-4 mr-1" />
-              Invite Employee
+              Invite Teacher
             </Button>
           </div>
         </div>
@@ -531,7 +544,7 @@ export function EmployeeManagement() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
           <StatCard
-            label="Total Employees"
+            label="Total Teachers"
             value={totalEmployees}
             icon={Users}
             iconBgClass="bg-[#EFF5FB]"
@@ -539,7 +552,7 @@ export function EmployeeManagement() {
             className="h-full border border-slate-100 hover:shadow-md transition-all duration-300 rounded-2xl shadow-xs"
           />
           <StatCard
-            label="Active Employees"
+            label="Active Teachers"
             value={activeEmployees}
             icon={UserCheck}
             iconBgClass="bg-emerald-50"
@@ -552,9 +565,9 @@ export function EmployeeManagement() {
           <div className="px-5 py-4 border-b border-slate-50 bg-slate-50/50">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Employee Directory</h2>
+                <h2 className="text-sm font-bold text-slate-900">Teacher Directory</h2>
                 <p className="text-xs text-slate-400 mt-0.5 font-semibold">
-                  Showing {filteredEmployees.length} of {totalEmployees} employee{totalEmployees === 1 ? '' : 's'}
+                  Showing {filteredEmployees.length} of {totalEmployees} teacher{totalEmployees === 1 ? '' : 's'}
                 </p>
               </div>
 
@@ -584,7 +597,7 @@ export function EmployeeManagement() {
               <div className="relative flex-1">
                 <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 transition-colors ${searchTerm ? 'text-[#0F2D52]' : 'text-slate-400'}`} />
                 <input
-                  placeholder="Search employees by name or email…"
+                  placeholder="Search teachers by name or email…"
                   className="w-full pl-9 pr-8 h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] transition-all"
                   value={searchTerm}
                   onChange={e => handleSearchChange(e.target.value)}
@@ -627,8 +640,8 @@ export function EmployeeManagement() {
             <MobileCardList
               className="p-4"
               loading={isLoading}
-              loadingMessage="Loading employees..."
-              emptyMessage="No employees found."
+              loadingMessage="Loading teachers..."
+              emptyMessage="No teachers found."
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
@@ -651,50 +664,63 @@ export function EmployeeManagement() {
                             <div className="whitespace-nowrap text-xs text-slate-400 font-semibold block mt-0.5">{emp.email}</div>
                           </div>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400">
-                              <MoreHorizontal className="h-4 w-4" />
+                        <div className="flex items-center gap-1.5">
+                          {userData?.role?.toLowerCase() === 'superadmin' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isImpersonationLoading}
+                              onClick={() => void startImpersonation(emp.userId, `${emp.firstName} ${emp.lastName}`, 'teacher', schoolSubdomain ?? 'goddard')}
+                              className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                            >
+                              {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                              View as Teacher
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleViewEmployee(emp)}>
-                              <Eye className="w-4 h-4 mr-2" /> View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleEditEmployee(emp)}>
-                              <Edit className="w-4 h-4 mr-2" /> Edit Employee
-                            </DropdownMenuItem>
-                            {isTapTimeEnabled && emp.taptimeEmployeeId && (
-                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => openTapTimePinDialog(emp)}>
-                                <KeyRound className="w-4 h-4 mr-2" /> Update TapTime PIN
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleViewEmployee(emp)}>
+                                <Eye className="w-4 h-4 mr-2" /> View Details
                               </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer text-xs" disabled={emp.isVerified || resendingEmployeeId === emp.id || emp.status !== 'active'} onClick={() => handleResendInvite(emp)}>
-                              <RefreshCw className={`w-4 h-4 mr-2 ${resendingEmployeeId === emp.id ? 'animate-spin' : ''}`} /> {resendingEmployeeId === emp.id ? 'Sending...' : 'Resend Invitation'}
-                            </DropdownMenuItem>
-                            {isOfferLetterEnabled && emp.offerStatus && emp.offerStatus !== 'pending_offer' && (
-                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleViewOfferLetter(emp)}>
-                                <FileText className="w-4 h-4 mr-2" /> View Offer Letter
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleEditEmployee(emp)}>
+                                <Edit className="w-4 h-4 mr-2" /> Edit Teacher
                               </DropdownMenuItem>
-                            )}
-                            {isOfferLetterEnabled && emp.offerStatus === 'pending_offer' && (
-                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleCreateOfferLetter(emp)}>
-                                <Send className="w-4 h-4 mr-2" /> Create Offer Letter
+                              {isTapTimeEnabled && emp.taptimeEmployeeId && (
+                                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => openTapTimePinDialog(emp)}>
+                                  <KeyRound className="w-4 h-4 mr-2" /> Update TapTime PIN
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem className="cursor-pointer text-xs" disabled={emp.isVerified || resendingEmployeeId === emp.id || emp.status !== 'active'} onClick={() => handleResendInvite(emp)}>
+                                <RefreshCw className={`w-4 h-4 mr-2 ${resendingEmployeeId === emp.id ? 'animate-spin' : ''}`} /> {resendingEmployeeId === emp.id ? 'Sending...' : 'Resend Invitation'}
                               </DropdownMenuItem>
-                            )}
-                            {isOfferLetterEnabled && emp.status === 'active' && !emp.offerStatus && (
-                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleCreateOfferLetter(emp)}>
-                                <FileText className="w-4 h-4 mr-2" /> Add Offer Letter
+                              {isOfferLetterEnabled && emp.offerStatus && emp.offerStatus !== 'pending_offer' && (
+                                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleViewOfferLetter(emp)}>
+                                  <FileText className="w-4 h-4 mr-2" /> View Offer Letter
+                                </DropdownMenuItem>
+                              )}
+                              {isOfferLetterEnabled && emp.offerStatus === 'pending_offer' && (
+                                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleCreateOfferLetter(emp)}>
+                                  <Send className="w-4 h-4 mr-2" /> Create Offer Letter
+                                </DropdownMenuItem>
+                              )}
+                              {isOfferLetterEnabled && emp.status === 'active' && !emp.offerStatus && (
+                                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => handleCreateOfferLetter(emp)}>
+                                  <FileText className="w-4 h-4 mr-2" /> Add Offer Letter
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem className="cursor-pointer text-xs text-red-600 focus:text-red-650" onClick={() => handleDeleteEmployee(emp)}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Deactivate
                               </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer text-xs text-red-600 focus:text-red-650" onClick={() => handleDeleteEmployee(emp)}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Deactivate
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
-                        {renderSetupStatusBadge(emp)}
+                      <div className="flex items-center justify-end border-t border-slate-100 pt-3 mt-1">
                         {renderStatusBadge(emp)}
                       </div>
                       {isTapTimeEnabled && emp.taptimeEmployeeId && (
@@ -712,8 +738,8 @@ export function EmployeeManagement() {
             <DataTable
               className="relative z-0"
               loading={isLoading}
-              loadingMessage="Loading employees..."
-              emptyMessage="No employees found."
+              loadingMessage="Loading teachers..."
+              emptyMessage="No teachers found."
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={sortedEmployees.length}
@@ -722,11 +748,10 @@ export function EmployeeManagement() {
               onPageChange={setCurrentPage}
               tableLayout="auto"
               columns={[
-                { header: 'Employee', className: 'w-auto min-w-[200px]' },
+                { header: 'Teacher', className: 'w-auto min-w-[200px]' },
                 ...(isTapTimeEnabled ? [{ header: 'TapTime PIN', className: 'w-1/5' }] : []),
-                { header: 'Signed Status', className: 'w-1/5' },
-                { header: 'Employee Status', className: 'w-1/5' },
-                { header: 'Actions', className: 'w-1/5' },
+                { header: 'Status', className: 'w-1/5' },
+                { header: 'Actions', className: 'w-[200px] text-center' },
               ]}
               rows={paginatedEmployees.map((emp) => {
                 const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
@@ -747,53 +772,58 @@ export function EmployeeManagement() {
                       </td>
                     )}
                     <td className="py-4 px-4">
-                      {renderSetupStatusBadge(emp)}
-                    </td>
-                    <td className="py-4 px-4">
                       {renderStatusBadge(emp)}
                     </td>
                     <td className="py-4 px-4">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400">
-                            <MoreHorizontal className="h-4 w-4" />
+                      <div className="flex items-center gap-2 justify-end">
+                        {userData?.role?.toLowerCase() === 'superadmin' && (
+                          <Button variant="outline" size="sm" disabled={isImpersonationLoading} onClick={(e) => { e.stopPropagation(); void startImpersonation(emp.userId, `${emp.firstName} ${emp.lastName}`, 'teacher', schoolSubdomain ?? 'goddard'); }} className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1">
+                            {isImpersonationLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                            View as Teacher
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleViewEmployee(emp); }}>
-                            <Eye className="w-4 h-4 mr-2" /> View Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleEditEmployee(emp); }}>
-                            <Edit className="w-4 h-4 mr-2" /> Edit Employee
-                          </DropdownMenuItem>
-                          {isTapTimeEnabled && emp.taptimeEmployeeId && (
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(emp); }}>
-                              <KeyRound className="w-4 h-4 mr-2" /> Update TapTime PIN
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleViewEmployee(emp); }}>
+                              <Eye className="w-4 h-4 mr-2" /> View Details
                             </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem className="cursor-pointer text-xs" disabled={emp.isVerified || resendingEmployeeId === emp.id || emp.status !== 'active'} onClick={(e) => { e.stopPropagation(); handleResendInvite(emp); }}>
-                            <RefreshCw className={`w-4 h-4 mr-2 ${resendingEmployeeId === emp.id ? 'animate-spin' : ''}`} /> {resendingEmployeeId === emp.id ? 'Sending...' : 'Resend Invitation'}
-                          </DropdownMenuItem>
-                          {isOfferLetterEnabled && emp.offerStatus && emp.offerStatus !== 'pending_offer' && (
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(emp); }}>
-                              <FileText className="w-4 h-4 mr-2" /> View Offer Letter
+                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleEditEmployee(emp); }}>
+                              <Edit className="w-4 h-4 mr-2" /> Edit Teacher
                             </DropdownMenuItem>
-                          )}
-                          {isOfferLetterEnabled && emp.offerStatus === 'pending_offer' && (
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleCreateOfferLetter(emp); }}>
-                              <Send className="w-4 h-4 mr-2" /> Create Offer Letter
+                            {isTapTimeEnabled && emp.taptimeEmployeeId && (
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); openTapTimePinDialog(emp); }}>
+                                <KeyRound className="w-4 h-4 mr-2" /> Update TapTime PIN
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem className="cursor-pointer text-xs" disabled={emp.isVerified || resendingEmployeeId === emp.id || emp.status !== 'active'} onClick={(e) => { e.stopPropagation(); handleResendInvite(emp); }}>
+                              <RefreshCw className={`w-4 h-4 mr-2 ${resendingEmployeeId === emp.id ? 'animate-spin' : ''}`} /> {resendingEmployeeId === emp.id ? 'Sending...' : 'Resend Invitation'}
                             </DropdownMenuItem>
-                          )}
-                          {isOfferLetterEnabled && emp.status === 'active' && !emp.offerStatus && (
-                            <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleCreateOfferLetter(emp); }}>
-                              <FileText className="w-4 h-4 mr-2" /> Add Offer Letter
+                            {isOfferLetterEnabled && emp.offerStatus && emp.offerStatus !== 'pending_offer' && (
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleViewOfferLetter(emp); }}>
+                                <FileText className="w-4 h-4 mr-2" /> View Offer Letter
+                              </DropdownMenuItem>
+                            )}
+                            {isOfferLetterEnabled && emp.offerStatus === 'pending_offer' && (
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleCreateOfferLetter(emp); }}>
+                                <Send className="w-4 h-4 mr-2" /> Create Offer Letter
+                              </DropdownMenuItem>
+                            )}
+                            {isOfferLetterEnabled && emp.status === 'active' && !emp.offerStatus && (
+                              <DropdownMenuItem className="cursor-pointer text-xs" onClick={(e) => { e.stopPropagation(); handleCreateOfferLetter(emp); }}>
+                                <FileText className="w-4 h-4 mr-2" /> Add Offer Letter
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem className="cursor-pointer text-xs text-red-600" onClick={(e) => { e.stopPropagation(); handleDeleteEmployee(emp); }}>
+                              <Trash2 className="w-4 h-4 mr-2" /> Deactivate
                             </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem className="cursor-pointer text-xs text-red-600" onClick={(e) => { e.stopPropagation(); handleDeleteEmployee(emp); }}>
-                            <Trash2 className="w-4 h-4 mr-2" /> Deactivate
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -808,7 +838,7 @@ export function EmployeeManagement() {
         }}>
           <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-3">
-              <DialogTitle className="text-lg font-bold text-slate-900">Invite New Employee</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">Invite New Teacher</DialogTitle>
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
@@ -868,7 +898,7 @@ export function EmployeeManagement() {
         }}>
           <DialogContent className="w-[95vw] max-w-md rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-3">
-              <DialogTitle className="text-lg font-bold text-slate-900">Edit Employee</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">Edit Teacher</DialogTitle>
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
@@ -957,7 +987,7 @@ export function EmployeeManagement() {
           <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto no-scrollbar rounded-2xl shadow-lg border border-slate-100 bg-white p-6">
             <DialogHeader className="mb-4">
               <DialogTitle className="text-lg font-bold text-slate-900">
-                {bulkStep === 'upload' ? 'Bulk Upload Employees' : `Review ${csvRows.length} Employees`}
+                {bulkStep === 'upload' ? 'Bulk Upload Teachers' : `Review ${csvRows.length} Teachers`}
               </DialogTitle>
             </DialogHeader>
 
@@ -1052,7 +1082,7 @@ export function EmployeeManagement() {
                   disabled={isBulkSubmitting || csvRows.length === 0 || Object.keys(csvErrors).length > 0}
                   className="bg-[#0F2D52] hover:bg-[#1c477c] text-white"
                 >
-                  {isBulkSubmitting ? 'Uploading...' : `Upload ${csvRows.length - Object.keys(csvErrors).length} Employees`}
+                  {isBulkSubmitting ? 'Uploading...' : `Upload ${csvRows.length - Object.keys(csvErrors).length} Teachers`}
                 </Button>
               )}
             </DialogFooter>
@@ -1063,7 +1093,7 @@ export function EmployeeManagement() {
         <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => !open && setIsDeleteDialogOpen(false)}>
           <DialogContent className="w-[95vw] max-w-md p-6">
             <DialogHeader>
-              <DialogTitle>Deactivate Employee</DialogTitle>
+              <DialogTitle>Deactivate Teacher</DialogTitle>
             </DialogHeader>
             <p className="text-sm">Are you sure you want to mark {employeeToDelete?.firstName} as inactive?</p>
             <DialogFooter className="mt-6">

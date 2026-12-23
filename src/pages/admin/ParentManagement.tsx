@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { AsyncButton } from '../../components/ui/async-button';
-import { Plus, Search, Mail, UserCircle, Eye, MoreHorizontal, CheckCircle, XCircle, Users, Clock, RefreshCw, UserCheck, Download, GraduationCap, LayoutGrid, List, ArrowUp, ArrowDown, Pencil } from 'lucide-react';
+import { Plus, Search, Mail, UserCircle, Eye, MoreHorizontal, CheckCircle, XCircle, Users, Clock, RefreshCw, UserCheck, Download, GraduationCap, LayoutGrid, List, ArrowUp, ArrowDown, Pencil, ChevronLeft, UserPlus, X } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../contexts/ToastContext';
+import { useUserContext } from '../../contexts/UserContext';
+import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
@@ -36,6 +38,7 @@ interface Child {
     id: string;
     name: string;
   };
+  secondaryParent?: { id: string; name: string; email: string } | null;
 }
 interface Parent {
   id: string;
@@ -109,6 +112,15 @@ export function ParentManagement() {
   const [newChildDob, setNewChildDob] = useState('');
   const [newChildGender, setNewChildGender] = useState('');
   const [newChildClassroom, setNewChildClassroom] = useState('');
+  const [addChildStep, setAddChildStep] = useState<1 | 2>(1);
+  const [secMode, setSecMode] = useState<'select' | 'new' | 'skip'>('select');
+  const [secSelectedParent, setSecSelectedParent] = useState<{ id: string; name: string; email: string } | null>(null);
+  const [secEmail, setSecEmail] = useState('');
+  const [secFirstName, setSecFirstName] = useState('');
+  const [secLastName, setSecLastName] = useState('');
+  const [secPhone, setSecPhone] = useState('');
+  const [secRelationType, setSecRelationType] = useState('');
+  const [secEmailError, setSecEmailError] = useState('');
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
   const toggleParentExpanded = (parentId: string) => {
     setExpandedParents(prev => ({ ...prev, [parentId]: !prev[parentId] }));
@@ -134,6 +146,8 @@ export function ParentManagement() {
   const [editRelationType, setEditRelationType] = useState('');
   const [isSavingParent, setIsSavingParent] = useState(false);
   const { showToast } = useToast();
+  const { userData, schoolSubdomain } = useUserContext();
+  const { startImpersonation, isLoading } = useImpersonation();
 
   const schoolId = localStorage.getItem('schoolId') ?? '';
 
@@ -156,6 +170,10 @@ export function ParentManagement() {
       const parts = child.childFullName.split(' ');
       const childFirstName = parts[0] ?? 'Unknown';
       const childLastNameParts = parts.slice(1);
+      const secId = child.secondaryParentId || child.secondary_parent_id || null;
+      const secFirst = child.secondaryParentFirstName || child.secondary_parent_first_name || '';
+      const secLast = child.secondaryParentLastName || child.secondary_parent_last_name || '';
+      const secEmail = child.secondaryParentEmail || child.secondary_parent_email || '';
       return {
         id: child.childId,
         firstName: childFirstName,
@@ -165,7 +183,10 @@ export function ParentManagement() {
         classroom: {
           id: child.classroomId || 'unassigned',
           name: child.classroomName || 'Unassigned'
-        }
+        },
+        secondaryParent: secId
+          ? { id: secId, name: `${secFirst} ${secLast}`.trim(), email: secEmail }
+          : null,
       };
     }) || [];
     const hasCompletedForms = detail.children?.some((child: any) => Array.isArray(child.forms) && child.forms.some((form: any) => form.status === 'completed')) || false;
@@ -383,66 +404,80 @@ export function ParentManagement() {
     {
       id: 'actions',
       header: 'Actions',
-      className: 'w-1/8 text-right pr-6',
+      className: 'w-[200px] text-center',
       hideInCardBody: true,
       cell: (parent) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
-              <MoreHorizontal className="h-4 w-4" />
+        <div className="flex items-center gap-2 justify-end">
+          {userData?.role?.toLowerCase() === 'superadmin' && parent.signupStatus === 'Signed' && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isLoading}
+              onClick={() => void startImpersonation(parent.id, `${parent.firstName} ${parent.lastName}`, 'parent', schoolSubdomain ?? 'goddard')}
+              className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+            >
+              {isLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+              View as Parent
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
-            <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
-              <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
-                <Eye className="h-4 w-4 mr-2 text-slate-400" />
-                View Details
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              onClick={() => openEditParent(parent)}
-            >
-              <Pencil className="h-4 w-4 mr-2 text-slate-400" />
-              Edit Details
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}
-              onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}
-            >
-              <UserCircle className="h-4 w-4 mr-2 text-slate-400" />
-              Add Child
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="cursor-pointer"
-              disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'}
-              onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}
-            >
-              {resendingParentId === parent.id ? (
-                <><RefreshCw className="h-4 w-4 mr-2 animate-spin text-slate-400" />Sending...</>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl">
+              <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
+                <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
+                  <Eye className="h-4 w-4 mr-2 text-slate-400" />
+                  View Details
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                onClick={() => openEditParent(parent)}
+              >
+                <Pencil className="h-4 w-4 mr-2 text-slate-400" />
+                Edit Details
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}
+                onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}
+              >
+                <UserCircle className="h-4 w-4 mr-2 text-slate-400" />
+                Add Child
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'}
+                onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}
+              >
+                {resendingParentId === parent.id ? (
+                  <><RefreshCw className="h-4 w-4 mr-2 animate-spin text-slate-400" />Sending...</>
+                ) : (
+                  <><RefreshCw className="h-4 w-4 mr-2 text-slate-400" />Resend</>
+                )}
+              </DropdownMenuItem>
+              {activeTab === 'active' ? (
+                <DropdownMenuItem
+                  className="text-red-600 focus:text-red-650 cursor-pointer font-semibold"
+                  onClick={() => setParentToDeactivate(parent)}
+                >
+                  <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                </DropdownMenuItem>
               ) : (
-                <><RefreshCw className="h-4 w-4 mr-2 text-slate-400" />Resend</>
+                <DropdownMenuItem
+                  className="text-emerald-600 focus:text-emerald-600 cursor-pointer font-semibold"
+                  disabled={parent.signupStatus === 'Not Signed'}
+                  onClick={() => setParentToActivate(parent)}
+                >
+                  <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                </DropdownMenuItem>
               )}
-            </DropdownMenuItem>
-            {activeTab === 'active' ? (
-              <DropdownMenuItem
-                className="text-red-600 focus:text-red-650 cursor-pointer font-semibold"
-                onClick={() => setParentToDeactivate(parent)}
-              >
-                <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                className="text-emerald-600 focus:text-emerald-600 cursor-pointer font-semibold"
-                disabled={parent.signupStatus === 'Not Signed'}
-                onClick={() => setParentToActivate(parent)}
-              >
-                <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       )
     }
   ], [activeTab, expandedParents, resendingParentId]);
@@ -605,44 +640,110 @@ export function ParentManagement() {
     return Object.keys(errors).length === 0;
   };
 
+  const handleNextStep = () => {
+    if (!validateAddChildForm()) return;
+    setAddChildStep(2);
+    // Default mode: if parent has co-parents, start in select mode; otherwise new
+    const hasCoParents = getCoParents().length > 0;
+    setSecMode(hasCoParents ? 'select' : 'new');
+  };
+
+  const getCoParents = (): { id: string; name: string; email: string }[] => {
+    if (!selectedParent) return [];
+    const allParents = [...parents, ...deactivatedParents];
+    const result = [
+      // Direction 1: secondary parents of this parent's own children
+      ...selectedParent.children
+        .filter(c => c.secondaryParent)
+        .map(c => c.secondaryParent!),
+      // Direction 2: primary parents of children where this parent is the secondary
+      ...allParents
+        .filter(p => p.id !== selectedParent.id &&
+          p.children.some(c => c.secondaryParent?.id === selectedParent.id))
+        .map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, email: p.email })),
+    ];
+    return result.filter((p, i, self) =>
+      p.id !== selectedParent.id &&
+      self.findIndex(x => x.id === p.id) === i
+    );
+  };
+
   const handleAddChild = async () => {
-    if (!selectedParent || !validateAddChildForm()) return;
-    
+    if (!selectedParent) return;
+    if (!schoolId) { showToast('error', 'School context not found'); return; }
+
     try {
-      // const user = await fetchUserContext();
-      if (!schoolId) throw new Error('School context not found');
-      
-      const enrollmentId = selectedParent.children[0]?.id || `enrollment-${Date.now()}`;
-      await addChild(schoolId, enrollmentId, {
+      let secData: {
+        secondaryParentId?: string;
+        secondaryParentEmail?: string;
+        secondaryParentFirstName?: string;
+        secondaryParentLastName?: string;
+        secondaryParentPhoneNumber?: string;
+        secondaryParentRelationType?: string;
+      } = {};
+
+      if (secSelectedParent) {
+        secData = { secondaryParentId: secSelectedParent.id };
+      } else if (secEmail.trim()) {
+        if (!secFirstName.trim() || !secLastName.trim()) {
+          showToast('error', 'First and last name are required for the secondary parent');
+          return;
+        }
+        secData = {
+          secondaryParentEmail: secEmail.trim(),
+          secondaryParentFirstName: secFirstName.trim(),
+          secondaryParentLastName: secLastName.trim(),
+          secondaryParentPhoneNumber: secPhone.trim() || undefined,
+          secondaryParentRelationType: secRelationType || undefined,
+        };
+      }
+
+      const result = await addChild(schoolId, '', {
         childFirstName: newChildFirstName,
         childLastName: newChildLastName,
         childDob: newChildDob,
         gender: newChildGender,
         classroomId: newChildClassroom,
-        parentId: selectedParent.id
+        parentId: selectedParent.id,
+        ...secData,
       });
-      
+
+      if (result.secondaryParentAlreadyExisted === true && secEmail.trim()) {
+        showToast('success', `${newChildFirstName} ${newChildLastName} added — secondary parent linked (email already registered in the system)`);
+      } else {
+        showToast('success', `${newChildFirstName} ${newChildLastName} added successfully`);
+      }
+
       const classroom = classrooms.find(c => c.id === newChildClassroom);
       const newChild: Child = {
-        id: Math.random().toString(36).substring(2, 9),
+        id: result.enrollmentId || Math.random().toString(36).substring(2, 9),
         firstName: newChildFirstName,
         lastName: newChildLastName,
         dob: newChildDob,
-        classroom: {
-          id: newChildClassroom,
-          name: classroom?.name || 'Unassigned'
-        }
+        classroom: { id: newChildClassroom, name: classroom?.name || 'Unassigned' },
+        secondaryParent: result.secondaryParentId
+          ? (secMode === 'select' && secSelectedParent ? secSelectedParent : null)
+          : null,
       };
-      setParents(parents.map(parent => parent.id === selectedParent.id ? {
-        ...parent,
-        children: [...parent.children, newChild]
-      } : parent));
+      setParents(prev => prev.map(p => {
+        if (p.id === selectedParent.id) return { ...p, children: [...p.children, newChild] };
+        if (result.secondaryParentId && p.id === result.secondaryParentId) return { ...p, children: [...p.children, newChild] };
+        return p;
+      }));
+      setDeactivatedParents(prev => prev.map(p =>
+        result.secondaryParentId && p.id === result.secondaryParentId
+          ? { ...p, children: [...p.children, newChild] }
+          : p
+      ));
       resetAddChildForm();
       setIsAddChildDialogOpen(false);
-      
-      showToast('success', `${newChildFirstName} ${newChildLastName} added successfully`);
     } catch (error: any) {
-      showToast('error', 'Failed to add child. Please try again.');
+      const msg = error?.message || '';
+      if (msg.toLowerCase().includes('same as the primary parent')) {
+        setSecEmailError('Secondary parent email cannot be the same as the primary parent email');
+      } else {
+        showToast('error', msg || 'Failed to add child. Please try again.');
+      }
     }
   };
 
@@ -673,6 +774,15 @@ export function ParentManagement() {
     setNewChildGender('');
     setNewChildClassroom('');
     setAddChildFormErrors({});
+    setAddChildStep(1);
+    setSecMode('select');
+    setSecSelectedParent(null);
+    setSecEmail('');
+    setSecFirstName('');
+    setSecLastName('');
+    setSecPhone('');
+    setSecRelationType('');
+    setSecEmailError('');
   };
   const handleResendConfirmation = async (parentId: string, parentEmail: string) => {
     // console.log('Resending confirmation for parentId:', parentId);
@@ -1091,39 +1201,53 @@ export function ParentManagement() {
                         </div>
                       </div>
                       
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 px-2 rounded-xl text-slate-400 hover:text-[#0F2D52] hover:bg-slate-50 flex-shrink-0">
-                            <MoreHorizontal className="h-3.5 w-3.5" />
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {userData?.role?.toLowerCase() === 'superadmin' && parent.signupStatus === 'Signed' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isLoading}
+                            onClick={() => void startImpersonation(parent.id, `${parent.firstName} ${parent.lastName}`, 'parent', schoolSubdomain ?? 'goddard')}
+                            className="h-7 px-2 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800 gap-1"
+                          >
+                            {isLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                            View as Parent
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
-                          <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
-                            <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
-                              <Eye className="h-4 w-4 mr-2 text-slate-400" />View Details
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" onClick={() => openEditParent(parent)}>
-                            <Pencil className="h-4 w-4 mr-2 text-slate-400" />Edit Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'} onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}>
-                            <UserCircle className="h-4 w-4 mr-2 text-slate-400" />Add Child
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'} onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}>
-                            <RefreshCw className={`h-4 w-4 mr-2 text-slate-400 ${resendingParentId === parent.id ? 'animate-spin' : ''}`} />
-                            {resendingParentId === parent.id ? 'Sending...' : 'Resend Invitation'}
-                          </DropdownMenuItem>
-                          {activeTab === 'active' ? (
-                            <DropdownMenuItem className="text-red-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToDeactivate(parent)}>
-                              <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 px-2 rounded-xl text-slate-400 hover:text-[#0F2D52] hover:bg-slate-50">
+                              <MoreHorizontal className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-white rounded-xl border border-slate-100 shadow-xl z-50">
+                            <DropdownMenuItem asChild disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'}>
+                              <Link to={`/admin/parents/${parent.id}`} state={{ parentData: parent }} className="cursor-pointer">
+                                <Eye className="h-4 w-4 mr-2 text-slate-400" />View Details
+                              </Link>
                             </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem className="text-emerald-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToActivate(parent)}>
-                              <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                            <DropdownMenuItem className="cursor-pointer" onClick={() => openEditParent(parent)}>
+                              <Pencil className="h-4 w-4 mr-2 text-slate-400" />Edit Details
                             </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Not Signed' || activeTab === 'deactivated'} onClick={() => { setSelectedParent(parent); loadClassroomsIfNeeded(); setIsAddChildDialogOpen(true); }}>
+                              <UserCircle className="h-4 w-4 mr-2 text-slate-400" />Add Child
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="cursor-pointer" disabled={parent.signupStatus === 'Signed' || resendingParentId === parent.id || activeTab === 'deactivated'} onClick={(e) => { e.preventDefault(); handleResendConfirmation(parent.id, parent.email); }}>
+                              <RefreshCw className={`h-4 w-4 mr-2 text-slate-400 ${resendingParentId === parent.id ? 'animate-spin' : ''}`} />
+                              {resendingParentId === parent.id ? 'Sending...' : 'Resend Invitation'}
+                            </DropdownMenuItem>
+                            {activeTab === 'active' ? (
+                              <DropdownMenuItem className="text-red-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToDeactivate(parent)}>
+                                <XCircle className="h-4 w-4 mr-2 text-red-500" />Deactivate
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem className="text-emerald-600 cursor-pointer font-semibold" disabled={parent.signupStatus === 'Not Signed'} onClick={() => setParentToActivate(parent)}>
+                                <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />Activate
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div> {/* Close header row */}
 
                     <div className="my-3 border-t border-slate-50" />
@@ -1236,133 +1360,175 @@ export function ParentManagement() {
         setInviteFormErrors={setInviteFormErrors}
         isDialogClosing={isDialogClosing}
       />
-      <Dialog open={isAddChildDialogOpen} onOpenChange={setIsAddChildDialogOpen}>
+      <Dialog open={isAddChildDialogOpen} onOpenChange={(open) => { if (!open) { resetAddChildForm(); setIsAddChildDialogOpen(false); } }}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[92vh] overflow-y-auto no-scrollbar" preventClose>
-          <DialogHeader className="mb-1">
-            <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 pr-6">
+          {/* Back button row — top-left, only on step 2 */}
+          {addChildStep === 2 && (
+            <div className="mb-2">
+              <button onClick={() => setAddChildStep(1)} className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-[#0F2D52] transition-colors px-2 py-1.5 rounded-xl hover:bg-slate-100 -ml-2">
+                <ChevronLeft className="h-4 w-4" /> Back
+              </button>
+            </div>
+          )}
+
+          <DialogHeader className="mb-3">
+            {/* Icon */}
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
+              <UserCircle className="h-6 w-6 text-slate-600" />
+            </div>
+            {/* Title + subtitle */}
+            <DialogTitle className="text-lg font-bold text-slate-900">
               Add Child to {selectedParent?.firstName} {selectedParent?.lastName}
             </DialogTitle>
+            <p className="text-sm text-slate-500 mt-0.5">
+              {addChildStep === 1 ? "Enter the child's details to create their enrollment." : 'Optionally connect a secondary parent to this child.'}
+            </p>
+            {/* Progress bar */}
+            <div className="mt-3 space-y-1.5">
+              <div className="flex gap-1.5">
+                <div className="h-1.5 flex-1 rounded-full bg-[#0F2D52]" />
+                <div className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${addChildStep === 2 ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
+              </div>
+              <p className="text-xs text-slate-400 font-medium">
+                Step {addChildStep} of 2 — {addChildStep === 1 ? 'Child Information' : 'Secondary Parent'}
+              </p>
+            </div>
           </DialogHeader>
-          <div className="py-2 sm:py-3 space-y-3 sm:space-y-4">
-            <div>
-              <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                First Name
-              </label>
-              <Input 
-                value={newChildFirstName} 
-                onChange={e => {
-                  const value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                  setNewChildFirstName(value);
-                  if (addChildFormErrors.newChildFirstName) {
-                    setAddChildFormErrors(prev => ({...prev, newChildFirstName: ''}));
-                  }
-                }} 
-                placeholder="Enter first name" 
-                className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildFirstName ? 'border-red-500' : ''}`} 
-                autoFocus 
-              />
-              {addChildFormErrors.newChildFirstName && (
-                <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildFirstName}</p>
-              )}
+
+          {addChildStep === 1 && (
+            <div className="py-2 sm:py-3 space-y-3 sm:space-y-4">
+              <div>
+                <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name <span className="text-red-500">*</span></label>
+                <Input value={newChildFirstName} onChange={e => { const v = e.target.value.replace(/[^a-zA-Z\s]/g, ''); setNewChildFirstName(v); if (addChildFormErrors.newChildFirstName) setAddChildFormErrors(p => ({...p, newChildFirstName: ''})); }} placeholder="Enter first name" className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildFirstName ? 'border-red-500' : ''}`} autoFocus />
+                {addChildFormErrors.newChildFirstName && <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildFirstName}</p>}
+              </div>
+              <div>
+                <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">Last Name <span className="text-red-500">*</span></label>
+                <Input value={newChildLastName} onChange={e => { const v = e.target.value.replace(/[^a-zA-Z\s]/g, ''); setNewChildLastName(v); if (addChildFormErrors.newChildLastName) setAddChildFormErrors(p => ({...p, newChildLastName: ''})); }} placeholder="Enter last name" className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildLastName ? 'border-red-500' : ''}`} />
+                {addChildFormErrors.newChildLastName && <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildLastName}</p>}
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">Date of Birth</label>
+                <Input type="date" value={newChildDob} onChange={e => { setNewChildDob(e.target.value); if (addChildFormErrors.newChildDob) setAddChildFormErrors(p => ({...p, newChildDob: ''})); }} className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildDob ? 'border-red-500' : ''}`} min="2000-01-01" max="2020-12-31" />
+                {addChildFormErrors.newChildDob && <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildDob}</p>}
+              </div>
+              <div>
+                <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">Gender <span className="text-red-500">*</span></label>
+                <Select value={newChildGender} onValueChange={(v) => { setNewChildGender(v); if (addChildFormErrors.newChildGender) setAddChildFormErrors(p => ({...p, newChildGender: ''})); }}>
+                  <SelectTrigger className={`w-full h-10 rounded-xl border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildGender ? 'border-red-500' : ''}`}><SelectValue placeholder="Select gender" /></SelectTrigger>
+                  <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                    <SelectItem value="male" className="cursor-pointer text-xs">Male</SelectItem>
+                    <SelectItem value="female" className="cursor-pointer text-xs">Female</SelectItem>
+                    <SelectItem value="others" className="cursor-pointer text-xs">Others</SelectItem>
+                  </SelectContent>
+                </Select>
+                {addChildFormErrors.newChildGender && <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildGender}</p>}
+              </div>
+              <div>
+                <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">Classroom <span className="text-red-500">*</span></label>
+                <Select value={newChildClassroom} onValueChange={(v) => { setNewChildClassroom(v); if (addChildFormErrors.newChildClassroom) setAddChildFormErrors(p => ({...p, newChildClassroom: ''})); }}>
+                  <SelectTrigger className={`w-full h-10 rounded-xl border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildClassroom ? 'border-red-500' : ''}`}><SelectValue placeholder="Select a classroom" /></SelectTrigger>
+                  <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                    {classrooms.map(c => <SelectItem key={c.id} value={c.id} className="cursor-pointer text-xs">{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {addChildFormErrors.newChildClassroom && <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildClassroom}</p>}
+              </div>
+              <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-1">
+                <Button variant="outline" onClick={() => { resetAddChildForm(); setIsAddChildDialogOpen(false); }} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] transition-all duration-200">Cancel</Button>
+                <Button onClick={handleNextStep} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white transition-all duration-200">Next: Secondary Parent →</Button>
+              </DialogFooter>
             </div>
-            <div>
-              <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                Last Name
-              </label>
-              <Input 
-                value={newChildLastName} 
-                onChange={e => {
-                  const value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                  setNewChildLastName(value);
-                  if (addChildFormErrors.newChildLastName) {
-                    setAddChildFormErrors(prev => ({...prev, newChildLastName: ''}));
-                  }
-                }} 
-                placeholder="Enter last name" 
-                className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildLastName ? 'border-red-500' : ''}`} 
-              />
-              {addChildFormErrors.newChildLastName && (
-                <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildLastName}</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">
-                Date of Birth
-              </label>
-              <Input 
-                type="date" 
-                value={newChildDob} 
-                onChange={e => {
-                  setNewChildDob(e.target.value);
-                  if (addChildFormErrors.newChildDob) {
-                    setAddChildFormErrors(prev => ({...prev, newChildDob: ''}));
-                  }
-                }} 
-                className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildDob ? 'border-red-500' : ''}`} 
-                min="2000-01-01" 
-                max="2020-12-31" 
-              />
-              {addChildFormErrors.newChildDob && (
-                <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildDob}</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                Gender
-              </label>
-              <Select value={newChildGender} onValueChange={(value) => {
-                setNewChildGender(value);
-                if (addChildFormErrors.newChildGender) {
-                  setAddChildFormErrors(prev => ({...prev, newChildGender: ''}));
-                }
-              }}>
-                <SelectTrigger className={`w-full h-10 rounded-xl border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildGender ? 'border-red-500' : ''}`}>
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                  <SelectItem value="male" className="cursor-pointer text-xs">Male</SelectItem>
-                  <SelectItem value="female" className="cursor-pointer text-xs">Female</SelectItem>
-                  <SelectItem value="others" className="cursor-pointer text-xs">Others</SelectItem>
-                </SelectContent>
-              </Select>
-              {addChildFormErrors.newChildGender && (
-                <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildGender}</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                Classroom
-              </label>
-              <Select value={newChildClassroom} onValueChange={(value) => {
-                setNewChildClassroom(value);
-                if (addChildFormErrors.newChildClassroom) {
-                  setAddChildFormErrors(prev => ({...prev, newChildClassroom: ''}));
-                }
-              }}>
-                <SelectTrigger className={`w-full h-10 rounded-xl border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${addChildFormErrors.newChildClassroom ? 'border-red-500' : ''}`}>
-                  <SelectValue placeholder="Select a classroom" />
-                </SelectTrigger>
-                <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                  {classrooms.map(classroom => (
-                    <SelectItem key={classroom.id} value={classroom.id} className="cursor-pointer text-xs">
-                      {classroom.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {addChildFormErrors.newChildClassroom && (
-                <p className="text-xs text-red-600 mt-1 font-bold">{addChildFormErrors.newChildClassroom}</p>
-              )}
-            </div>
-          </div>
-          <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-1">
-            <Button variant="outline" onClick={() => setIsAddChildDialogOpen(false)} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-white text-[#0F2D52] border border-[#0F2D52] transition-all duration-200">
-              Cancel
-            </Button>
-            <AsyncButton onClick={handleAddChild} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white transition-all duration-200">
-              Add Child
-            </AsyncButton>
-          </DialogFooter>
+          )}
+
+          {addChildStep === 2 && (() => {
+            const coParents = getCoParents();
+            return (
+              <div className="py-2 sm:py-3 space-y-4">
+                {/* Clickable cards for existing co-parents */}
+                {coParents.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Already Connected Parents</p>
+                    <div className="space-y-2">
+                      {coParents.map(cp => (
+                        <button key={cp.id} onClick={() => { setSecSelectedParent(cp); setSecMode('select'); setSecEmailError(''); }} className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${secMode === 'select' && secSelectedParent?.id === cp.id ? 'border-[#0F2D52] bg-[#0F2D52]/5 ring-1 ring-[#0F2D52]/20' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
+                          <div className="w-8 h-8 rounded-full bg-[#0F2D52] text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+                            {cp.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-slate-800 truncate">{cp.name}</p>
+                            <p className="text-[11px] text-slate-400 truncate">{cp.email}</p>
+                          </div>
+                          {secMode === 'select' && secSelectedParent?.id === cp.id ? (
+                            <button onClick={(e) => { e.stopPropagation(); setSecSelectedParent(null); }} className="ml-auto p-1 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                    {secMode !== 'new' && (
+                      <button onClick={() => { setSecMode('new'); setSecSelectedParent(null); }} className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#1a6fc4] hover:text-[#0F2D52] transition-colors">
+                        <UserPlus className="h-3.5 w-3.5" /> Add a different secondary parent
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* New secondary parent form */}
+                {(secMode === 'new' || coParents.length === 0) && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{coParents.length > 0 ? 'New Secondary Parent' : 'Secondary Parent'}</p>
+                      {(secEmail || secFirstName || secLastName || secPhone || secRelationType) && (
+                        <button onClick={() => { setSecEmail(''); setSecFirstName(''); setSecLastName(''); setSecPhone(''); setSecRelationType(''); setSecEmailError(''); }} className="text-[11px] font-semibold text-red-500 hover:text-red-700 border border-red-300 hover:border-red-500 bg-red-50 hover:bg-red-100 px-2.5 py-1 rounded-lg transition-all">
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-black mb-1.5">Email</label>
+                    <Input value={secEmail} onChange={e => { setSecEmail(e.target.value); setSecEmailError(''); if (secMode !== 'new') setSecMode('new'); }} placeholder="parent@example.com" type="email" className={`w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white ${secEmailError ? 'border-red-500' : ''}`} />
+                    {secEmailError && <p className="text-xs text-red-600 mt-1 font-bold">{secEmailError}</p>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-black mb-1.5">First Name</label>
+                      <Input value={secFirstName} onChange={e => { setSecFirstName(e.target.value.replace(/[^a-zA-Z\s]/g, '')); if (secMode !== 'new') setSecMode('new'); }} placeholder="First name" className="w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-black mb-1.5">Last Name</label>
+                      <Input value={secLastName} onChange={e => { setSecLastName(e.target.value.replace(/[^a-zA-Z\s]/g, '')); if (secMode !== 'new') setSecMode('new'); }} placeholder="Last name" className="w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-black mb-1.5">Phone</label>
+                      <Input value={secPhone} onChange={e => setSecPhone(e.target.value)} placeholder="Phone number" className="w-full h-10 rounded-xl border-slate-200 text-sm focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-black mb-1.5">Relation</label>
+                      <Select value={secRelationType} onValueChange={setSecRelationType}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white"><SelectValue placeholder="Select" /></SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="FATHER" className="cursor-pointer text-xs">Father</SelectItem>
+                          <SelectItem value="MOTHER" className="cursor-pointer text-xs">Mother</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-400">If this email is already in the system, the parent will be linked without creating a new account.</p>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-slate-400 text-center -mt-1">Leave blank to add the child without a secondary parent.</p>
+                <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-1">
+                  <Button variant="outline" onClick={() => { resetAddChildForm(); setIsAddChildDialogOpen(false); }} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-white text-slate-600 border border-slate-200 transition-all duration-200">Cancel</Button>
+                  <AsyncButton onClick={() => handleAddChild()} className="w-full sm:w-auto h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white transition-all duration-200">Add Child</AsyncButton>
+                </DialogFooter>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

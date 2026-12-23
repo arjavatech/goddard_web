@@ -2,22 +2,23 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 
 type Audience = 'student' | 'employee';
-type Section = 'documents' | 'due' | 'review';
+type Section = 'documents' | 'due' | 'review' | 'expiry';
 
 export function DocumentSectionTabs({ audience, section }: { audience: Audience; section: Section }) {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const location = useLocation();
   const { studentDocsDue, studentDocsReview, employeeDocsDue, employeeDocsReview } = useNavCounts();
-  const basePath = `/${schoolSlug || 'goddard'}/admin/${audience === 'student' ? 'documents' : 'employee-documents'}`;
+  const basePath = `/${schoolSlug || 'goddard'}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
   const dueCount = audience === 'student' ? studentDocsDue : employeeDocsDue;
   const reviewCount = audience === 'student' ? studentDocsReview : employeeDocsReview;
   const tabs = [
     { key: 'documents' as const, label: 'Document Requests', description: 'Create and manage requests', path: basePath, count: 0 },
     { key: 'due' as const, label: 'Due Documents', description: 'Track outstanding uploads', path: `${basePath}/due`, count: dueCount },
     { key: 'review' as const, label: 'Review Submissions', description: 'Approve or request re-upload', path: `${basePath}/review`, count: reviewCount },
+    { key: 'expiry' as const, label: 'Expiry', description: 'Track and remind expiring documents', path: `${basePath}/expiry`, count: 0 },
   ];
 
-  const audienceLabel = audience === 'student' ? 'Student' : 'Employee';
+  const audienceLabel = audience === 'student' ? 'Student' : 'Teacher';
   return <nav aria-label={`${audienceLabel} document sections`} className="overflow-x-auto border-b border-slate-200 bg-transparent">
       <div className="flex min-w-max gap-6 sm:gap-9">
       {tabs.map(tab => {

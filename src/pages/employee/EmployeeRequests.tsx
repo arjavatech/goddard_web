@@ -121,7 +121,7 @@ export function EmployeeRequests() {
       // Load classrooms
       await fetchClassroomList(userData.schoolId);
 
-      const reqList = await RequestService.fetchRequests(userData.schoolId, 'employee', empId);
+      const reqList = await RequestService.fetchRequests(userData.schoolId, 'teacher', empId);
       setRequests(reqList);
     } catch (e) {
       showToast('error', 'Failed to load requests data. Please refresh.', 'Error Loading Data');
@@ -233,14 +233,14 @@ export function EmployeeRequests() {
     setSubmitting(true);
     try {
       const requesterName = userData
-        ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() || userData.email || 'Employee'
+        ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() || userData.email || 'teacher'
         : 'Sarah Jenkins';
 
       const requestPayload = {
         schoolId: userData?.schoolId || 'school-1',
         requesterId: employeeId,
         requesterName,
-        requesterRole: 'employee' as const,
+        requesterRole: 'teacher' as const,
         item: formData.item,
         quantity: formData.quantity,
         category: formData.category,
@@ -260,7 +260,7 @@ export function EmployeeRequests() {
       setIsModalOpen(false);
       setEditingRequest(null);
       // Reload list
-      const reqList = await RequestService.fetchRequests(userData?.schoolId || 'school-1', 'employee', employeeId);
+      const reqList = await RequestService.fetchRequests(userData?.schoolId || 'school-1', 'teacher', employeeId);
       setRequests(reqList);
     } catch (err) {
       showToast('error', 'Could not save request. Please try again.', 'Error Submitting Request');
