@@ -110,7 +110,9 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
   useEffect(() => { loadSlots(); }, [loadSlots]);
 
   // Detect existing booking from slot data (no need to pass as prop from detail page)
-  const currentBookingId = existingBookingId ?? slots.find(s => s.my_booking_id)?.my_booking_id;
+  const currentBookingId = existingBookingId
+    ?? slots.find(s => s.my_booking_id)?.my_booking_id
+    ?? slots.find(s => s.child_booking_id)?.child_booking_id;
 
   async function handleConfirm() {
     if (!selected || !childId) return;
