@@ -212,8 +212,11 @@ export function SlotGrid({ conferenceId, classroomId, classroomName, childId, ex
                     <span className={cn('text-sm font-semibold', isFull ? 'text-slate-400' : 'text-slate-900')}>
                       {timeLabel}
                     </span>
-                    {isAnyBooking && slot.booked_by_name && (
-                      <span className="text-[11px] text-slate-500">{slot.booked_by_name}</span>
+                    {isAnyBooking && slot.booked_child_name && (
+                      <span className="text-[11px] text-slate-500">{slot.booked_child_name}</span>
+                    )}
+                    {isChildBooking && slot.booked_by_name && (
+                      <span className="text-[11px] text-slate-400">Booked by: {slot.booked_by_name}</span>
                     )}
                     {isFull && bookedName && (
                       <span className="text-[11px] text-slate-500">{bookedName}</span>
@@ -607,7 +610,13 @@ export function ParentConferences() {
 
   function openEditBooking(group: BookingGroup) {
     const conf = conferences.find(c => c.id === group.conferenceId);
-    if (conf) setBookingModal({ conf });
+    if (!conf) return;
+    const first = group.bookings[0];
+    setBookingModal({
+      conf,
+      existingChildId: first?.child_id,
+      existingClassroomId: first?.classroom_id,
+    });
   }
 
   // Derived for current tab
