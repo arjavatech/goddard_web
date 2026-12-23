@@ -254,6 +254,7 @@ export async function fetchParentDetails(schoolId: string): Promise<{ activePare
         primaryParentEmail: child.primary_parent_email || child.primaryParentEmail || null,
         primaryParentFirstName: child.primary_parent_first_name || child.primaryParentFirstName || null,
         primaryParentLastName: child.primary_parent_last_name || child.primaryParentLastName || null,
+        secondaryParentId: child.secondary_parent_id || child.secondaryParentId || null,
         secondaryParentEmail: child.secondary_parent_email || child.secondaryParentEmail || null,
         secondaryParentFirstName: child.secondary_parent_first_name || child.secondaryParentFirstName || null,
         secondaryParentLastName: child.secondary_parent_last_name || child.secondaryParentLastName || null,
@@ -755,20 +756,38 @@ export async function addChild(schoolId: string, _enrollmentId: string, childDat
   gender: string;
   classroomId: string;
   parentId: string;
-}): Promise<void> {
-  await authedFetch({
-    method: 'POST',
-    url: '/enrollments/add-child',
-    body: {
-      school_id: schoolId,
-      child_first_name: childData.childFirstName,
-      child_last_name: childData.childLastName,
-      child_birth_date: childData.childDob,
-      gender: childData.gender,
-      class_id: childData.classroomId,
-      parent_id: childData.parentId
-    }
-  }, z.union([z.object({}), z.string()]));
+  secondaryParentId?: string;
+  secondaryParentEmail?: string;
+  secondaryParentFirstName?: string;
+  secondaryParentLastName?: string;
+  secondaryParentPhoneNumber?: string;
+  secondaryParentRelationType?: string;
+}): Promise<{ enrollmentId: string; secondaryParentId: string | null; secondaryParentAlreadyExisted?: boolean }> {
+  const body: Record<string, any> = {
+    school_id: schoolId,
+    child_first_name: childData.childFirstName,
+    child_last_name: childData.childLastName,
+    child_birth_date: childData.childDob || null,
+    gender: childData.gender,
+    class_id: childData.classroomId,
+    parent_id: childData.parentId,
+  };
+  if (childData.secondaryParentId) {
+    body.secondary_parent_id = childData.secondaryParentId;
+  } else if (childData.secondaryParentEmail) {
+    body.secondary_parent_email = childData.secondaryParentEmail;
+    body.secondary_parent_first_name = childData.secondaryParentFirstName || '';
+    body.secondary_parent_last_name = childData.secondaryParentLastName || '';
+    if (childData.secondaryParentPhoneNumber) body.secondary_parent_phone_number = childData.secondaryParentPhoneNumber;
+    if (childData.secondaryParentRelationType) body.secondary_parent_relation_type = childData.secondaryParentRelationType;
+  }
+  const raw = await authedFetch({ method: 'POST', url: '/enrollments/add-child', body }, z.any());
+  const d = (raw as any)?.data ?? raw;
+  return {
+    enrollmentId: d?.enrollment_id ?? '',
+    secondaryParentId: d?.secondary_parent_id ?? null,
+    secondaryParentAlreadyExisted: d?.secondary_parent_already_existed ?? undefined,
+  };
 }
 export async function createClassroom(schoolId: string, className: string): Promise<void> {
   await authedFetch({
