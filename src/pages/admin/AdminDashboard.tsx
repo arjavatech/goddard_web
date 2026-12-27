@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { School, FileText, Users, UserCheck, Plus, Mail, TrendingUp, CheckCircle, AlertCircle } from 'lucide-react';
+import { School, FileText, Users, UserCheck, Plus, Mail, TrendingUp, CheckCircle, AlertCircle, ClipboardList } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { AsyncButton } from '../../components/ui/async-button';
@@ -10,7 +10,8 @@ import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, 
 import { fetchDashboardMetrics, createFormTemplate, uploadFormTemplatePdf, inviteParent, fetchClassrooms, createClassroom, fetchParentDetails } from '../../services/api/admin';
 import { EmployeeService } from '../../services/api/employee';
 import { useToast } from '../../contexts/ToastContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { getMyTasks, type TaskItem } from '../../services/api/tasks';
 import { Input } from '@/components/ui/input';
 import { validateEmail } from '../../lib/emailValidation';
 import { InviteParentModal } from '../../components/admin/InviteParentModal';
@@ -35,8 +36,18 @@ type ProgressItem = {
   total: number;
 };
 
+const PRIORITY_BADGE: Record<string, string> = {
+  critical: 'bg-red-100 text-red-700',
+  high: 'bg-orange-100 text-orange-700',
+  medium: 'bg-yellow-100 text-yellow-700',
+  low: 'bg-slate-100 text-slate-500',
+  none: 'bg-slate-50 text-slate-400',
+};
+
 export function AdminDashboard() {
+  const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [myTasks, setMyTasks] = useState<TaskItem[]>([]);
   const [enrollmentProgress, setEnrollmentProgress] = useState<ProgressItem[]>([]);
   const [isAnimated, setIsAnimated] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +133,13 @@ export function AdminDashboard() {
   useEffect(() => {
     loadDashboardData(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const sid = localStorage.getItem('schoolId');
+    getMyTasks(sid ?? undefined)
+      .then(tasks => setMyTasks(tasks.slice(0, 5)))
+      .catch(() => null);
   }, []);
 
   useEffect(() => {
@@ -846,6 +864,49 @@ export function AdminDashboard() {
             </div>
           </div>
         </div>
+
+        {/* My Tasks */}
+        {myTasks.length > 0 && (
+          <div className="glass-card p-4 sm:p-6 border border-slate-100 animate-fade-in-up" style={{ animationDelay: '150ms' }}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-[#EFF5FB] text-[#0F2D52] border border-blue-100">
+                  <ClipboardList className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm font-bold text-[#0F2D52]">My Tasks</h3>
+              </div>
+              <a
+                href={`/${schoolSlug}/admin/tasks`}
+                className="text-xs font-semibold text-[#0F2D52] hover:text-[#0F2D52]/70 transition-colors"
+              >
+                View all →
+              </a>
+            </div>
+            <div className="space-y-2">
+              {myTasks.map(task => {
+                const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'done';
+                return (
+                  <div
+                    key={task.id}
+                    onClick={() => navigate(`/${schoolSlug}/admin/tasks/${task.projectId}?task=${task.id}`)}
+                    className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 cursor-pointer transition-all"
+                  >
+                    <span className="text-xs text-slate-400 font-mono flex-shrink-0">#{task.taskNumber}</span>
+                    <span className="text-sm font-medium text-slate-700 flex-1 truncate">{task.title}</span>
+                    <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md flex-shrink-0 ${PRIORITY_BADGE[task.priority] ?? 'bg-slate-100 text-slate-500'}`}>
+                      {task.priority}
+                    </span>
+                    {task.dueDate && (
+                      <span className={`text-xs flex-shrink-0 ${isOverdue ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
+                        {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Existing Modals and Dialogs */}
         {/* Invite Employee Dialog */}

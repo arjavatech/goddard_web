@@ -12,6 +12,7 @@ export type SchoolFeatures = {
   driveEnabled: boolean;
   offerLetterEnabled: boolean;
   vendorManagementEnabled: boolean;
+  taskManagementEnabled: boolean;
 };
 
 export type SchoolData = {
@@ -80,6 +81,7 @@ const schoolDataSchema = z.object({
   offer_letter_fillout_form_id: z.string().nullable().optional(),
   vendor_management_enabled: z.boolean().optional(),
   vendor_offer_letter_fillout_form_id: z.string().nullable().optional(),
+  task_management_enabled: z.boolean().optional(),
 }).passthrough();
 
 const userContextSchema = z.object({
@@ -151,6 +153,7 @@ export async function fetchUserContext(): Promise<UserContext> {
           driveEnabled: data.school_data.drive_enabled ?? false,
           offerLetterEnabled: data.school_data.offer_letter_enabled ?? false,
           vendorManagementEnabled: data.school_data.vendor_management_enabled ?? false,
+          taskManagementEnabled: data.school_data.task_management_enabled ?? false,
         },
         offerLetterFilloutFormId: data.school_data.offer_letter_fillout_form_id ?? undefined,
         vendorOfferLetterFilloutFormId: data.school_data.vendor_offer_letter_fillout_form_id ?? undefined,

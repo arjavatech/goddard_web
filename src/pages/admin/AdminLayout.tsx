@@ -3,7 +3,7 @@ import {
   Home, School, FileText, Users, LogOut, GraduationCap, Menu, X,
   Calendar, Phone, Mail, Globe, BookOpen, ChevronDown,
   LayoutDashboard, Download, CheckCircle, Clock, AlertTriangle,
-  Eye, ShieldCheck, Settings, UserCog, Shield, ShoppingBag, PieChart, SlidersHorizontal, Link2, BarChart2, ClipboardList, CalendarDays, HardDrive
+  Eye, ShieldCheck, Settings, UserCog, Shield, ShoppingBag, PieChart, SlidersHorizontal, Link2, BarChart2, ClipboardList, CalendarDays, HardDrive, LayoutList
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -368,6 +368,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       label: '',
       items: [
         { icon: <HardDrive className="w-[18px] h-[18px]" />, label: 'Drive', path: `${schoolPrefix}/admin/drive` },
+      ],
+    }] : []),
+
+    // ── Tasks ─────────────────────────────────────────────────────────────────
+    ...(schoolFeatures.taskManagementEnabled ? [{
+      label: '',
+      items: [
+        { icon: <LayoutList className="w-[18px] h-[18px]" />, label: 'Tasks', path: `${schoolPrefix}/admin/tasks` },
       ],
     }] : []),
 

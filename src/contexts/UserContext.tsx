@@ -13,6 +13,7 @@ const disabledSchoolFeatures: SchoolFeatures = {
   driveEnabled: false,
   offerLetterEnabled: false,
   vendorManagementEnabled: false,
+  taskManagementEnabled: false,
 };
 
 interface UserContextValue {
