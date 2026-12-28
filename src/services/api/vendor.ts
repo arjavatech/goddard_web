@@ -15,6 +15,7 @@ export type Vendor = {
   schoolId: string;
   status: 'active' | 'inactive';
   isVerified?: boolean;
+  profilePicUrl?: string | null;
 };
 
 export type VendorFormTemplate = {
@@ -84,6 +85,7 @@ function mapVendor(raw: any): Vendor {
     schoolId: raw.school_id ?? '',
     status: raw.is_active !== false ? 'active' : 'inactive',
     isVerified: raw.is_verified ?? undefined,
+    profilePicUrl: raw.profile_pic_url ?? null,
   };
 }
 

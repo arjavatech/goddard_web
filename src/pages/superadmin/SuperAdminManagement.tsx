@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
+import React, { useRef, useState, useMemo } from 'react';
+import { UserAvatar } from '../../components/ui/UserAvatar';
+import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { usePageSize } from '../../hooks/usePageSize';
@@ -85,6 +86,9 @@ export function SuperAdminManagement() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<SuperAdminUser[]>([]);
+  const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
+  const [uploadingPic, setUploadingPic] = useState(false);
+  const picFileInputRef = useRef<HTMLInputElement>(null);
 
   const [viewMode, setViewMode] = useState<'card' | 'table'>(
     () => (localStorage.getItem('superAdminMgmtViewMode') as 'card' | 'table') || 'table'
@@ -235,8 +239,40 @@ export function SuperAdminManagement() {
     setAdminLastName(admin.last_name);
     setAdminEmail(admin.email);
     setAdminPhone('');
+    setLocalPicUrl(admin.profile_pic_url ?? null);
     setEmailError('');
     setIsEditDialogOpen(true);
+  };
+
+  const handleSAPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!selectedAdmin || !e.target.files?.[0]) return;
+    const file = e.target.files[0];
+    setUploadingPic(true);
+    try {
+      const url = await uploadProfilePictureForUser(file, selectedAdmin.id);
+      await saveProfilePicUrlForUser(selectedAdmin.id, url);
+      setLocalPicUrl(url);
+      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: url } : a));
+    } catch {
+      showToast('error', 'Failed to upload photo');
+    } finally {
+      setUploadingPic(false);
+      if (picFileInputRef.current) picFileInputRef.current.value = '';
+    }
+  };
+
+  const handleSAPicDelete = async () => {
+    if (!selectedAdmin) return;
+    setUploadingPic(true);
+    try {
+      await saveProfilePicUrlForUser(selectedAdmin.id, null);
+      setLocalPicUrl(null);
+      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: null } : a));
+    } catch {
+      showToast('error', 'Failed to remove photo');
+    } finally {
+      setUploadingPic(false);
+    }
   };
 
   const handleUpdateAdmin = async () => {
@@ -485,13 +521,12 @@ export function SuperAdminManagement() {
               totalItems={sortedAdmins.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedAdmins.map((admin) => {
-                const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
                 return (
                   <Card key={admin.id} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between mb-3 gap-2">
                         <div className="flex items-center space-x-3 min-w-0 flex-1">
-                          <AvatarInitials initials={initials} className="bg-[#01478d] text-white font-semibold w-9 h-9 rounded-full flex-shrink-0" />
+                          <UserAvatar name={`${admin.first_name} ${admin.last_name}`} profilePicUrl={admin.profile_pic_url ?? null} size="sm" className="flex-shrink-0" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <span className="text-sm font-bold text-slate-800 block truncate">
@@ -571,12 +606,11 @@ export function SuperAdminManagement() {
                 { header: 'Actions', className: 'w-1/5' },
               ]}
               rows={paginatedAdmins.map((admin) => {
-                const initials = `${admin.first_name?.[0] || ''}${admin.last_name?.[0] || ''}`.toUpperCase();
                 return (
                   <tr key={admin.id} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors duration-150">
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
-                        <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
+                        <UserAvatar name={`${admin.first_name} ${admin.last_name}`} profilePicUrl={admin.profile_pic_url ?? null} size="sm" className="flex-shrink-0" />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-bold text-slate-900 block truncate">
@@ -720,6 +754,21 @@ export function SuperAdminManagement() {
               <p className="text-xs text-slate-500 font-medium">Update the name or contact information for this super administrator.</p>
             </DialogHeader>
             <div className="space-y-4 py-2">
+              <div className="flex flex-col items-center gap-2">
+                <UserAvatar
+                  name={`${adminFirstName} ${adminLastName}`}
+                  profilePicUrl={localPicUrl}
+                  size="lg"
+                  onUploadClick={() => picFileInputRef.current?.click()}
+                />
+                {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
+                {localPicUrl && !uploadingPic && (
+                  <button type="button" onClick={handleSAPicDelete} className="text-xs text-red-500 hover:underline">
+                    Remove photo
+                  </button>
+                )}
+                <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleSAPicChange} />
+              </div>
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>
                 <Input
@@ -789,10 +838,7 @@ export function SuperAdminManagement() {
             {selectedAdmin && (
               <div className="space-y-5 py-2">
                 <div className="flex items-center space-x-4 p-3 bg-slate-50/50 border border-slate-100 rounded-xl">
-                  <AvatarInitials
-                    initials={`${selectedAdmin.first_name?.[0] || ''}${selectedAdmin.last_name?.[0] || ''}`.toUpperCase()}
-                    size="lg"
-                  />
+                  <UserAvatar name={`${selectedAdmin.first_name} ${selectedAdmin.last_name}`} profilePicUrl={selectedAdmin.profile_pic_url ?? null} size="lg" />
                   <div className="min-w-0">
                     <h3 className="text-base font-bold text-slate-900 truncate">
                       {selectedAdmin.first_name} {selectedAdmin.last_name}

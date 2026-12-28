@@ -20,9 +20,10 @@ interface Props {
   onTaskClick: (task: TaskItem) => void;
   onAddTask: () => void;
   labelColorMap?: Record<string, string>;
+  membersMap?: Record<string, string | null>;
 }
 
-export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColorMap }: Props) {
+export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColorMap, membersMap }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const label = COLUMN_LABELS[status] ?? status;
 
@@ -52,7 +53,7 @@ export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColor
       >
         <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map(task => (
-            <TaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} labelColorMap={labelColorMap} />
+            <TaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} labelColorMap={labelColorMap} assigneePicUrl={membersMap?.[task.assignedTo ?? ''] ?? null} />
           ))}
         </SortableContext>
       </div>

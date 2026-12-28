@@ -31,6 +31,7 @@ export type ParentDetail = {
   phoneNumber?: string | null;
   address?: string | null;
   relationType?: string | null;
+  profilePicUrl?: string | null;
   additional_first_name?: string;
   additional_last_name?: string;
   additional_email?: string;
@@ -242,6 +243,7 @@ export async function fetchParentDetails(schoolId: string): Promise<{ activePare
       phoneNumber: item.parent_phone_number || item.phoneNumber || null,
       address: item.parent_address || item.address || null,
       relationType: item.parent_relation_type || item.relationType || null,
+      profilePicUrl: item.profile_pic_url ?? null,
       children: (item.children || []).map((child: any) => ({
         childId: child.child_id || child.childId || '',
         childFullName: child.child_full_name || child.childFullName || `${child.firstName || ''} ${child.lastName || ''}`.trim(),
@@ -1191,6 +1193,7 @@ export type AdminUser = {
   address?: string | null;
   employee_type?: string | null;
   joined_on?: string | null;
+  profile_pic_url?: string | null;
 };
 
 export async function fetchAdminUsers(schoolId: string): Promise<AdminUser[]> {
@@ -1219,6 +1222,7 @@ export async function fetchAdminUsers(schoolId: string): Promise<AdminUser[]> {
         address: z.string().nullable().optional(),
         employee_type: z.string().nullable().optional(),
         joined_on: z.string().nullable().optional(),
+        profile_pic_url: z.string().nullable().optional(),
       }))
     }));
 
@@ -1597,6 +1601,7 @@ export type SuperAdminUser = {
   last_name: string;
   role: string;
   is_verified: boolean;
+  profile_pic_url?: string | null;
 };
 
 export async function fetchSuperAdminUsers(): Promise<SuperAdminUser[]> {
@@ -1613,7 +1618,8 @@ export async function fetchSuperAdminUsers(): Promise<SuperAdminUser[]> {
         first_name: z.string(),
         last_name: z.string(),
         role: z.string(),
-        is_verified: z.boolean()
+        is_verified: z.boolean(),
+        profile_pic_url: z.string().nullable().optional(),
       }))
     }));
     return data.data;

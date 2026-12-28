@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -11,7 +11,8 @@ import { fetchSuperAdmins, inviteSuperAdmin, updateSuperAdmin, deleteSuperAdmin,
 import { Shield, Search, Plus, Edit, Trash2, RefreshCw, Users, UserCheck, Clock, MoreHorizontal, Filter, X, LayoutGrid, List } from 'lucide-react';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
+import { UserAvatar } from '../../components/ui/UserAvatar';
+import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
 import { MobileCardList } from '../../components/ui/mobile-card-list';
@@ -56,6 +57,9 @@ export function SchoolSuperAdminManagement() {
   const [emailError, setEmailError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
+  const [uploadingPic, setUploadingPic] = useState(false);
+  const picFileInputRef = useRef<HTMLInputElement>(null);
 
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
@@ -96,7 +100,39 @@ export function SchoolSuperAdminManagement() {
     setFirstName(item.first_name);
     setLastName(item.last_name);
     setPhone(item.phone_number || '');
+    setLocalPicUrl(item.profile_pic_url ?? null);
     setIsEditOpen(true);
+  };
+
+  const handleSAPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!selected || !e.target.files?.[0]) return;
+    const file = e.target.files[0];
+    setUploadingPic(true);
+    try {
+      const url = await uploadProfilePictureForUser(file, selected.id);
+      await saveProfilePicUrlForUser(selected.id, url);
+      setLocalPicUrl(url);
+      setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: url } : a));
+    } catch {
+      showToast('error', 'Failed to upload photo');
+    } finally {
+      setUploadingPic(false);
+      if (picFileInputRef.current) picFileInputRef.current.value = '';
+    }
+  };
+
+  const handleSAPicDelete = async () => {
+    if (!selected) return;
+    setUploadingPic(true);
+    try {
+      await saveProfilePicUrlForUser(selected.id, null);
+      setLocalPicUrl(null);
+      setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: null } : a));
+    } catch {
+      showToast('error', 'Failed to remove photo');
+    } finally {
+      setUploadingPic(false);
+    }
   };
   const openDelete = (item: SuperAdminUser) => { setSelected(item); setIsDeleteOpen(true); };
 
@@ -376,13 +412,12 @@ export function SchoolSuperAdminManagement() {
               totalItems={sorted.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginated.map(item => {
-                const initials = `${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase();
                 return (
                   <Card key={item.id} onClick={() => navigate(`/${schoolSubdomain}/admin/superadmin-management/${item.id}`, { state: { owner: item } })} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between cursor-pointer">
                     <div>
                       <div className="flex items-start justify-between mb-3 gap-2">
                         <div className="flex items-center space-x-3 min-w-0 flex-1">
-                          <AvatarInitials initials={initials} className="bg-[#01478d] text-white font-semibold w-9 h-9 rounded-full flex-shrink-0" />
+                          <UserAvatar name={`${item.first_name} ${item.last_name}`} profilePicUrl={item.profile_pic_url ?? null} size="sm" className="flex-shrink-0" />
                           <div className="min-w-0 flex-1">
                             <span className="text-sm font-bold text-slate-800 block truncate">{item.first_name} {item.last_name}</span>
                             <p className="text-xs text-slate-400 font-semibold mt-0.5 break-all">{item.email}</p>
@@ -424,12 +459,11 @@ export function SchoolSuperAdminManagement() {
                 ...(isSuperAdmin ? [{ header: 'Actions', className: 'w-[160px] text-right' }] : []),
               ]}
               rows={paginated.map(item => {
-                const initials = `${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase();
                 return (
                   <tr key={item.id} onClick={() => navigate(`/${schoolSubdomain}/admin/superadmin-management/${item.id}`, { state: { owner: item } })} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors duration-150 cursor-pointer">
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
-                        <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
+                        <UserAvatar name={`${item.first_name} ${item.last_name}`} profilePicUrl={item.profile_pic_url ?? null} size="sm" className="flex-shrink-0" />
                         <span className="text-sm font-bold text-slate-900 truncate">{item.first_name} {item.last_name}</span>
                       </div>
                     </td>
@@ -508,6 +542,21 @@ export function SchoolSuperAdminManagement() {
             <DialogTitle className="text-lg font-bold text-slate-900">Edit Super Admin Details</DialogTitle>
             <p className="text-xs text-slate-500 font-medium">Update the name or contact information for this super admin.</p>
           </DialogHeader>
+          <div className="flex flex-col items-center gap-2 mb-4">
+            <UserAvatar
+              name={`${firstName} ${lastName}`}
+              profilePicUrl={localPicUrl}
+              size="lg"
+              onUploadClick={() => picFileInputRef.current?.click()}
+            />
+            {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
+            {localPicUrl && !uploadingPic && (
+              <button type="button" onClick={handleSAPicDelete} className="text-xs text-red-500 hover:underline">
+                Remove photo
+              </button>
+            )}
+            <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleSAPicChange} />
+          </div>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>

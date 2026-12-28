@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { UserAvatar } from '../../components/ui/UserAvatar';
+import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { usePageSize } from '../../hooks/usePageSize';
@@ -60,6 +61,9 @@ export function VendorManagement() {
 
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
+  const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
+  const [uploadingPic, setUploadingPic] = useState(false);
+  const picFileInputRef = useRef<HTMLInputElement>(null);
   const [isInviting, setIsInviting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -129,10 +133,41 @@ export function VendorManagement() {
 
   const handleEditVendor = (v: Vendor) => {
     setSelectedVendor(v);
+    setLocalPicUrl(v.profilePicUrl ?? null);
     setVFirstName(v.firstName); setVLastName(v.lastName); setVEmail(v.email);
     setVPhone(v.phone || ''); setVAddress(v.address); setVType(v.vendorType); setVJoinedOn(v.joinedOn);
     setEmailError(''); setPhoneError('');
     setIsEditDialogOpen(true);
+  };
+
+  const handleVendorPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedVendor) return;
+    setUploadingPic(true);
+    try {
+      const url = await uploadProfilePictureForUser(file, selectedVendor.userId);
+      await saveProfilePicUrlForUser(selectedVendor.userId, url);
+      setLocalPicUrl(url);
+      setVendors(vendors.map(v => v.id === selectedVendor.id ? { ...v, profilePicUrl: url } : v));
+      showToast('success', 'Profile picture updated');
+    } catch {
+      showToast('error', 'Failed to upload photo');
+    } finally {
+      setUploadingPic(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleVendorPicDelete = async () => {
+    if (!selectedVendor) return;
+    try {
+      await saveProfilePicUrlForUser(selectedVendor.userId, null);
+      setLocalPicUrl(null);
+      setVendors(vendors.map(v => v.id === selectedVendor.id ? { ...v, profilePicUrl: null } : v));
+      showToast('success', 'Profile picture removed');
+    } catch {
+      showToast('error', 'Failed to remove photo');
+    }
   };
 
   const handleUpdateVendor = async () => {
@@ -264,13 +299,12 @@ export function VendorManagement() {
             totalItems={sortedVendors.length}
             gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
             cards={paginatedVendors.map(v => {
-              const initials = `${v.firstName?.[0] || ''}${v.lastName?.[0] || ''}`.toUpperCase();
               return (
                 <Card key={v.id} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between">
                   <div>
                     <div className="flex items-start justify-between mb-3 gap-2">
                       <div className="flex items-center space-x-3 min-w-0 flex-1">
-                        <AvatarInitials initials={initials} className="bg-[#01478d] text-white font-semibold w-9 h-9 rounded-full flex-shrink-0" />
+                        <UserAvatar name={`${v.firstName} ${v.lastName}`} profilePicUrl={v.profilePicUrl} size="sm" className="flex-shrink-0" />
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-bold text-slate-800 block truncate cursor-pointer hover:text-[#0F2D52] hover:underline" onClick={() => navigate(`/${schoolSubdomain}/admin/vendors/${v.id}`)}>
                             {v.firstName} {v.lastName}
@@ -323,12 +357,11 @@ export function VendorManagement() {
               { header: 'Actions', className: 'w-[200px] text-center' },
             ]}
             rows={paginatedVendors.map(v => {
-              const initials = `${v.firstName?.[0] || ''}${v.lastName?.[0] || ''}`.toUpperCase();
               return (
                 <tr key={v.id} className="border-b border-slate-50 hover:bg-[#F8FAFC]">
                   <td className="py-4 px-4 cursor-pointer" onClick={() => navigate(`/${schoolSubdomain}/admin/vendors/${v.id}`)}>
                     <div className="flex items-center gap-3">
-                      <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
+                      <UserAvatar name={`${v.firstName} ${v.lastName}`} profilePicUrl={v.profilePicUrl} size="sm" />
                       <div className="min-w-0">
                         <span className="text-sm font-bold text-slate-900 block truncate">{v.firstName} {v.lastName}</span>
                         <div className="text-xs text-slate-400 font-semibold block mt-0.5 truncate">{v.email}</div>
@@ -403,6 +436,14 @@ export function VendorManagement() {
             <DialogTitle className="text-lg font-bold text-slate-900">Edit Vendor</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div className="flex flex-col items-center gap-2">
+              <UserAvatar name={`${vFirstName} ${vLastName}`} profilePicUrl={localPicUrl} size="lg" onUploadClick={() => picFileInputRef.current?.click()} />
+              {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
+              {localPicUrl && !uploadingPic && (
+                <button onClick={handleVendorPicDelete} className="text-xs text-red-500 hover:text-red-700 underline">Remove photo</button>
+              )}
+              <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleVendorPicChange} />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label><Input value={vFirstName} onChange={e => setVFirstName(e.target.value)} className="w-full h-10 rounded-xl" /></div>
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">Last Name *</label><Input value={vLastName} onChange={e => setVLastName(e.target.value)} className="w-full h-10 rounded-xl" /></div>

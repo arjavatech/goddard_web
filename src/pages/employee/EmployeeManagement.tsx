@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { UserAvatar } from '../../components/ui/UserAvatar';
+import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { usePagination } from '../../hooks/usePagination';
@@ -92,6 +93,9 @@ export function EmployeeManagement() {
 
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
+  const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
+  const [uploadingPic, setUploadingPic] = useState(false);
+  const picFileInputRef = useRef<HTMLInputElement>(null);
   const [isInviting, setIsInviting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -310,6 +314,7 @@ export function EmployeeManagement() {
 
   const handleEditEmployee = (emp: Employee) => {
     setSelectedEmployee(emp);
+    setLocalPicUrl(emp.profilePicUrl ?? null);
     setEmpFirstName(emp.firstName);
     setEmpLastName(emp.lastName);
     setEmpEmail(emp.email);
@@ -321,6 +326,36 @@ export function EmployeeManagement() {
     setEmailError('');
     setPhoneError('');
     setIsEditDialogOpen(true);
+  };
+
+  const handleEmpPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedEmployee) return;
+    setUploadingPic(true);
+    try {
+      const url = await uploadProfilePictureForUser(file, selectedEmployee.userId);
+      await saveProfilePicUrlForUser(selectedEmployee.userId, url);
+      setLocalPicUrl(url);
+      setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: url } : emp));
+      showToast('success', 'Profile picture updated');
+    } catch {
+      showToast('error', 'Failed to upload photo');
+    } finally {
+      setUploadingPic(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleEmpPicDelete = async () => {
+    if (!selectedEmployee) return;
+    try {
+      await saveProfilePicUrlForUser(selectedEmployee.userId, null);
+      setLocalPicUrl(null);
+      setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: null } : emp));
+      showToast('success', 'Profile picture removed');
+    } catch {
+      showToast('error', 'Failed to remove photo');
+    }
   };
 
   const handleUpdateEmployee = async () => {
@@ -650,13 +685,12 @@ export function EmployeeManagement() {
               totalItems={sortedEmployees.length}
               gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               cards={paginatedEmployees.map((emp) => {
-                const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
                 return (
                   <Card key={emp.id} className="p-5 border border-slate-100 rounded-2xl bg-white shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between mb-3 gap-2">
                         <div className="flex items-center space-x-3 min-w-0 flex-1">
-                          <AvatarInitials initials={initials} className="bg-[#01478d] text-white font-semibold w-9 h-9 rounded-full flex-shrink-0" />
+                          <UserAvatar name={`${emp.firstName} ${emp.lastName}`} profilePicUrl={emp.profilePicUrl} size="sm" className="flex-shrink-0" />
                           <div className="min-w-0 flex-1">
                             <span className="text-sm font-bold text-slate-800 block truncate cursor-pointer hover:text-[#0F2D52] hover:underline" onClick={() => handleViewEmployee(emp)}>
                               {emp.firstName} {emp.lastName}
@@ -754,12 +788,11 @@ export function EmployeeManagement() {
                 { header: 'Actions', className: 'w-[200px] text-center' },
               ]}
               rows={paginatedEmployees.map((emp) => {
-                const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
                 return (
                   <tr key={emp.id} className="border-b border-slate-50 hover:bg-[#F8FAFC]">
                     <td className="py-4 px-4 cursor-pointer" onClick={() => handleViewEmployee(emp)}>
                       <div className="flex items-center gap-3">
-                        <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
+                        <UserAvatar name={`${emp.firstName} ${emp.lastName}`} profilePicUrl={emp.profilePicUrl} size="sm" />
                         <div className="min-w-0">
                           <span className="text-sm font-bold text-slate-900 block truncate">{emp.firstName} {emp.lastName}</span>
                           <div className="whitespace-nowrap text-xs text-slate-400 font-semibold block mt-0.5">{emp.email}</div>
@@ -902,6 +935,14 @@ export function EmployeeManagement() {
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+                    <div className="flex flex-col items-center gap-2">
+                      <UserAvatar name={`${empFirstName} ${empLastName}`} profilePicUrl={localPicUrl} size="lg" onUploadClick={() => picFileInputRef.current?.click()} />
+                      {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
+                      {localPicUrl && !uploadingPic && (
+                        <button onClick={handleEmpPicDelete} className="text-xs text-red-500 hover:text-red-700 underline">Remove photo</button>
+                      )}
+                      <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleEmpPicChange} />
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>

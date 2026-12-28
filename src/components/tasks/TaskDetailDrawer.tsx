@@ -12,7 +12,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { LabelChip } from './LabelChip';
-import { avatarColor, initials } from './TaskCard';
+import { UserAvatar } from '../ui/UserAvatar';
 
 type ChecklistItem = { id: string; title: string; done: boolean; order: number };
 
@@ -403,9 +403,7 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                     >
                       {draftAssigneeName ? (
                         <>
-                          <span className={cn('w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0', avatarColor(draftAssigneeName))}>
-                            {initials(draftAssigneeName)}
-                          </span>
+                          <UserAvatar name={draftAssigneeName} profilePicUrl={draftAssigneeMember?.profilePicUrl ?? null} size="xs" />
                           <span className="flex-1 text-slate-700">{draftAssigneeName}</span>
                         </>
                       ) : (
@@ -447,9 +445,7 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                                   onClick={() => { setDraft(d => ({ ...d!, assignedTo: m.userId })); setShowAssigneePicker(false); setAssigneeSearch(''); }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-slate-50 text-left"
                                 >
-                                  <span className={cn('w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0', avatarColor(name))}>
-                                    {initials(name)}
-                                  </span>
+                                  <UserAvatar name={name} profilePicUrl={m.profilePicUrl ?? null} size="xs" />
                                   <span className={cn('flex-1', isSelected ? 'font-semibold text-slate-900' : 'text-slate-700')}>{name}</span>
                                   {isSelected && <Check className="w-3.5 h-3.5 text-[#0F2D52]" />}
                                 </button>

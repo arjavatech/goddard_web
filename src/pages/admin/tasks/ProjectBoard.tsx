@@ -20,7 +20,8 @@ import {
 import { useToast } from '../../../contexts/ToastContext';
 import { useUserContext } from '../../../contexts/UserContext';
 import { KanbanColumn } from '../../../components/tasks/KanbanColumn';
-import { TaskCard, avatarColor, initials } from '../../../components/tasks/TaskCard';
+import { TaskCard } from '../../../components/tasks/TaskCard';
+import { UserAvatar } from '../../../components/ui/UserAvatar';
 import { TaskDetailDrawer } from '../../../components/tasks/TaskDetailDrawer';
 import { CreateTaskModal } from '../../../components/tasks/CreateTaskModal';
 import { ProjectMembersModal } from '../../../components/tasks/ProjectMembersModal';
@@ -89,17 +90,25 @@ export function ProjectBoard() {
       .catch(() => null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const membersMap = useMemo<Record<string, string | null>>(() => {
+    const map: Record<string, string | null> = {};
+    for (const m of project?.members ?? []) {
+      map[m.userId] = m.profilePicUrl ?? null;
+    }
+    return map;
+  }, [project?.members]);
+
   const taskAssignees = useMemo(() => {
     const seen = new Set<string>();
-    const result: { id: string; name: string }[] = [];
+    const result: { id: string; name: string; picUrl: string | null }[] = [];
     for (const t of tasks) {
       if (t.assignedTo && t.assignedToName && !seen.has(t.assignedTo)) {
         seen.add(t.assignedTo);
-        result.push({ id: t.assignedTo, name: t.assignedToName });
+        result.push({ id: t.assignedTo, name: t.assignedToName, picUrl: membersMap[t.assignedTo] ?? null });
       }
     }
     return result;
-  }, [tasks]);
+  }, [tasks, membersMap]);
 
   const getColumnTasks = useCallback((status: string) =>
     tasks
@@ -336,13 +345,12 @@ export function ProjectBoard() {
                     key={a.id}
                     onClick={() => setFilterAssignee(selected ? null : a.id)}
                     className={cn(
-                      'w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-bold transition-all ring-offset-1',
-                      avatarColor(a.name),
-                      selected ? 'ring-2 ring-[#0F2D52] opacity-100' : 'opacity-60 hover:opacity-100'
+                      'rounded-full transition-all ring-offset-1',
+                      selected ? 'ring-2 ring-[#0F2D52]' : 'hover:ring-2 hover:ring-slate-300'
                     )}
                     title={a.name}
                   >
-                    {initials(a.name)}
+                    <UserAvatar name={a.name} profilePicUrl={a.picUrl} size="xs" />
                   </button>
                 );
               })}
@@ -370,6 +378,7 @@ export function ProjectBoard() {
                   onTaskClick={task => handleTaskClick(task.id)}
                   onAddTask={() => setCreateModalStatus(status)}
                   labelColorMap={labelColorMap}
+                  membersMap={membersMap}
                 />
               ))}
             </div>

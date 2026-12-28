@@ -9,6 +9,7 @@ export type SuperAdminUser = {
   is_verified: boolean;
   school_id: string;
   phone_number?: string | null;
+  profile_pic_url?: string | null;
 };
 
 export type SuperAdminInfo = {
@@ -34,7 +35,8 @@ export async function fetchSuperAdmins(schoolId: string): Promise<{ owners: Supe
       role: z.string(),
       is_verified: z.boolean(),
       school_id: z.string(),
-      phone_number: z.string().nullable().optional()
+      phone_number: z.string().nullable().optional(),
+      profile_pic_url: z.string().nullable().optional(),
     })),
     super_admin: z.object({
       id: z.string(),

@@ -4,6 +4,7 @@ import { Calendar, Paperclip, CheckSquare, Star, BookMarked, HelpCircle, Setting
 import { cn } from '../../lib/utils';
 import type { TaskItem } from '../../services/api/tasks';
 import { LabelChip } from './LabelChip';
+import { UserAvatar } from '../ui/UserAvatar';
 
 const TYPE_CONFIG: Record<string, { Icon: React.ElementType; color: string; bg: string; border: string }> = {
   task:          { Icon: CheckSquare,   color: 'text-blue-500',    bg: 'bg-blue-50',    border: 'border-blue-100' },
@@ -64,9 +65,10 @@ interface Props {
   onClick: () => void;
   labelColorMap?: Record<string, string>;
   showStatus?: boolean;
+  assigneePicUrl?: string | null;
 }
 
-export function TaskCard({ task, onClick, labelColorMap, showStatus }: Props) {
+export function TaskCard({ task, onClick, labelColorMap, showStatus, assigneePicUrl }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
 
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -152,12 +154,7 @@ export function TaskCard({ task, onClick, labelColorMap, showStatus }: Props) {
         <div className="ml-auto flex items-center gap-1.5 flex-shrink-0">
           <PriorityIcon className={cn('w-3.5 h-3.5', priorityConf.color)} />
           {task.assignedToName ? (
-            <span
-              className={cn('w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold', avatarColor(task.assignedToName))}
-              title={task.assignedToName}
-            >
-              {initials(task.assignedToName)}
-            </span>
+            <UserAvatar name={task.assignedToName} profilePicUrl={assigneePicUrl ?? null} size="xs" />
           ) : (
             <span
               className="w-6 h-6 rounded-full border-2 border-dashed border-slate-200 flex items-center justify-center"
