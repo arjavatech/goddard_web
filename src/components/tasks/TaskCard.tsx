@@ -45,13 +45,28 @@ export function initials(name: string): string {
 
 type ChecklistItem = { done: boolean };
 
+const STATUS_BADGE: Record<string, string> = {
+  backlog:     'bg-slate-100 text-slate-500',
+  todo:        'bg-sky-100 text-sky-600',
+  in_progress: 'bg-amber-100 text-amber-600',
+  in_review:   'bg-violet-100 text-violet-600',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  backlog: 'Backlog',
+  todo: 'To Do',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+};
+
 interface Props {
   task: TaskItem;
   onClick: () => void;
   labelColorMap?: Record<string, string>;
+  showStatus?: boolean;
 }
 
-export function TaskCard({ task, onClick, labelColorMap }: Props) {
+export function TaskCard({ task, onClick, labelColorMap, showStatus }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
 
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -123,6 +138,13 @@ export function TaskCard({ task, onClick, labelColorMap }: Props) {
           <span className={cn('flex items-center gap-0.5', isOverdue ? 'text-red-500 font-medium' : '')}>
             <Calendar className="w-3 h-3" />
             {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </span>
+        )}
+
+        {/* Status badge (users view) */}
+        {showStatus && STATUS_LABEL[task.status] && (
+          <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none flex-shrink-0', STATUS_BADGE[task.status])}>
+            {STATUS_LABEL[task.status]}
           </span>
         )}
 

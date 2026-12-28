@@ -27,6 +27,7 @@ import { ProjectMembersModal } from '../../../components/tasks/ProjectMembersMod
 import { ProjectListView } from './ProjectListView';
 import { ProjectCalendarView } from './ProjectCalendarView';
 import { ProjectTimelineView } from './ProjectTimelineView';
+import { ProjectUsersView } from './ProjectUsersView';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
 
@@ -43,7 +44,7 @@ export function ProjectBoard() {
   const canManageMembers = role === 'admin' || role === 'superadmin';
   const portal = location.pathname.includes('/vendor/') ? 'vendor' : 'teacher';
 
-  const view = (searchParams.get('view') ?? 'board') as 'board' | 'list' | 'calendar' | 'timeline';
+  const view = (searchParams.get('view') ?? 'board') as 'board' | 'list' | 'calendar' | 'timeline' | 'users';
   const selectedTaskId = searchParams.get('task');
 
   const [project, setProject] = useState<TaskProjectDetail | null>(null);
@@ -258,6 +259,7 @@ export function ProjectBoard() {
     { key: 'list',     label: 'List',     Icon: LayoutList },
     { key: 'calendar', label: 'Calendar', Icon: Calendar },
     { key: 'timeline', label: 'Timeline', Icon: GanttChart },
+    { key: 'users',    label: 'Users',    Icon: Users },
   ] as const;
 
   return (
@@ -399,6 +401,18 @@ export function ProjectBoard() {
       {view === 'timeline' && (
         <div className="flex-1 overflow-hidden">
           <ProjectTimelineView tasks={tasks} onTaskClick={handleTaskClick} />
+        </div>
+      )}
+
+      {view === 'users' && (
+        <div className="flex-1 overflow-x-auto">
+          <ProjectUsersView
+            tasks={tasks}
+            members={project?.members ?? []}
+            onTaskClick={handleTaskClick}
+            onTaskUpdated={updated => setTasks(prev => prev.map(t => t.id === updated.id ? updated : t))}
+            labelColorMap={labelColorMap}
+          />
         </div>
       )}
 
