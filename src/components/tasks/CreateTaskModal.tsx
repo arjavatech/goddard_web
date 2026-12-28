@@ -133,18 +133,9 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
   const removeQueuedFile = (index: number) => setQueuedFiles(prev => prev.filter((_, i) => i !== index));
 
   const isScheduled = status === 'scheduled';
-  const scheduledDueError = (() => {
-    if (!isScheduled) return null;
-    if (!dueDate) return 'Scheduled tasks require a due date.';
-    const threshold = new Date();
-    threshold.setDate(threshold.getDate() + 30);
-    if (new Date(dueDate) <= threshold) return 'Scheduled tasks must have a due date more than 30 days in the future.';
-    return null;
-  })();
 
   const handleSubmit = async () => {
     if (!title.trim()) return;
-    if (scheduledDueError) return;
     try {
       const task = await createTask(projectId, {
         title: title.trim(),
@@ -290,9 +281,6 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
               <p className="text-xs text-indigo-600 leading-snug -mt-1">
                 This task is scheduled. It will automatically move to <strong>To Do</strong> 30 days before the due date.
               </p>
-            )}
-            {scheduledDueError && (
-              <p className="text-xs text-red-500 -mt-1">{scheduledDueError}</p>
             )}
           </div>
         )}
@@ -444,7 +432,7 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
               <Button
                 className="flex-1 flex items-center justify-center gap-2"
                 onClick={() => setStep(2)}
-                disabled={!title.trim() || !!scheduledDueError}
+                disabled={!title.trim()}
               >
                 Next
                 <ArrowRight className="w-3.5 h-3.5" />
