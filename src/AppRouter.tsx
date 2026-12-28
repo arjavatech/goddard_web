@@ -222,6 +222,8 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/vendor/surveys/:surveyId/respond" element={<FeatureRoute feature="surveyEnabled"><SurveyRespond noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/surveys/:surveyId/my-response" element={<FeatureRoute feature="surveyEnabled"><SurveyResponseView noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />
+                    <Route path="/:schoolSlug/vendor/my-tasks" element={<FeatureRoute feature="taskManagementEnabled"><EmployeeMyTasks /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/my-tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
                   </Route>
                   {/* Vendor full-screen views — own layout */}
                   <Route path="/:schoolSlug/vendor/form/:formId" element={<FeatureRoute feature="vendorManagementEnabled"><VendorFormView /></FeatureRoute>} />

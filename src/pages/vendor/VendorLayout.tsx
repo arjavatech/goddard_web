@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  Home, LogOut, Menu, X, UserCog, ClipboardList, CalendarDays
+  Home, LogOut, Menu, X, UserCog, ClipboardList, CalendarDays, CheckSquare
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -79,6 +79,7 @@ export function VendorLayout({ children }: VendorLayoutProps) {
   const navItems = [
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/vendor/dashboard` },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/vendor/surveys`, badge: surveysPending }] : []),
+    ...(schoolFeatures.taskManagementEnabled ? [{ icon: <CheckSquare className="w-[18px] h-[18px]" />, label: 'My Tasks', path: `${schoolPrefix}/vendor/my-tasks` }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/vendor/profile` },
   ];
 

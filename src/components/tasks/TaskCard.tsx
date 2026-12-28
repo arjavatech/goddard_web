@@ -1,15 +1,13 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, Paperclip, CheckSquare, AlertCircle, Star, BookOpen, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronsUp, ChevronUp, Minus, ChevronDown } from 'lucide-react';
+import { Calendar, Paperclip, CheckSquare, Star, BookMarked, HelpCircle, Settings2, ScrollText, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronsUp, ChevronUp, Minus, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { TaskItem } from '../../services/api/tasks';
 import { LabelChip } from './LabelChip';
 
 const TYPE_CONFIG: Record<string, { Icon: React.ElementType; color: string; bg: string; border: string }> = {
   task:          { Icon: CheckSquare,   color: 'text-blue-500',    bg: 'bg-blue-50',    border: 'border-blue-100' },
-  bug:           { Icon: AlertCircle,   color: 'text-red-500',     bg: 'bg-red-50',     border: 'border-red-100' },
   feature:       { Icon: Star,          color: 'text-yellow-500',  bg: 'bg-yellow-50',  border: 'border-yellow-100' },
-  story:         { Icon: BookOpen,      color: 'text-purple-500',  bg: 'bg-purple-50',  border: 'border-purple-100' },
   improvement:   { Icon: TrendingUp,    color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-100' },
   event:         { Icon: CalendarDays,  color: 'text-violet-500',  bg: 'bg-violet-50',  border: 'border-violet-100' },
   communication: { Icon: Send,          color: 'text-sky-500',     bg: 'bg-sky-50',     border: 'border-sky-100' },
@@ -18,6 +16,10 @@ const TYPE_CONFIG: Record<string, { Icon: React.ElementType; color: string; bg: 
   maintenance:   { Icon: Wrench,        color: 'text-orange-500',  bg: 'bg-orange-50',  border: 'border-orange-100' },
   hiring:        { Icon: UserPlus,      color: 'text-green-500',   bg: 'bg-green-50',   border: 'border-green-100' },
   training:      { Icon: GraduationCap, color: 'text-indigo-500',  bg: 'bg-indigo-50',  border: 'border-indigo-100' },
+  education:     { Icon: BookMarked,    color: 'text-purple-500',  bg: 'bg-purple-50',  border: 'border-purple-100' },
+  qa:            { Icon: HelpCircle,    color: 'text-red-500',     bg: 'bg-red-50',     border: 'border-red-100' },
+  operations:    { Icon: Settings2,     color: 'text-slate-500',   bg: 'bg-slate-100',  border: 'border-slate-200' },
+  policies:      { Icon: ScrollText,    color: 'text-rose-500',    bg: 'bg-rose-50',    border: 'border-rose-100' },
 };
 
 const PRIORITY_ICON: Record<string, { Icon: React.ElementType; color: string }> = {

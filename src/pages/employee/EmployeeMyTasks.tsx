@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { CheckSquare, Users, Search, X, List, LayoutGrid, ArrowUpDown } from 'lucide-react';
 import { listProjects, type TaskProjectItem } from '../../services/api/tasks';
 import { DataGrid, type ColumnDef } from '../../components/ui/data-grid';
@@ -14,6 +14,8 @@ type SortKey = 'name' | 'taskCount' | 'memberCount';
 export function EmployeeMyTasks() {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const portal = location.pathname.includes('/vendor/') ? 'vendor' : 'teacher';
 
   const [projects, setProjects]   = useState<TaskProjectItem[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -59,7 +61,7 @@ export function EmployeeMyTasks() {
   });
 
   const goToProject = (p: TaskProjectItem) =>
-    navigate(`/${schoolSlug}/teacher/my-tasks/${p.id}`);
+    navigate(`/${schoolSlug}/${portal}/my-tasks/${p.id}`);
 
   if (error) {
     return (

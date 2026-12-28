@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Paperclip, MessageSquare, User, AlertTriangle, Trash2, Pencil, Check, Upload, Tag, CheckSquare, Plus, AlertCircle, Star, BookOpen, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronDown } from 'lucide-react';
+import { X, Paperclip, MessageSquare, User, AlertTriangle, Trash2, Pencil, Check, Upload, Tag, CheckSquare, Plus, Star, BookMarked, HelpCircle, Settings2, ScrollText, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
   getTaskFull, updateTask, deleteTask,
@@ -31,9 +31,7 @@ type Draft = {
 
 const TASK_TYPES = [
   { value: 'task',          label: 'Task',          Icon: CheckSquare,   color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  { value: 'bug',           label: 'Bug',           Icon: AlertCircle,   color: 'text-red-600 bg-red-50 border-red-200' },
   { value: 'feature',       label: 'Feature',       Icon: Star,          color: 'text-yellow-600 bg-yellow-50 border-yellow-200' },
-  { value: 'story',         label: 'Story',         Icon: BookOpen,      color: 'text-purple-600 bg-purple-50 border-purple-200' },
   { value: 'improvement',   label: 'Improvement',   Icon: TrendingUp,    color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
   { value: 'event',         label: 'Event',         Icon: CalendarDays,  color: 'text-violet-600 bg-violet-50 border-violet-200' },
   { value: 'communication', label: 'Communication', Icon: Send,          color: 'text-sky-600 bg-sky-50 border-sky-200' },
@@ -42,6 +40,10 @@ const TASK_TYPES = [
   { value: 'maintenance',   label: 'Maintenance',   Icon: Wrench,        color: 'text-orange-600 bg-orange-50 border-orange-200' },
   { value: 'hiring',        label: 'Hiring',        Icon: UserPlus,      color: 'text-green-600 bg-green-50 border-green-200' },
   { value: 'training',      label: 'Training',      Icon: GraduationCap, color: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
+  { value: 'education',     label: 'Education',     Icon: BookMarked,    color: 'text-purple-600 bg-purple-50 border-purple-200' },
+  { value: 'qa',            label: 'Q&A',           Icon: HelpCircle,    color: 'text-red-600 bg-red-50 border-red-200' },
+  { value: 'operations',    label: 'Operations',    Icon: Settings2,     color: 'text-slate-600 bg-slate-100 border-slate-200' },
+  { value: 'policies',      label: 'Policies',      Icon: ScrollText,    color: 'text-rose-600 bg-rose-50 border-rose-200' },
 ] as const;
 
 const PRIORITY_COLOR: Record<string, string> = {
