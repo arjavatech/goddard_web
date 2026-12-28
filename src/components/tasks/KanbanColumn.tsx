@@ -27,7 +27,7 @@ export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColor
   const label = COLUMN_LABELS[status] ?? status;
 
   return (
-    <div className="flex flex-col min-w-[280px] w-[280px] flex-shrink-0 bg-white rounded-2xl shadow-sm h-full overflow-hidden">
+    <div className="flex flex-col min-w-[280px] w-[280px] flex-shrink-0 bg-white rounded-2xl shadow-sm min-h-[calc(100vh-220px)] overflow-hidden">
       {/* Column header */}
       <div className="flex items-center gap-2 px-4 pt-4 pb-3 border-b border-slate-200">
         <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500">{label}</span>
@@ -46,7 +46,7 @@ export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColor
       <div
         ref={setNodeRef}
         className={cn(
-          'flex-1 space-y-2 min-h-[60px] px-2 pt-3 pb-3 overflow-y-auto transition-colors',
+          'flex-1 space-y-2 min-h-[200px] px-2 pt-3 pb-3 overflow-y-auto transition-colors',
           isOver && 'bg-blue-50/40'
         )}
       >

@@ -1,175 +1,278 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CheckSquare, Layers, Calendar, AlertCircle } from 'lucide-react';
-import { listProjects, getMyTasks, listMembers, TaskProjectItem, TaskItem, ProjectMember, TaskDetailFull } from '../../services/api/tasks';
-import { TaskDetailDrawer } from '../../components/tasks/TaskDetailDrawer';
-import { useAuth } from '../../services/auth/useAuth';
+import { CheckSquare, Users, Search, X, List, LayoutGrid, ArrowUpDown } from 'lucide-react';
+import { listProjects, type TaskProjectItem } from '../../services/api/tasks';
+import { DataGrid, type ColumnDef } from '../../components/ui/data-grid';
+import { usePagination } from '../../hooks/usePagination';
+import { usePageSize } from '../../hooks/usePageSize';
+import { Input } from '../../components/ui/input';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 
-const STATUS_BADGE: Record<string, string> = {
-  backlog:    'bg-slate-100 text-slate-500',
-  todo:       'bg-blue-50 text-blue-600',
-  in_progress:'bg-amber-50 text-amber-700',
-  in_review:  'bg-purple-50 text-purple-700',
-  done:       'bg-emerald-50 text-emerald-700',
-  cancelled:  'bg-slate-100 text-slate-400',
-};
-
-function statusLabel(s: string) {
-  return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-}
-
-function isOverdue(task: TaskItem) {
-  if (!task.dueDate) return false;
-  if (task.status === 'done' || task.status === 'cancelled') return false;
-  return new Date(task.dueDate) < new Date();
-}
+type SortKey = 'name' | 'taskCount' | 'memberCount';
 
 export function EmployeeMyTasks() {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
 
-  const [projects, setProjects]           = useState<TaskProjectItem[]>([]);
-  const [tasks, setTasks]                 = useState<TaskItem[]>([]);
-  const [members, setMembers]             = useState<ProjectMember[]>([]);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [loading, setLoading]             = useState(true);
-  const [error, setError]                 = useState<string | null>(null);
+  const [projects, setProjects]   = useState<TaskProjectItem[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey]     = useState<SortKey>('name');
+  const [viewMode, setViewMode]   = useState<'table' | 'card'>(
+    () => (localStorage.getItem('employeeProjectViewMode') as 'table' | 'card') || 'card'
+  );
+  const [itemsPerPage, setItemsPerPage] = usePageSize('employeeProject', 10);
+
+  const handleViewModeChange = (mode: 'table' | 'card') => {
+    setViewMode(mode);
+    localStorage.setItem('employeeProjectViewMode', mode);
+  };
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([listProjects(), getMyTasks()])
-      .then(([p, t]) => { setProjects(p); setTasks(t); })
-      .catch(() => setError('Failed to load tasks'))
+    listProjects()
+      .then(setProjects)
+      .catch(() => setError('Failed to load projects'))
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    if (!selectedTaskId) { setMembers([]); return; }
-    const task = tasks.find(t => t.id === selectedTaskId);
-    if (!task) return;
-    listMembers(task.projectId).then(setMembers).catch(() => {});
-  }, [selectedTaskId, tasks]);
+  const filtered = useMemo(() => {
+    let list = projects;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(p =>
+        p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
+      );
+    }
+    return [...list].sort((a, b) => {
+      if (sortKey === 'taskCount')   return b.taskCount - a.taskCount;
+      if (sortKey === 'memberCount') return b.memberCount - a.memberCount;
+      return a.name.localeCompare(b.name);
+    });
+  }, [projects, searchQuery, sortKey]);
 
-  function handleTaskUpdated(updated: TaskDetailFull) {
-    setTasks(prev => prev.map(t => t.id === updated.id ? { ...t, ...updated } : t));
-  }
+  const { currentPage, totalPages, paginatedData, setCurrentPage } = usePagination({
+    data: filtered,
+    itemsPerPage,
+  });
 
-  function handleTaskDeleted(taskId: string) {
-    setTasks(prev => prev.filter(t => t.id !== taskId));
-    setSelectedTaskId(null);
-  }
-
-  const projectMap = Object.fromEntries(projects.map(p => [p.id, p]));
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0F2D52]" />
-      </div>
-    );
-  }
+  const goToProject = (p: TaskProjectItem) =>
+    navigate(`/${schoolSlug}/teacher/my-tasks/${p.id}`);
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 gap-2 text-slate-500">
-        <AlertCircle className="h-8 w-8 text-red-400" />
-        <p>{error}</p>
+      <div className="p-6 max-w-6xl mx-auto">
+        <p className="text-sm text-red-500">{error}</p>
       </div>
     );
   }
 
+  if (loading) {
+    return (
+      <div className="p-6 max-w-6xl mx-auto">
+        <div className="mb-6">
+          <div className="h-8 w-40 bg-slate-200 rounded-lg animate-pulse mb-1" />
+          <div className="h-4 w-56 bg-slate-100 rounded animate-pulse" />
+        </div>
+        <div className="h-9 w-72 bg-slate-100 rounded-xl animate-pulse mb-6" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse">
+              <div className="h-5 w-3/4 bg-slate-200 rounded mb-2" />
+              <div className="h-4 w-full bg-slate-100 rounded mb-1" />
+              <div className="h-4 w-2/3 bg-slate-100 rounded mb-5" />
+              <div className="flex items-center gap-4">
+                <div className="h-3.5 w-16 bg-slate-100 rounded" />
+                <div className="h-3.5 w-16 bg-slate-100 rounded" />
+                <div className="ml-auto h-5 w-14 bg-slate-100 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const columns: ColumnDef<TaskProjectItem>[] = [
+    {
+      id: 'name',
+      header: 'Project',
+      cell: (p) => (
+        <span className="font-semibold text-[#0F2D52] cursor-pointer hover:underline">{p.name}</span>
+      ),
+    },
+    {
+      id: 'description',
+      header: 'Description',
+      cell: (p) => (
+        <span className="text-slate-500 text-sm line-clamp-1">{p.description || '—'}</span>
+      ),
+    },
+    {
+      id: 'taskCount',
+      header: 'Tasks',
+      className: 'w-24',
+      cell: (p) => (
+        <span className="flex items-center gap-1.5 text-sm text-slate-600">
+          <CheckSquare className="w-3.5 h-3.5 text-slate-400" />
+          {p.taskCount}
+        </span>
+      ),
+    },
+    {
+      id: 'memberCount',
+      header: 'Members',
+      className: 'w-24',
+      cell: (p) => (
+        <span className="flex items-center gap-1.5 text-sm text-slate-600">
+          <Users className="w-3.5 h-3.5 text-slate-400" />
+          {p.memberCount}
+        </span>
+      ),
+    },
+    {
+      id: 'userAccessLevel',
+      header: 'Access',
+      className: 'w-28',
+      cell: (p) => p.userAccessLevel ? (
+        <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#EFF5FB] text-[#0F2D52]">
+          {p.userAccessLevel}
+        </span>
+      ) : null,
+    },
+  ];
+
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-8">
-      {/* My Projects */}
-      <section>
-        <h2 className="text-base font-semibold text-[#0F2D52] mb-3 flex items-center gap-2">
-          <Layers className="h-4 w-4" /> My Projects
-        </h2>
-        {projects.length === 0 ? (
-          <p className="text-sm text-slate-400">You are not a member of any projects yet.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {projects.map(p => (
-              <button
-                key={p.id}
-                onClick={() => navigate(`/${schoolSlug}/admin/tasks/${p.id}`)}
-                className="text-left border border-slate-200 rounded-xl p-4 bg-white hover:border-[#0F2D52]/30 hover:shadow-sm transition-all"
+    <div className="p-6 max-w-6xl mx-auto">
+      {/* Page header */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-slate-900">My Projects</h1>
+        <p className="text-sm text-slate-500 mt-0.5">Projects you have access to</p>
+      </div>
+
+      {/* Controls bar */}
+      <div className="flex flex-col gap-3 mb-4">
+        <div className="flex items-center gap-2">
+          {/* Search */}
+          <div className="relative flex-1 min-w-0">
+            <Search className={cn('absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors', searchQuery ? 'text-[#0F2D52]' : 'text-slate-400')} />
+            <Input
+              placeholder="Search projects..."
+              className="pl-10 pr-4 h-9 rounded-xl focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] bg-white border-slate-200 text-sm placeholder:text-slate-400"
+              value={searchQuery}
+              onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+            />
+            {searchQuery && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 text-slate-400 hover:text-slate-600 rounded-md"
+                onClick={() => setSearchQuery('')}
               >
-                <p className="font-semibold text-slate-800 text-sm truncate">{p.name}</p>
-                {p.description && <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{p.description}</p>}
-                <div className="flex items-center gap-3 mt-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <CheckSquare className="h-3.5 w-3.5" /> {p.taskCount} tasks
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-3.5 h-3.5 rounded-full bg-slate-200 flex items-center justify-center text-[9px] font-bold">
-                      {p.memberCount}
-                    </span> members
-                  </span>
-                </div>
-              </button>
-            ))}
+                <X className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
+
+          {/* Sort */}
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+            <select
+              value={sortKey}
+              onChange={e => { setSortKey(e.target.value as SortKey); setCurrentPage(1); }}
+              className="h-9 rounded-xl border border-slate-200 bg-white text-xs font-medium px-2 text-slate-700 focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] outline-none"
+            >
+              <option value="name">Name</option>
+              <option value="taskCount">Most Tasks</option>
+              <option value="memberCount">Most Members</option>
+            </select>
+          </div>
+
+          {/* View toggle */}
+          <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/50 shadow-xs flex-shrink-0">
+            <button
+              onClick={() => handleViewModeChange('table')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all',
+                viewMode === 'table' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+            <button
+              onClick={() => handleViewModeChange('card')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all',
+                viewMode === 'card' ? 'bg-white text-[#0F2D52] shadow-xs' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50/50'
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Result count */}
+        {!loading && (
+          <div className="text-xs text-slate-500">
+            {filtered.length} of {projects.length} project{projects.length !== 1 ? 's' : ''}
           </div>
         )}
-      </section>
+      </div>
 
-      {/* My Assigned Tasks */}
-      <section>
-        <h2 className="text-base font-semibold text-[#0F2D52] mb-3 flex items-center gap-2">
-          <CheckSquare className="h-4 w-4" /> My Assigned Tasks
-        </h2>
-        {tasks.length === 0 ? (
-          <p className="text-sm text-slate-400">No tasks assigned to you.</p>
-        ) : (
-          <div className="border border-slate-200 rounded-xl overflow-hidden bg-white divide-y divide-slate-100">
-            {tasks.map(task => {
-              const proj = projectMap[task.projectId];
-              const overdue = isOverdue(task);
-              return (
-                <button
-                  key={task.id}
-                  onClick={() => setSelectedTaskId(task.id)}
-                  className="w-full text-left px-4 py-3 hover:bg-[#EFF5FB] transition-colors flex items-start gap-3"
-                >
-                  {/* Priority dot */}
-                  <div className={cn('mt-1.5 w-2 h-2 rounded-full flex-shrink-0',
-                    task.priority === 'critical' ? 'bg-red-500' :
-                    task.priority === 'high'     ? 'bg-orange-400' :
-                    task.priority === 'medium'   ? 'bg-amber-400' : 'bg-slate-300'
-                  )} />
-                  <div className="flex-1 min-w-0">
-                    <p className={cn('text-sm font-medium truncate', overdue ? 'text-red-600' : 'text-slate-800')}>
-                      {task.title}
-                    </p>
-                    {proj && <p className="text-xs text-slate-400 mt-0.5 truncate">{proj.name}</p>}
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', STATUS_BADGE[task.status] ?? 'bg-slate-100 text-slate-500')}>
-                      {statusLabel(task.status)}
-                    </span>
-                    {task.dueDate && (
-                      <span className={cn('text-xs flex items-center gap-0.5', overdue ? 'text-red-500' : 'text-slate-400')}>
-                        <Calendar className="h-3 w-3" />
-                        {new Date(task.dueDate).toLocaleDateString()}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+      {/* Data grid with pagination */}
+      <DataGrid
+        data={paginatedData}
+        columns={columns}
+        viewMode={viewMode}
+        loading={false}
+        loadingMessage="Loading projects..."
+        emptyMessage={
+          searchQuery
+            ? 'No projects match your search.'
+            : 'You are not a member of any projects yet.'
+        }
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filtered.length}
+        itemsPerPage={itemsPerPage}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setItemsPerPage}
+        gridClassName="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+        onRowClick={goToProject}
+        renderCard={(project) => (
+          <div
+            key={project.id}
+            onClick={() => goToProject(project)}
+            className={cn(
+              'relative bg-white rounded-2xl border border-slate-200 p-5 cursor-pointer',
+              'hover:border-[#0F2D52]/30 hover:shadow-sm transition-all duration-150'
+            )}
+          >
+            <h3 className="text-base font-semibold text-slate-900 mb-1">{project.name}</h3>
+            {project.description && (
+              <p className="text-sm text-slate-500 mb-4 line-clamp-2">{project.description}</p>
+            )}
+            <div className="flex items-center gap-4 mt-3">
+              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                <CheckSquare className="w-3.5 h-3.5" />
+                {project.taskCount} tasks
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Users className="w-3.5 h-3.5" />
+                {project.memberCount} members
+              </span>
+              {project.userAccessLevel && (
+                <span className="ml-auto text-xs font-medium px-2 py-0.5 rounded-full bg-[#EFF5FB] text-[#0F2D52]">
+                  {project.userAccessLevel}
+                </span>
+              )}
+            </div>
           </div>
         )}
-      </section>
-
-      <TaskDetailDrawer
-        taskId={selectedTaskId}
-        members={members}
-        currentUserId={user?.id}
-        onClose={() => setSelectedTaskId(null)}
-        onTaskUpdated={handleTaskUpdated}
-        onTaskDeleted={handleTaskDeleted}
       />
     </div>
   );

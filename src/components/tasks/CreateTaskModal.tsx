@@ -6,6 +6,7 @@ import { AsyncButton } from '../ui/async-button';
 import { createTask, listLabels, addComment, uploadTaskAttachment, type TaskItem, type ProjectMember, type TaskLabel } from '../../services/api/tasks';
 import { useToast } from '../../contexts/ToastContext';
 import { cn } from '../../lib/utils';
+import { LabelChip } from './LabelChip';
 
 const TASK_TYPES = [
   { value: 'task',          label: 'Task',          Icon: CheckSquare,   color: 'text-blue-600 bg-blue-50 border-blue-200' },
@@ -85,6 +86,7 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [allLabels, setAllLabels]   = useState<TaskLabel[]>([]);
   const [labelPickerOpen, setLabelPickerOpen] = useState(false);
+  const availableLabels = allLabels.filter(l => !selectedLabels.includes(l.name));
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([]);
   const [checklistInput, setChecklistInput] = useState('');
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
@@ -293,42 +295,53 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
             {/* Labels */}
             <div>
               <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Labels</label>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => allLabels.length > 0 && setLabelPickerOpen(v => !v)}
-                  className={`w-full h-9 flex items-center gap-2 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 transition-all ${allLabels.length > 0 ? 'hover:bg-slate-50 text-slate-600 cursor-pointer' : 'cursor-not-allowed'}`}
-                >
-                  {allLabels.length === 0 ? (
-                    <span className="text-slate-300 text-xs">No labels configured</span>
-                  ) : selectedLabels.length === 0 ? (
-                    <span className="text-slate-400">Add labels…</span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1 overflow-hidden">
-                      {selectedLabels.map(name => {
-                        const lbl = allLabels.find(l => l.name === name);
-                        return (
-                          <span key={name} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold text-white" style={{ backgroundColor: lbl?.color ?? '#64748b' }}>
-                            {name}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </button>
-                {labelPickerOpen && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setLabelPickerOpen(false)} />
-                    <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 max-h-44 overflow-y-auto">
-                      {allLabels.map(l => (
-                        <button key={l.id} type="button" onClick={() => toggleLabel(l.name)} className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left">
-                          <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: l.color }} />
-                          <span className="text-sm text-slate-700 flex-1">{l.name}</span>
-                          {selectedLabels.includes(l.name) && <X className="w-3 h-3 text-slate-400" />}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+              <div className="flex flex-wrap gap-1.5 items-center min-h-[32px]">
+                {selectedLabels.map(name => {
+                  const lbl = allLabels.find(l => l.name === name);
+                  return (
+                    <LabelChip
+                      key={name}
+                      name={name}
+                      color={lbl?.color ?? '#64748b'}
+                      onRemove={() => toggleLabel(name)}
+                    />
+                  );
+                })}
+                {allLabels.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setLabelPickerOpen(v => !v)}
+                      className="text-xs text-slate-400 hover:text-[#0F2D52] border border-dashed border-slate-300 hover:border-[#0F2D52]/40 rounded-full px-2 py-0.5 transition-all"
+                    >
+                      + Add label
+                    </button>
+                    {labelPickerOpen && (
+                      <>
+                        <div className="fixed inset-0 z-10" onClick={() => setLabelPickerOpen(false)} />
+                        <div className="absolute z-20 top-full left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg min-w-[160px] py-1">
+                          {availableLabels.length === 0 ? (
+                            <p className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">All labels added</p>
+                          ) : (
+                            availableLabels.map(l => (
+                              <button
+                                key={l.id}
+                                type="button"
+                                onClick={() => { toggleLabel(l.name); setLabelPickerOpen(false); }}
+                                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-slate-50 text-left"
+                              >
+                                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: l.color }} />
+                                {l.name}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+                {allLabels.length === 0 && (
+                  <span className="text-xs text-slate-300">No labels configured</span>
                 )}
               </div>
             </div>

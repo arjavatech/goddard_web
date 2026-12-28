@@ -22,11 +22,12 @@ interface Props {
   open: boolean;
   onClose: () => void;
   projectId: string;
+  readOnly?: boolean;
 }
 
 const ACCESS_LEVELS = ['admin', 'member', 'viewer'];
 
-export function ProjectMembersModal({ open, onClose, projectId }: Props) {
+export function ProjectMembersModal({ open, onClose, projectId, readOnly = false }: Props) {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [loading, setLoading] = useState(false);
   const [allMembers, setAllMembers] = useState<SchoolMember[]>([]);
@@ -150,6 +151,10 @@ export function ProjectMembersModal({ open, onClose, projectId }: Props) {
                       <span className="text-[11px] font-semibold text-[#0F2D52] bg-[#EFF5FB] px-2 py-0.5 rounded-full flex-shrink-0">
                         SuperAdmin
                       </span>
+                    ) : readOnly ? (
+                      <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full flex-shrink-0 capitalize">
+                        {m.accessLevel}
+                      </span>
                     ) : (
                       <>
                         <select
@@ -172,15 +177,17 @@ export function ProjectMembersModal({ open, onClose, projectId }: Props) {
               </div>
             )}
 
-            <div className="border-t border-slate-100 pt-4 mt-2 flex justify-end">
-              <Button
-                onClick={() => setMode('add')}
-                className="flex items-center gap-2 bg-[#0F2D52] hover:bg-[#0F2D52]/90 text-white"
-              >
-                <Plus className="w-4 h-4" />
-                Add Member
-              </Button>
-            </div>
+            {!readOnly && (
+              <div className="border-t border-slate-100 pt-4 mt-2 flex justify-end">
+                <Button
+                  onClick={() => setMode('add')}
+                  className="flex items-center gap-2 bg-[#0F2D52] hover:bg-[#0F2D52]/90 text-white"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Member
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <>
