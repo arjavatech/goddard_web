@@ -5,19 +5,19 @@ import { cn } from '../../lib/utils';
 import type { TaskItem } from '../../services/api/tasks';
 import { LabelChip } from './LabelChip';
 
-const TYPE_CONFIG: Record<string, { Icon: React.ElementType; color: string }> = {
-  task:          { Icon: CheckSquare,   color: 'text-blue-500' },
-  bug:           { Icon: AlertCircle,   color: 'text-red-500' },
-  feature:       { Icon: Star,          color: 'text-yellow-500' },
-  story:         { Icon: BookOpen,      color: 'text-purple-500' },
-  improvement:   { Icon: TrendingUp,    color: 'text-emerald-500' },
-  event:         { Icon: CalendarDays,  color: 'text-violet-500' },
-  communication: { Icon: Send,          color: 'text-sky-500' },
-  review:        { Icon: FileCheck,     color: 'text-teal-500' },
-  compliance:    { Icon: ShieldCheck,   color: 'text-amber-500' },
-  maintenance:   { Icon: Wrench,        color: 'text-orange-500' },
-  hiring:        { Icon: UserPlus,      color: 'text-green-500' },
-  training:      { Icon: GraduationCap, color: 'text-indigo-500' },
+const TYPE_CONFIG: Record<string, { Icon: React.ElementType; color: string; bg: string; border: string }> = {
+  task:          { Icon: CheckSquare,   color: 'text-blue-500',    bg: 'bg-blue-50',    border: 'border-blue-100' },
+  bug:           { Icon: AlertCircle,   color: 'text-red-500',     bg: 'bg-red-50',     border: 'border-red-100' },
+  feature:       { Icon: Star,          color: 'text-yellow-500',  bg: 'bg-yellow-50',  border: 'border-yellow-100' },
+  story:         { Icon: BookOpen,      color: 'text-purple-500',  bg: 'bg-purple-50',  border: 'border-purple-100' },
+  improvement:   { Icon: TrendingUp,    color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+  event:         { Icon: CalendarDays,  color: 'text-violet-500',  bg: 'bg-violet-50',  border: 'border-violet-100' },
+  communication: { Icon: Send,          color: 'text-sky-500',     bg: 'bg-sky-50',     border: 'border-sky-100' },
+  review:        { Icon: FileCheck,     color: 'text-teal-500',    bg: 'bg-teal-50',    border: 'border-teal-100' },
+  compliance:    { Icon: ShieldCheck,   color: 'text-amber-500',   bg: 'bg-amber-50',   border: 'border-amber-100' },
+  maintenance:   { Icon: Wrench,        color: 'text-orange-500',  bg: 'bg-orange-50',  border: 'border-orange-100' },
+  hiring:        { Icon: UserPlus,      color: 'text-green-500',   bg: 'bg-green-50',   border: 'border-green-100' },
+  training:      { Icon: GraduationCap, color: 'text-indigo-500',  bg: 'bg-indigo-50',  border: 'border-indigo-100' },
 };
 
 const PRIORITY_ICON: Record<string, { Icon: React.ElementType; color: string }> = {
@@ -75,8 +75,9 @@ export function TaskCard({ task, onClick, labelColorMap }: Props) {
       {...listeners}
       onClick={onClick}
       className={cn(
-        'bg-white rounded-lg border border-slate-200 px-3.5 py-3 cursor-pointer select-none',
-        'hover:shadow-sm hover:border-slate-300 transition-all duration-150',
+        typeConf.bg, typeConf.border,
+        'rounded-lg border px-3.5 py-3 cursor-pointer select-none',
+        'hover:shadow-sm hover:brightness-95 transition-all duration-150',
         isDragging && 'opacity-50 shadow-lg'
       )}
     >
