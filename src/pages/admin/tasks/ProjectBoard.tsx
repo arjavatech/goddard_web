@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   DndContext,
@@ -12,24 +12,25 @@ import {
   closestCorners,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { ArrowLeft, Plus, Users, LayoutList, Calendar, Trello } from 'lucide-react';
+import { ArrowLeft, Plus, Users, LayoutList, Calendar, Trello, GanttChart, Search } from 'lucide-react';
 import {
-  getProject, listTasks, moveTask, updateTask,
+  getProject, listTasks, moveTask, updateTask, listLabels,
   type TaskProjectDetail, type TaskItem, type TaskDetailFull,
 } from '../../../services/api/tasks';
 import { useToast } from '../../../contexts/ToastContext';
 import { useUserContext } from '../../../contexts/UserContext';
 import { KanbanColumn } from '../../../components/tasks/KanbanColumn';
-import { TaskCard } from '../../../components/tasks/TaskCard';
+import { TaskCard, avatarColor, initials } from '../../../components/tasks/TaskCard';
 import { TaskDetailDrawer } from '../../../components/tasks/TaskDetailDrawer';
 import { CreateTaskModal } from '../../../components/tasks/CreateTaskModal';
 import { ProjectMembersModal } from '../../../components/tasks/ProjectMembersModal';
 import { ProjectListView } from './ProjectListView';
 import { ProjectCalendarView } from './ProjectCalendarView';
+import { ProjectTimelineView } from './ProjectTimelineView';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
 
-const COLUMNS = ['todo', 'in_progress', 'in_review', 'done'];
+const COLUMNS = ['backlog', 'todo', 'in_progress', 'in_review', 'done'];
 
 export function ProjectBoard() {
   const { schoolSlug, projectId } = useParams<{ schoolSlug: string; projectId: string }>();
@@ -38,18 +39,27 @@ export function ProjectBoard() {
   const { userData } = useUserContext();
   const { showToast } = useToast();
 
-  const view = (searchParams.get('view') ?? 'board') as 'board' | 'list' | 'calendar';
+  const view = (searchParams.get('view') ?? 'board') as 'board' | 'list' | 'calendar' | 'timeline';
   const selectedTaskId = searchParams.get('task');
 
   const [project, setProject] = useState<TaskProjectDetail | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [labelColorMap, setLabelColorMap] = useState<Record<string, string>>({});
   const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
   const [createModalStatus, setCreateModalStatus] = useState<string | null>(null);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [filterAssignee, setFilterAssignee] = useState<string | null>(null);
+  const pendingMoveRef = useRef<Promise<TaskItem> | null>(null);
 
   const setView = (v: string) => setSearchParams(p => { const n = new URLSearchParams(p); n.set('view', v); n.delete('task'); return n; });
-  const handleTaskClick = (taskId: string) => setSearchParams(p => { const n = new URLSearchParams(p); n.set('task', taskId); return n; });
+  const handleTaskClick = useCallback(async (taskId: string) => {
+    if (pendingMoveRef.current) {
+      try { await pendingMoveRef.current; } catch {}
+    }
+    setSearchParams(p => { const n = new URLSearchParams(p); n.set('task', taskId); return n; });
+  }, [setSearchParams]);
   const closeDrawer = () => setSearchParams(p => { const n = new URLSearchParams(p); n.delete('task'); return n; });
 
   const sensors = useSensors(
@@ -68,9 +78,31 @@ export function ProjectBoard() {
       .finally(() => setLoading(false));
   }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    listLabels()
+      .then(labels => setLabelColorMap(Object.fromEntries(labels.map(l => [l.name, l.color]))))
+      .catch(() => null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const taskAssignees = useMemo(() => {
+    const seen = new Set<string>();
+    const result: { id: string; name: string }[] = [];
+    for (const t of tasks) {
+      if (t.assignedTo && t.assignedToName && !seen.has(t.assignedTo)) {
+        seen.add(t.assignedTo);
+        result.push({ id: t.assignedTo, name: t.assignedToName });
+      }
+    }
+    return result;
+  }, [tasks]);
+
   const getColumnTasks = useCallback((status: string) =>
-    tasks.filter(t => t.status === status).sort((a, b) => a.boardPosition - b.boardPosition),
-  [tasks]);
+    tasks
+      .filter(t => t.status === status)
+      .filter(t => !searchText || t.title.toLowerCase().includes(searchText.toLowerCase()))
+      .filter(t => !filterAssignee || t.assignedTo === filterAssignee)
+      .sort((a, b) => a.boardPosition - b.boardPosition),
+  [tasks, searchText, filterAssignee]);
 
   const handleDragStart = (e: DragStartEvent) => {
     const task = tasks.find(t => t.id === e.active.id);
@@ -127,13 +159,16 @@ export function ProjectBoard() {
       position = (prev + next) / 2;
     }
 
+    const movePromise = moveTask(activeId, { status: targetStatus, position });
+    pendingMoveRef.current = movePromise;
     try {
-      const updated = await moveTask(activeId, { status: targetStatus, position });
+      const updated = await movePromise;
       setTasks(prev => prev.map(t => t.id === activeId ? updated : t));
     } catch {
       showToast('error', 'Failed to move task');
-      // Reload to fix state
       if (projectId) listTasks(projectId).then(setTasks).catch(() => null);
+    } finally {
+      pendingMoveRef.current = null;
     }
   };
 
@@ -168,9 +203,10 @@ export function ProjectBoard() {
   }
 
   const viewTabs = [
-    { key: 'board', label: 'Board', Icon: Trello },
-    { key: 'list', label: 'List', Icon: LayoutList },
+    { key: 'board',    label: 'Board',    Icon: Trello },
+    { key: 'list',     label: 'List',     Icon: LayoutList },
     { key: 'calendar', label: 'Calendar', Icon: Calendar },
+    { key: 'timeline', label: 'Timeline', Icon: GanttChart },
   ] as const;
 
   return (
@@ -224,9 +260,47 @@ export function ProjectBoard() {
         ))}
       </div>
 
+      {/* Board filter toolbar */}
+      {view === 'board' && (
+        <div className="px-6 py-2 border-b border-slate-100 bg-white flex items-center gap-4 flex-shrink-0">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search tasks..."
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              className="pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 w-44 bg-white"
+            />
+          </div>
+          {taskAssignees.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-400 mr-1">Assignee:</span>
+              {taskAssignees.map(a => {
+                const selected = filterAssignee === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    onClick={() => setFilterAssignee(selected ? null : a.id)}
+                    className={cn(
+                      'w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-bold transition-all ring-offset-1',
+                      avatarColor(a.name),
+                      selected ? 'ring-2 ring-[#0F2D52] opacity-100' : 'opacity-60 hover:opacity-100'
+                    )}
+                    title={a.name}
+                  >
+                    {initials(a.name)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Views */}
       {view === 'board' && (
-        <div className="flex-1 overflow-x-auto px-6 py-4">
+        <div className="flex-1 overflow-x-auto bg-slate-100 px-6 py-5">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCorners}
@@ -234,7 +308,7 @@ export function ProjectBoard() {
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
           >
-            <div className="flex gap-4 h-full items-start">
+            <div className="flex gap-2 h-full items-stretch">
               {COLUMNS.map(status => (
                 <KanbanColumn
                   key={status}
@@ -242,12 +316,13 @@ export function ProjectBoard() {
                   tasks={getColumnTasks(status)}
                   onTaskClick={task => handleTaskClick(task.id)}
                   onAddTask={() => setCreateModalStatus(status)}
+                  labelColorMap={labelColorMap}
                 />
               ))}
             </div>
             <DragOverlay>
               {activeTask && (
-                <TaskCard task={activeTask} onClick={() => null} />
+                <TaskCard task={activeTask} onClick={() => null} labelColorMap={labelColorMap} />
               )}
             </DragOverlay>
           </DndContext>
@@ -270,9 +345,16 @@ export function ProjectBoard() {
         </div>
       )}
 
+      {view === 'timeline' && (
+        <div className="flex-1 overflow-hidden">
+          <ProjectTimelineView tasks={tasks} onTaskClick={handleTaskClick} />
+        </div>
+      )}
+
       {/* Task detail drawer */}
       <TaskDetailDrawer
         taskId={selectedTaskId}
+        initialTask={tasks.find(t => t.id === selectedTaskId)}
         members={project?.members ?? []}
         currentUserId={userData?.schoolId ?? undefined}
         onClose={closeDrawer}
@@ -293,7 +375,10 @@ export function ProjectBoard() {
       {/* Members modal */}
       <ProjectMembersModal
         open={membersOpen}
-        onClose={() => setMembersOpen(false)}
+        onClose={() => {
+          setMembersOpen(false);
+          if (projectId) getProject(projectId).then(setProject).catch(() => null);
+        }}
         projectId={projectId!}
       />
     </div>

@@ -36,7 +36,7 @@ export function ProjectsHome() {
     setViewMode(mode);
     localStorage.setItem('taskProjectViewMode', mode);
   };
-  const [itemsPerPage, setItemsPerPage] = usePageSize('taskProject', 12);
+  const [itemsPerPage, setItemsPerPage] = usePageSize('taskProject', 10);
 
   useEffect(() => { loadProjects(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -106,6 +106,7 @@ import { ReportSettings } from './pages/admin/ReportSettings';
 import { SalaryReport } from './pages/admin/SalaryReport';
 import { WeeklyReport } from './pages/admin/WeeklyReport';
 import { EmployeeWeeklyReport } from './pages/employee/EmployeeWeeklyReport';
+import { EmployeeMyTasks } from './pages/employee/EmployeeMyTasks';
 import { TapTimeIntegration } from './pages/admin/TapTimeIntegration';
 
 import { EmployeeLayout } from './pages/employee/EmployeeLayout';
@@ -205,6 +206,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/teacher/weekly-report" element={<FeatureRoute feature="taptimeEnabled"><EmployeeWeeklyReport /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/offer-letter" element={<FeatureRoute feature="offerLetterEnabled"><OfferLetterPage /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="employee" noLayout /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/teacher/my-tasks" element={<FeatureRoute feature="taskManagementEnabled"><EmployeeMyTasks /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/profile" element={<ProfilePage noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />

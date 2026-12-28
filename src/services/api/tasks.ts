@@ -38,6 +38,7 @@ export interface TaskItem {
   taskNumber: number;
   title: string;
   description: string | null;
+  taskType: string;
   status: string;
   priority: string;
   createdBy: string;
@@ -49,6 +50,7 @@ export interface TaskItem {
   watchers: string[];
   labels: string[];
   checklist: unknown;
+  notes: string | null;
   attachmentCount: number;
   createdAt: string;
   updatedAt: string;
@@ -131,6 +133,7 @@ const taskItemSchema = z.object({
   taskNumber: z.number(),
   title: z.string(),
   description: z.string().nullable().optional(),
+  taskType: z.string().optional().default('task'),
   status: z.string(),
   priority: z.string(),
   createdBy: z.string(),
@@ -142,6 +145,7 @@ const taskItemSchema = z.object({
   watchers: z.array(z.string()),
   labels: z.array(z.string()),
   checklist: z.unknown(),
+  notes: z.string().nullable().optional(),
   attachmentCount: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -242,11 +246,14 @@ export async function listTasks(projectId: string, query?: { status?: string; as
 export async function createTask(projectId: string, body: {
   title: string;
   description?: string;
+  taskType?: string;
   status?: string;
   priority?: string;
   assignedTo?: string;
   dueDate?: string;
   labels?: string[];
+  checklist?: unknown;
+  notes?: string;
 }): Promise<TaskItem> {
   return authedFetch({ method: 'POST', url: `/task-projects/${projectId}/tasks`, body }, taskItemSchema) as Promise<TaskItem>;
 }
@@ -258,12 +265,14 @@ export async function getTaskFull(taskId: string): Promise<TaskDetailFull> {
 export async function updateTask(taskId: string, body: {
   title?: string;
   description?: string;
+  taskType?: string;
   status?: string;
   priority?: string;
   assignedTo?: string | null;
   dueDate?: string | null;
   labels?: string[];
   checklist?: unknown;
+  notes?: string;
 }): Promise<TaskItem> {
   return authedFetch({ method: 'PATCH', url: `/tasks/${taskId}`, body }, taskItemSchema) as Promise<TaskItem>;
 }

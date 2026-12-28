@@ -5,18 +5,13 @@ import { cn } from '../../lib/utils';
 import { TaskCard } from './TaskCard';
 import type { TaskItem } from '../../services/api/tasks';
 
-const COLUMN_STYLES: Record<string, { header: string; dot: string }> = {
-  todo:        { header: 'text-slate-600',  dot: 'bg-slate-400' },
-  in_progress: { header: 'text-blue-600',   dot: 'bg-blue-500' },
-  in_review:   { header: 'text-purple-600', dot: 'bg-purple-500' },
-  done:        { header: 'text-green-600',  dot: 'bg-green-500' },
-};
-
 const COLUMN_LABELS: Record<string, string> = {
+  backlog:     'Backlog',
   todo:        'To Do',
   in_progress: 'In Progress',
   in_review:   'In Review',
   done:        'Done',
+  cancelled:   'Cancelled',
 };
 
 interface Props {
@@ -24,46 +19,42 @@ interface Props {
   tasks: TaskItem[];
   onTaskClick: (task: TaskItem) => void;
   onAddTask: () => void;
+  labelColorMap?: Record<string, string>;
 }
 
-export function KanbanColumn({ status, tasks, onTaskClick, onAddTask }: Props) {
+export function KanbanColumn({ status, tasks, onTaskClick, onAddTask, labelColorMap }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
-  const style = COLUMN_STYLES[status] ?? { header: 'text-slate-600', dot: 'bg-slate-400' };
   const label = COLUMN_LABELS[status] ?? status;
 
   return (
-    <div className={cn(
-      'flex flex-col bg-slate-50 rounded-2xl border transition-colors min-w-[270px] w-[270px] flex-shrink-0',
-      isOver ? 'border-[#0F2D52]/30 bg-[#EFF5FB]' : 'border-slate-200'
-    )}>
+    <div className="flex flex-col min-w-[280px] w-[280px] flex-shrink-0 bg-white rounded-2xl shadow-sm h-full overflow-hidden">
       {/* Column header */}
-      <div className="px-4 pt-4 pb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className={cn('w-2 h-2 rounded-full flex-shrink-0', style.dot)} />
-          <span className={cn('text-sm font-semibold', style.header)}>{label}</span>
-          <span className="text-xs text-slate-400 font-medium">{tasks.length}</span>
-        </div>
+      <div className="flex items-center gap-2 px-4 pt-4 pb-3 border-b border-slate-200">
+        <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500">{label}</span>
+        <span className="text-[11px] font-semibold text-slate-400">{tasks.length}</span>
+        <div className="flex-1" />
         <button
           onClick={onAddTask}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-all"
+          className="p-1 rounded-md text-slate-400 hover:text-[#0F2D52] hover:bg-slate-100 transition-all"
           title={`Add task to ${label}`}
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Task list */}
-      <div ref={setNodeRef} className="flex-1 px-3 pb-4 space-y-2 min-h-[80px]">
+      {/* Task list — droppable area */}
+      <div
+        ref={setNodeRef}
+        className={cn(
+          'flex-1 space-y-2 min-h-[60px] px-2 pt-3 pb-3 overflow-y-auto transition-colors',
+          isOver && 'bg-blue-50/40'
+        )}
+      >
         <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map(task => (
-            <TaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
+            <TaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} labelColorMap={labelColorMap} />
           ))}
         </SortableContext>
-        {tasks.length === 0 && (
-          <div className="h-16 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center">
-            <span className="text-xs text-slate-400">No tasks</span>
-          </div>
-        )}
       </div>
     </div>
   );
