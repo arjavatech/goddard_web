@@ -9,7 +9,7 @@ interface Props {
   onTaskUpdate: (taskId: string, update: { status?: string; priority?: string; assignedTo?: string | null }) => void;
 }
 
-const STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'];
+const STATUSES = ['scheduled', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'];
 const PRIORITIES = ['none', 'low', 'medium', 'high', 'critical'];
 
 const PRIORITY_COLOR: Record<string, string> = {
@@ -21,7 +21,7 @@ const PRIORITY_COLOR: Record<string, string> = {
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  backlog:     'bg-slate-50 text-slate-500',
+  scheduled:   'bg-indigo-50 text-indigo-600',
   todo:        'bg-slate-100 text-slate-600',
   in_progress: 'bg-blue-100 text-blue-700',
   in_review:   'bg-purple-100 text-purple-700',

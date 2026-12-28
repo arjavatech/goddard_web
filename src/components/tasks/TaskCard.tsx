@@ -46,17 +46,17 @@ export function initials(name: string): string {
 type ChecklistItem = { done: boolean };
 
 const STATUS_BADGE: Record<string, string> = {
-  backlog:     'bg-slate-100 text-slate-500',
+  scheduled:   'bg-indigo-50 text-indigo-600',
   todo:        'bg-sky-100 text-sky-600',
   in_progress: 'bg-amber-100 text-amber-600',
   in_review:   'bg-violet-100 text-violet-600',
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  backlog: 'Backlog',
-  todo: 'To Do',
+  scheduled:   'Scheduled',
+  todo:        'To Do',
   in_progress: 'In Progress',
-  in_review: 'In Review',
+  in_review:   'In Review',
 };
 
 interface Props {

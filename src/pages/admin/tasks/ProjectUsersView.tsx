@@ -16,7 +16,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { UserColumn } from '../../../components/tasks/UserColumn';
 import { TaskCard } from '../../../components/tasks/TaskCard';
 
-const ACTIVE_STATUSES = ['backlog', 'todo', 'in_progress', 'in_review'];
+const ACTIVE_STATUSES = ['scheduled', 'todo', 'in_progress', 'in_review'];
 
 interface Props {
   tasks: TaskItem[];

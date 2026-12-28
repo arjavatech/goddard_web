@@ -31,7 +31,7 @@ import { ProjectUsersView } from './ProjectUsersView';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
 
-const COLUMNS = ['backlog', 'todo', 'in_progress', 'in_review', 'done'];
+const COLUMNS = ['scheduled', 'todo', 'in_progress', 'in_review', 'done'];
 
 export function ProjectBoard() {
   const { schoolSlug, projectId } = useParams<{ schoolSlug: string; projectId: string }>();

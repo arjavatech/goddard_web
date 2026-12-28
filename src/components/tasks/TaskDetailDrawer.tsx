@@ -53,7 +53,7 @@ const PRIORITY_COLOR: Record<string, string> = {
   low: 'bg-slate-100 text-slate-500 border-slate-200',
 };
 
-const STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'];
+const STATUSES = ['scheduled', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
 interface Props {
@@ -147,6 +147,18 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
 
   const handleSave = async () => {
     if (!task || !draft) return;
+    if (draft.status === 'scheduled') {
+      const threshold = new Date();
+      threshold.setDate(threshold.getDate() + 30);
+      if (!draft.dueDate) {
+        showToast('error', 'Scheduled tasks require a due date.');
+        return;
+      }
+      if (new Date(draft.dueDate) <= threshold) {
+        showToast('error', 'Scheduled tasks must have a due date more than 30 days in the future.');
+        return;
+      }
+    }
     setSaving(true);
     try {
       await updateTask(task.id, {
@@ -473,6 +485,17 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                     value={draft.dueDate ?? ''}
                     onChange={e => setDraft(d => ({ ...d!, dueDate: e.target.value || null }))}
                   />
+                  {draft.status === 'scheduled' && (
+                    <p className="mt-1 text-xs text-indigo-600 leading-snug">
+                      This task is scheduled. It will automatically move to <strong>To Do</strong> 30 days before the due date.
+                    </p>
+                  )}
+                  {draft.status === 'scheduled' && (() => {
+                    if (!draft.dueDate) return <p className="mt-1 text-xs text-red-500">Scheduled tasks require a due date.</p>;
+                    const t = new Date(); t.setDate(t.getDate() + 30);
+                    if (new Date(draft.dueDate) <= t) return <p className="mt-1 text-xs text-red-500">Due date must be more than 30 days in the future.</p>;
+                    return null;
+                  })()}
                 </div>
               </div>
 

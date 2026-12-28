@@ -6,7 +6,7 @@ import { TaskCard } from './TaskCard';
 import type { TaskItem } from '../../services/api/tasks';
 
 const COLUMN_LABELS: Record<string, string> = {
-  backlog:     'Backlog',
+  scheduled:   'Scheduled',
   todo:        'To Do',
   in_progress: 'In Progress',
   in_review:   'In Review',
