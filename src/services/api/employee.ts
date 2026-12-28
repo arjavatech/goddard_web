@@ -21,6 +21,7 @@ export type Employee = {
   taptimePin?: string;
   offerStatus?: string | null;
   offerLetterCustomFields?: Record<string, any>;
+  profilePicUrl?: string | null;
 };
 
 export type EmployeeFormTemplate = {
@@ -101,6 +102,7 @@ function mapEmployee(raw: any): Employee {
     taptimePin: raw.taptime_pin ?? undefined,
     offerStatus: raw.offer_status ?? null,
     offerLetterCustomFields: raw.offer_letter_custom_fields ?? undefined,
+    profilePicUrl: raw.profile_pic_url ?? null,
   };
 }
 

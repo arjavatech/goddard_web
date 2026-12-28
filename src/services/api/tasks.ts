@@ -25,6 +25,7 @@ export interface ProjectMember {
   userName: string | null;
   userEmail: string | null;
   userRole: string | null;
+  profilePicUrl?: string | null;
 }
 
 export interface TaskProjectDetail extends TaskProjectItem {

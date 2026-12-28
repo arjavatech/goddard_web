@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '../ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { UserAvatar } from '../ui/UserAvatar';
 
 export function Header() {
   const { userData, schoolName, schoolSubdomain } = useUserContext();
@@ -15,11 +16,7 @@ export function Header() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const initials = userData?.firstName && userData?.lastName
-    ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
-    : 'U';
-
-  const displayName = (userData?.firstName || userData?.lastName)
+  const displayName =(userData?.firstName || userData?.lastName)
     ? [userData?.firstName ?? '', userData?.lastName ?? ''].filter(Boolean).join(' ')
     : userData?.email || 'User';
 
@@ -51,9 +48,7 @@ export function Header() {
     <>
       <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/60">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base shadow-sm flex-shrink-0">
-            {initials}
-          </div>
+          <UserAvatar name={displayName} profilePicUrl={userData?.profilePicUrl} size="md" />
           <div>
             <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{displayName}</p>
             <p className="text-xs text-slate-400">{roleLabel}</p>
@@ -96,9 +91,7 @@ export function Header() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-1 rounded-xl px-1 py-1 hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all duration-150 focus:outline-none">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0">
-                      {initials}
-                    </div>
+                    <UserAvatar name={displayName} profilePicUrl={userData?.profilePicUrl} size="xs" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto min-w-[14rem] p-0 rounded-xl border border-slate-100 shadow-xl bg-white overflow-hidden">
@@ -118,9 +111,7 @@ export function Header() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-1 rounded-xl px-1 py-1 hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all duration-150 focus:outline-none">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      {initials}
-                    </div>
+                    <UserAvatar name={displayName} profilePicUrl={userData?.profilePicUrl} size="xs" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto min-w-[14rem] p-0 rounded-xl border border-slate-100 shadow-xl bg-white overflow-hidden">
@@ -158,9 +149,7 @@ export function Header() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all duration-150 focus:outline-none">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-sm shadow-sm flex-shrink-0">
-                    {initials}
-                  </div>
+                  <UserAvatar name={displayName} profilePicUrl={userData?.profilePicUrl} size="sm" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-auto min-w-[15rem] p-0 rounded-xl border border-slate-100 shadow-xl bg-white overflow-hidden">

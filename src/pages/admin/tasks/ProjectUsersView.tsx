@@ -107,12 +107,13 @@ export function ProjectUsersView({ tasks, members, onTaskClick, onTaskUpdated, l
     }
   };
 
-  const columns: Array<{ userId: string | null; userName: string; userEmail?: string | null }> = [
+  const columns: Array<{ userId: string | null; userName: string; userEmail?: string | null; userProfilePicUrl?: string | null }> = [
     { userId: null, userName: 'Unassigned' },
     ...members.map(m => ({
       userId: m.userId,
       userName: m.userName ?? '',
       userEmail: m.userEmail,
+      userProfilePicUrl: m.profilePicUrl,
     })),
   ];
 
@@ -148,6 +149,7 @@ export function ProjectUsersView({ tasks, members, onTaskClick, onTaskUpdated, l
                 userId={col.userId}
                 userName={col.userName}
                 userEmail={col.userEmail}
+                userProfilePicUrl={col.userProfilePicUrl}
                 tasks={getColumnTasks(col.userId)}
                 onTaskClick={task => onTaskClick(task.id)}
                 labelColorMap={labelColorMap}

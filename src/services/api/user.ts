@@ -51,6 +51,7 @@ export type UserContext = {
   offerStatus?: string | null;
   employeeId?: string | null;
   vendorId?: string | null;
+  profilePicUrl?: string | null;
 };
 
 const schoolSettingsSchema = z.object({
@@ -110,6 +111,7 @@ const userContextSchema = z.object({
   offer_status: z.string().nullable().optional(),
   employee_id: z.string().nullable().optional(),
   vendor_id: z.string().nullable().optional(),
+  profile_pic_url: z.string().nullable().optional(),
 }).passthrough();
 
 let inFlightUserContextRequest: Promise<UserContext> | null = null;
@@ -162,6 +164,7 @@ export async function fetchUserContext(): Promise<UserContext> {
       offerStatus: data.offer_status ?? null,
       employeeId: data.employee_id ?? null,
       vendorId: data.vendor_id ?? null,
+      profilePicUrl: data.profile_pic_url ?? null,
     };
 
     if (!result.parentId && data.id) {

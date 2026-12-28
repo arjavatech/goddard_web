@@ -1,6 +1,6 @@
 import { Mail, Phone, MapPin, Shield, Building2, CheckCircle2, Calendar, ChevronLeft, Briefcase, Users, Bell, KeyRound } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUserContext } from '../contexts/UserContext';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
@@ -15,6 +15,8 @@ import { getImpersonationUserId } from '../services/auth/session';
 import { useNotificationsContext } from '../contexts/NotificationsContext';
 import { mirrorOwnTapTimePin } from '../services/api/user';
 import { TapTimeService } from '../services/api/tapTime';
+import { UserAvatar } from '../components/ui/UserAvatar';
+import { uploadProfilePicture, saveProfilePicUrl } from '../services/api/upload';
 
 function ProfileContent() {
   const { userData, schoolName, schoolPhone, schoolEmail, schoolAddress, refreshUserData } = useUserContext();
@@ -25,9 +27,6 @@ function ProfileContent() {
   const isVendor = role === 'vendor';
 
   const displayName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || userData?.email || '—';
-  const initials = userData?.firstName && userData?.lastName
-    ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase()
-    : (userData?.email?.[0]?.toUpperCase() ?? 'U');
 
   const roleLabel = role === 'superadmin' ? 'Super Admin' : isAdmin ? 'Admin' : isEmployee ? 'Teacher' : isVendor ? 'Vendor' : 'Parent';
   const roleBadgeVariant: any = isAdmin ? 'default' : isEmployee ? 'info' : 'success';
@@ -43,6 +42,28 @@ function ProfileContent() {
   const { pushPermission, pushRegistration, pushError, enablePush } = useNotificationsContext();
   const [enablingPush, setEnablingPush] = useState(false);
   const [tapTimePin, setTapTimePin] = useState(userData?.taptimePin ?? '');
+  const [uploadingPic, setUploadingPic] = useState(false);
+  const [localProfilePicUrl, setLocalProfilePicUrl] = useState<string | null>(userData?.profilePicUrl ?? null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleProfilePicClick = () => fileInputRef.current?.click();
+
+  const handleProfilePicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPic(true);
+    try {
+      const url = await uploadProfilePicture(file);
+      await saveProfilePicUrl(url);
+      setLocalProfilePicUrl(url);
+      refreshUserData?.();
+    } catch (err) {
+      console.error('Profile picture upload failed:', err);
+    } finally {
+      setUploadingPic(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
   const [savingTapTimePin, setSavingTapTimePin] = useState(false);
   const [tapTimePinError, setTapTimePinError] = useState<string | null>(null);
   const [tapTimePinSuccess, setTapTimePinSuccess] = useState<string | null>(null);
@@ -177,10 +198,23 @@ function ProfileContent() {
           <div className="flex items-end justify-between -mt-10 mb-5">
 
             <div className="relative">
-              <div className="w-20 h-20 rounded-2xl bg-white ring-4 ring-white shadow-lg flex items-center justify-center">
-                <span className="text-2xl font-black text-[#0F2D52] tracking-tight">{initials}</span>
+              <div className={`w-20 h-20 rounded-2xl bg-white ring-4 ring-white shadow-lg flex items-center justify-center overflow-hidden ${uploadingPic ? 'opacity-60' : ''}`}>
+                <UserAvatar
+                  name={displayName}
+                  profilePicUrl={localProfilePicUrl}
+                  size="lg"
+                  className="w-20 h-20 rounded-2xl text-2xl font-black"
+                  onUploadClick={handleProfilePicClick}
+                />
               </div>
               <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-400 rounded-full border-2 border-white" />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleProfilePicChange}
+              />
             </div>
             <Badge variant={roleBadgeVariant} className="text-xs px-3 py-1 rounded-full font-semibold shadow-sm">
               {roleLabel}

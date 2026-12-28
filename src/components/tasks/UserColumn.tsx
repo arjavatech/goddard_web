@@ -2,19 +2,21 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { User } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { TaskCard, avatarColor, initials } from './TaskCard';
+import { TaskCard } from './TaskCard';
+import { UserAvatar } from '../ui/UserAvatar';
 import type { TaskItem } from '../../services/api/tasks';
 
 interface Props {
   userId: string | null;
   userName: string;
   userEmail?: string | null;
+  userProfilePicUrl?: string | null;
   tasks: TaskItem[];
   onTaskClick: (task: TaskItem) => void;
   labelColorMap?: Record<string, string>;
 }
 
-export function UserColumn({ userId, userName, userEmail, tasks, onTaskClick, labelColorMap }: Props) {
+export function UserColumn({ userId, userName, userEmail, userProfilePicUrl, tasks, onTaskClick, labelColorMap }: Props) {
   const columnId = userId ?? 'unassigned';
   const { setNodeRef, isOver } = useDroppable({ id: columnId });
 
@@ -30,14 +32,7 @@ export function UserColumn({ userId, userName, userEmail, tasks, onTaskClick, la
             <User className="w-3.5 h-3.5 text-slate-400" />
           </span>
         ) : (
-          <span
-            className={cn(
-              'w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0',
-              avatarColor(displayName)
-            )}
-          >
-            {initials(displayName)}
-          </span>
+          <UserAvatar name={displayName} profilePicUrl={userProfilePicUrl} size="xs" className="w-7 h-7 text-[11px]" />
         )}
         <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 truncate flex-1">
           {isUnassigned ? 'Unassigned' : displayName}
