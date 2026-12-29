@@ -480,7 +480,7 @@ export function VendorDetail() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <UserAvatar name={vendorName} profilePicUrl={vendor.profilePicUrl ?? null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
+              <UserAvatar name={vendorName} profilePicUrl={vendor.profilePicUrl ?? null} size="md" className="flex-shrink-0 shadow-sm" />
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold text-sm text-slate-900">{vendorName}</div>
                 <div className="text-xs text-slate-400 mt-0.5">{vendor.email}</div>

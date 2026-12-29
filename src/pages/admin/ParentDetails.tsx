@@ -994,7 +994,7 @@ export function ParentDetails() {
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 w-full">
                           <div className="flex flex-wrap items-center gap-2">
-                            <UserAvatar name={primaryData.name} profilePicUrl={isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
+                            <UserAvatar name={primaryData.name} profilePicUrl={isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="flex-shrink-0 shadow-sm" />
                             <h1 className="text-lg sm:text-2xl font-extrabold text-slate-950 tracking-tight truncate">
                               {primaryData.name}
                             </h1>
@@ -1034,7 +1034,7 @@ export function ParentDetails() {
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0 w-full">
                               <div className="flex flex-wrap items-center gap-2">
-                                <UserAvatar name={secondaryData.name} profilePicUrl={!isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
+                                <UserAvatar name={secondaryData.name} profilePicUrl={!isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="flex-shrink-0 shadow-sm" />
                                 <h2 className="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight truncate">
                                   {secondaryData.name}
                                 </h2>

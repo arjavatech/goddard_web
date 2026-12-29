@@ -201,25 +201,22 @@ export const EmployeeService = {
     employeeType?: string;
     joinedOn?: string;
     schoolId: string;
-  }): Promise<{ employeeId: string; userId: string; inviteId: string; emailSent: boolean; message: string; offerLetterRequired?: boolean; offerLetterSent?: boolean }> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: '/teachers/invite',
-        body: {
-          school_id: employeeData.schoolId,
-          first_name: employeeData.firstName,
-          last_name: employeeData.lastName,
-          email: employeeData.email,
-          phone: employeeData.phone,
-          phone_country: employeeData.phoneCountry,
-          address: employeeData.address,
-          employee_type: employeeData.employeeType,
-          joined_on: employeeData.joinedOn,
-        },
-      },
-      z.any(),
-    );
+  }, profileFile?: File): Promise<{ employeeId: string; userId: string; inviteId: string; emailSent: boolean; message: string; offerLetterRequired?: boolean; offerLetterSent?: boolean }> {
+    const payload = {
+      school_id: employeeData.schoolId,
+      first_name: employeeData.firstName,
+      last_name: employeeData.lastName,
+      email: employeeData.email,
+      phone: employeeData.phone,
+      phone_country: employeeData.phoneCountry,
+      address: employeeData.address,
+      employee_type: employeeData.employeeType,
+      joined_on: employeeData.joinedOn,
+    };
+    const formData = new FormData();
+    formData.append('data', JSON.stringify(payload));
+    if (profileFile) formData.append('profile_pic', profileFile);
+    const data = await authedFetch({ method: 'POST', url: '/teachers/invite', body: formData }, z.any());
     return {
       employeeId: data.employee_id,
       userId: data.user_id,

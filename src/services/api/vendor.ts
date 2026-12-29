@@ -177,24 +177,21 @@ export const VendorService = {
     vendorType?: string;
     joinedOn?: string;
     schoolId: string;
-  }): Promise<{ vendorId: string; userId: string; inviteId: string; emailSent: boolean; message: string }> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: '/vendors/invite',
-        body: {
-          school_id: vendorData.schoolId,
-          first_name: vendorData.firstName,
-          last_name: vendorData.lastName,
-          email: vendorData.email,
-          phone: vendorData.phone,
-          address: vendorData.address,
-          vendor_type: vendorData.vendorType,
-          joined_on: vendorData.joinedOn,
-        },
-      },
-      z.any(),
-    );
+  }, profileFile?: File): Promise<{ vendorId: string; userId: string; inviteId: string; emailSent: boolean; message: string }> {
+    const payload = {
+      school_id: vendorData.schoolId,
+      first_name: vendorData.firstName,
+      last_name: vendorData.lastName,
+      email: vendorData.email,
+      phone: vendorData.phone,
+      address: vendorData.address,
+      vendor_type: vendorData.vendorType,
+      joined_on: vendorData.joinedOn,
+    };
+    const formData = new FormData();
+    formData.append('data', JSON.stringify(payload));
+    if (profileFile) formData.append('profile_pic', profileFile);
+    const data = await authedFetch({ method: 'POST', url: '/vendors/invite', body: formData }, z.any());
     return {
       vendorId: data.vendor_id,
       userId: data.user_id,

@@ -306,7 +306,7 @@ export function ClassroomDetails() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleInviteParent = async () => {
+  const handleInviteParent = async (profileFile?: File) => {
     if (!validateInviteForm()) return;
     if (!parentFirstName || !parentLastName || !parentEmail || !childFirstName || !childLastName || !childDob || !childGender || !childClassroom) return;
 
@@ -329,7 +329,7 @@ export function ClassroomDetails() {
         secondaryParentLastName: secondaryParentLastName.trim() || undefined,
         secondaryParentPhoneNumber: secondaryParentPhoneNumber.trim() || undefined,
         secondaryParentRelationType: secondaryRelationType || undefined
-      });
+      }, profileFile);
       
   
       const newStudent: Student = {

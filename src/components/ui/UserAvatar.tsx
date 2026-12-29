@@ -1,13 +1,14 @@
 import { Camera } from 'lucide-react';
 import { avatarColor, initials } from '../tasks/TaskCard';
 
-type Size = 'xs' | 'sm' | 'md' | 'lg';
+type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 const sizeClasses: Record<Size, string> = {
   xs: 'w-6 h-6 text-[10px]',
   sm: 'w-8 h-8 text-xs',
   md: 'w-10 h-10 text-sm',
   lg: 'w-14 h-14 text-xl',
+  xl: 'w-20 h-20 text-2xl',
 };
 
 interface Props {

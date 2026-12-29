@@ -571,7 +571,7 @@ export function ParentManagement() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleInviteParent = async () => {
+  const handleInviteParent = async (profileFile?: File) => {
     if (!validateInviteForm()) return;
     
     if (!schoolId) throw new Error('School context not found');
@@ -614,7 +614,7 @@ export function ParentManagement() {
         secondaryParentLastName: secondaryParentLastName.trim() || undefined,
         secondaryParentPhoneNumber: secondaryParentPhoneNumber.trim() || undefined,
         secondaryParentRelationType: secondaryRelationType || undefined
-      });
+      }, profileFile);
       
       // Re-fetch to get the real parent_id assigned by the DB
       const refreshed = await fetchParentDetails(schoolId).catch(() => null);

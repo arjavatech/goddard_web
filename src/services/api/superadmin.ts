@@ -57,19 +57,20 @@ export async function inviteSuperAdmin(
   firstName: string,
   lastName: string,
   schoolId: string,
-  phoneNumber?: string
+  phoneNumber?: string,
+  profileFile?: File
 ): Promise<void> {
-  await authedFetch({
-    method: 'POST',
-    url: '/superadmins/invite',
-    body: {
-      email,
-      school_id: schoolId,
-      first_name: firstName,
-      last_name: lastName,
-      phone_number: phoneNumber || null
-    }
-  }, z.object({}).passthrough());
+  const payload = {
+    email,
+    school_id: schoolId,
+    first_name: firstName,
+    last_name: lastName,
+    phone_number: phoneNumber || null
+  };
+  const formData = new FormData();
+  formData.append('data', JSON.stringify(payload));
+  if (profileFile) formData.append('profile_pic', profileFile);
+  await authedFetch({ method: 'POST', url: '/superadmins/invite', body: formData }, z.object({}).passthrough());
 }
 
 export async function updateSuperAdmin(

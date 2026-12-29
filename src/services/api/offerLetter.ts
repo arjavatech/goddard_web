@@ -218,26 +218,24 @@ export const OfferLetterService = {
     joinedOn?: string;
     permissions?: string[];
     customFields?: Record<string, string>;
+    profileFile?: File;
   }): Promise<{ employeeId: string; userId: string; offerLetterId: string; offerSent: boolean; message: string }> {
-    const data = await authedFetch(
-      {
-        method: 'POST',
-        url: '/offer-letters/invite',
-        body: {
-          school_id: params.schoolId,
-          role: params.role,
-          first_name: params.firstName,
-          last_name: params.lastName,
-          email: params.email,
-          phone: params.phone,
-          employee_type: params.employeeType,
-          joined_on: params.joinedOn,
-          permissions: params.permissions,
-          custom_fields: params.customFields && Object.keys(params.customFields).length > 0 ? params.customFields : undefined,
-        },
-      },
-      z.any(),
-    );
+    const payload = {
+      school_id: params.schoolId,
+      role: params.role,
+      first_name: params.firstName,
+      last_name: params.lastName,
+      email: params.email,
+      phone: params.phone,
+      employee_type: params.employeeType,
+      joined_on: params.joinedOn,
+      permissions: params.permissions,
+      custom_fields: params.customFields && Object.keys(params.customFields).length > 0 ? params.customFields : undefined,
+    };
+    const formData = new FormData();
+    formData.append('data', JSON.stringify(payload));
+    if (params.profileFile) formData.append('profile_pic', params.profileFile);
+    const data = await authedFetch({ method: 'POST', url: '/offer-letters/invite', body: formData }, z.any());
     return {
       employeeId: data.employee_id,
       userId: data.user_id,

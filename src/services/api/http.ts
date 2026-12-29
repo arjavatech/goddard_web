@@ -15,8 +15,9 @@ function delay(ms: number): Promise<void> {
 export async function httpFetch<T>(req: HttpRequest, opts: FetchOptions = {}): Promise<HttpResponse<T>> {
   const { authToken, retryCount = 0 } = opts;
   const url = req.url.startsWith('http') ? req.url : `${apiBaseUrl}${req.url}`;
+  const isFormData = req.body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(req.headers ?? {})
   };
 
@@ -30,7 +31,7 @@ export async function httpFetch<T>(req: HttpRequest, opts: FetchOptions = {}): P
     res = await fetchWithTokenRefresh(url, {
       method: req.method,
       headers,
-      body: req.body ? JSON.stringify(req.body) : undefined,
+      body: isFormData ? (req.body as FormData) : (req.body ? JSON.stringify(req.body) : undefined),
       cache: req.cache
     });
 

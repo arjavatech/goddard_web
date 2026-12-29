@@ -566,7 +566,7 @@ export async function inviteParent(schoolId: string, parentData: {
   secondaryParentLastName?: string;
   secondaryParentPhoneNumber?: string;
   secondaryParentRelationType?: string;
-}): Promise<void> {
+}, profileFile?: File): Promise<void> {
   const [childFirstName, ...childLastNameParts] = parentData.childFullName.split(' ');
   const childLastName = childLastNameParts.join(' ');
 
@@ -609,11 +609,15 @@ export async function inviteParent(schoolId: string, parentData: {
     }
   }
 
+  const formData = new FormData();
+  formData.append('data', JSON.stringify(body));
+  if (profileFile) formData.append('profile_pic', profileFile);
+
   try {
     await authedFetch({
       method: 'POST',
       url: '/enrollments/parent-invite',
-      body
+      body: formData
     }, z.union([z.object({}), z.string()]));
   } catch (error: any) {
     // Check for email bounce error (external service error) - 502 indicates email was suppressed
@@ -1249,22 +1253,27 @@ export async function inviteAdmin(
   phoneNumber?: string,
   permissions?: string[],
   joinedOn?: string,
-  address?: string
+  address?: string,
+  profileFile?: File
 ): Promise<void> {
+  const payload = {
+    email,
+    school_id: schoolId,
+    first_name: firstName,
+    last_name: lastName,
+    phone_number: phoneNumber || null,
+    ...(address ? { address } : {}),
+    ...(joinedOn ? { joined_on: joinedOn } : {}),
+    ...(permissions !== undefined && { permissions }),
+  };
+  const formData = new FormData();
+  formData.append('data', JSON.stringify(payload));
+  if (profileFile) formData.append('profile_pic', profileFile);
   try {
     await authedFetch({
       method: 'POST',
       url: '/auth/invite-create',
-      body: {
-        email,
-        school_id: schoolId,
-        first_name: firstName,
-        last_name: lastName,
-        phone_number: phoneNumber || null,
-        ...(address ? { address } : {}),
-        ...(joinedOn ? { joined_on: joinedOn } : {}),
-        ...(permissions !== undefined && { permissions }),
-      }
+      body: formData,
     }, z.object({}));
   } catch (error: any) {
     // Check for email bounce error (external service error)

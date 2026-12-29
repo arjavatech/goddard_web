@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -59,6 +59,10 @@ export function SchoolSuperAdminManagement() {
   const [isSaving, setIsSaving] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
+  const [inviteProfileFile, setInviteProfileFile] = useState<File | null>(null);
+  const [inviteProfilePreviewUrl, setInviteProfilePreviewUrl] = useState<string | null>(null);
+  const invitePhotoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); }, [inviteProfilePreviewUrl]);
 
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
@@ -91,7 +95,12 @@ export function SchoolSuperAdminManagement() {
 
   useEffect(() => { load(); }, [load]);
 
-  const resetForm = () => { setFirstName(''); setLastName(''); setEmail(''); setPhone(''); setEmailError(''); };
+  const resetForm = () => {
+    setFirstName(''); setLastName(''); setEmail(''); setPhone(''); setEmailError('');
+    setInviteProfileFile(null);
+    if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl);
+    setInviteProfilePreviewUrl(null);
+  };
 
   const openInvite = () => { resetForm(); setIsInviteOpen(true); };
   const openEdit = (item: SuperAdminUser) => {
@@ -126,7 +135,7 @@ export function SchoolSuperAdminManagement() {
     setEmailError('');
     setIsSaving(true);
     try {
-      await inviteSuperAdmin(email.trim(), firstName.trim(), lastName.trim(), schoolId, phone.trim());
+      await inviteSuperAdmin(email.trim(), firstName.trim(), lastName.trim(), schoolId, phone.trim(), inviteProfileFile ?? undefined);
       showToast('success', 'Super Admin invited successfully. An invitation email has been sent.');
       setIsInviteOpen(false);
       load();
@@ -480,6 +489,17 @@ export function SchoolSuperAdminManagement() {
             <DialogTitle className="text-lg font-bold text-slate-900">Invite New Super Admin</DialogTitle>
             <p className="text-xs text-slate-500 font-medium">Super Admins have full school-level administrative access.</p>
           </DialogHeader>
+          <div className="flex flex-col items-center gap-1 mb-3">
+            <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => invitePhotoInputRef.current?.click()}>
+              {inviteProfilePreviewUrl
+                ? <img src={inviteProfilePreviewUrl} className="w-full h-full object-cover" />
+                : <UserAvatar name={`${firstName} ${lastName}`} profilePicUrl={null} size="xl" />}
+            </div>
+            <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => invitePhotoInputRef.current?.click()}>
+              {inviteProfileFile ? 'Change photo' : 'Add photo (optional)'}
+            </button>
+            <input ref={invitePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setInviteProfileFile(f); if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); setInviteProfilePreviewUrl(URL.createObjectURL(f)); }} />
+          </div>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>

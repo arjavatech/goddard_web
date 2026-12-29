@@ -543,7 +543,7 @@ export function AdminDetailPage() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <UserAvatar name={adminName} profilePicUrl={admin.profile_pic_url ?? null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
+              <UserAvatar name={adminName} profilePicUrl={admin.profile_pic_url ?? null} size="md" className="flex-shrink-0 shadow-sm" />
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold text-sm text-slate-900">{adminName}</div>
                 <div className="text-xs text-slate-400 mt-0.5">{admin.email}</div>

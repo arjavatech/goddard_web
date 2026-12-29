@@ -189,19 +189,14 @@ function ProfileContent() {
           {/* Avatar row */}
           <div className="flex items-end justify-between -mt-10 mb-5">
 
-            <div className="relative">
-              <div className="w-20 h-20 rounded-2xl bg-white ring-4 ring-white shadow-lg flex items-center justify-center overflow-hidden">
-                <ProfileAvatarEditor
-                  name={displayName}
-                  profilePicUrl={localProfilePicUrl}
-                  size="lg"
-                  onUpload={handlePicUpload}
-                  onRemove={handlePicRemove}
-                  className="rounded-2xl"
-                />
-              </div>
-              <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-400 rounded-full border-2 border-white" />
-            </div>
+            <ProfileAvatarEditor
+              name={displayName}
+              profilePicUrl={localProfilePicUrl}
+              size="xl"
+              onUpload={handlePicUpload}
+              onRemove={handlePicRemove}
+              badge={<span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 bg-emerald-400 rounded-full border-2 border-white z-10" />}
+            />
             <Badge variant={roleBadgeVariant} className="text-xs px-3 py-1 rounded-full font-semibold shadow-sm">
               {roleLabel}
             </Badge>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -8,6 +8,7 @@ import { useUserContext } from '../../contexts/UserContext';
 import { OfferLetterService, type OfferLetterField } from '../../services/api/offerLetter';
 import { PERMISSION_GROUPS } from '../../constants/permissions';
 import { UserCircle, Shield } from 'lucide-react';
+import { UserAvatar } from '../ui/UserAvatar';
 
 interface Props {
   open: boolean;
@@ -43,6 +44,10 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
   const [permissions, setPermissions] = useState<string[]>([]);
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profilePreviewUrl, setProfilePreviewUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl); }, [profilePreviewUrl]);
 
   const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]/g, '');
   const getAutoFill = (filloutParam: string): string | null => {
@@ -126,6 +131,7 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
         joinedOn: joinedOn || undefined,
         permissions: role === 'admin' ? permissions : undefined,
         customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
+        profileFile: profileFile ?? undefined,
       });
       const offerSent = result.offerSent;
       showToast('success', offerSent
@@ -148,6 +154,9 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
     setEmployeeType('Full Time'); setJoinedOn(''); setAddress('');
     setPermissions([]);
     setCustomFields({});
+    setProfileFile(null);
+    if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl);
+    setProfilePreviewUrl(null);
     onOpenChange(false);
   };
 
@@ -207,6 +216,17 @@ export function InviteOfferLetterDialog({ open, onOpenChange, schoolId, offerLet
           {/* Step 1: Personal info */}
           {step === 1 && (
             <div className="space-y-4 py-2">
+              <div className="flex flex-col items-center gap-1 mb-2">
+                <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => photoInputRef.current?.click()}>
+                  {profilePreviewUrl
+                    ? <img src={profilePreviewUrl} className="w-full h-full object-cover" />
+                    : <UserAvatar name={`${firstName} ${lastName}`} profilePicUrl={null} size="xl" />}
+                </div>
+                <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => photoInputRef.current?.click()}>
+                  {profileFile ? 'Change photo' : 'Add photo (optional)'}
+                </button>
+                <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setProfileFile(f); if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl); setProfilePreviewUrl(URL.createObjectURL(f)); }} />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -8,11 +8,12 @@ import { ValidatedEmailInput } from '../ui/validated-email-input';
 import { PhoneInput, validatePhoneNumber } from '../ui/phone-input';
 import { Mail, ChevronDown, ChevronUp, UserPlus } from 'lucide-react';
 import { validateEmail } from '../../lib/emailValidation';
+import { UserAvatar } from '../ui/UserAvatar';
 
 interface InviteParentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onInvite: () => Promise<void>;
+  onInvite: (profileFile?: File) => Promise<void>;
   parentFirstName: string;
   setParentFirstName: (value: string) => void;
   parentLastName: string;
@@ -49,6 +50,7 @@ interface InviteParentModalProps {
   inviteFormErrors: { [key: string]: string };
   setInviteFormErrors: (errors: { [key: string]: string } | ((prev: { [key: string]: string }) => { [key: string]: string })) => void;
   isDialogClosing: boolean;
+  onInviteSuccess?: () => void;
 }
 
 export function InviteParentModal({
@@ -93,6 +95,17 @@ export function InviteParentModal({
   isDialogClosing
 }: InviteParentModalProps) {
   const [showSecondaryParent, setShowSecondaryParent] = React.useState(false);
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profilePreviewUrl, setProfilePreviewUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl); }, [profilePreviewUrl]);
+
+  const handleInviteClick = async () => {
+    await onInvite(profileFile ?? undefined);
+    setProfileFile(null);
+    if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl);
+    setProfilePreviewUrl(null);
+  };
 
   // Auto-expand if there are pre-existing values or errors in secondary parent fields
   React.useEffect(() => {
@@ -121,6 +134,18 @@ export function InviteParentModal({
           <DialogTitle className="text-lg font-bold text-slate-900">Invite New Parent</DialogTitle>
         </DialogHeader>
         <div className="space-y-5 py-3">
+          {/* Profile photo */}
+          <div className="flex flex-col items-center gap-1">
+            <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => photoInputRef.current?.click()}>
+              {profilePreviewUrl
+                ? <img src={profilePreviewUrl} className="w-full h-full object-cover" />
+                : <UserAvatar name={`${parentFirstName} ${parentLastName}`} profilePicUrl={null} size="xl" />}
+            </div>
+            <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => photoInputRef.current?.click()}>
+              {profileFile ? 'Change photo' : 'Add photo (optional)'}
+            </button>
+            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setProfileFile(f); if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl); setProfilePreviewUrl(URL.createObjectURL(f)); }} />
+          </div>
           {/* Primary Parent */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">Primary Parent Information</h3>
@@ -295,7 +320,7 @@ export function InviteParentModal({
             Cancel
           </Button>
           <AsyncButton
-            onClick={onInvite}
+            onClick={handleInviteClick}
             className="w-full sm:w-auto h-9 sm:h-10 text-sm rounded-xl bg-[#0F2D52] hover:bg-[#163e6b] text-white transition-all duration-200"
             disabled={(() => {
               // Ensure there are no active validation errors displayed

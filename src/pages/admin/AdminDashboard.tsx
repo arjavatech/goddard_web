@@ -271,7 +271,7 @@ export function AdminDashboard() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleInviteParent = async () => {
+  const handleInviteParent = async (profileFile?: File) => {
     if (!validateInviteForm()) return;
 
     try {
@@ -312,7 +312,7 @@ export function AdminDashboard() {
         secondaryParentLastName: secondaryParentLastName.trim() || undefined,
         secondaryParentPhoneNumber: secondaryParentPhoneNumber.trim() || undefined,
         secondaryParentRelationType: secondaryRelationType || undefined
-      });
+      }, profileFile);
 
       setIsInviteDialogOpen(false);
       resetInviteFormState();
