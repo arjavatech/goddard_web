@@ -21,6 +21,7 @@ import { SuperAdminGuideContent } from '../../components/SuperAdminGuideContent'
 import { cn } from '../../lib/utils';
 import { LEGACY_PERMISSION_MAP } from '../../constants/permissions';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 
 interface AdminLayoutProps { children: ReactNode; }
 
@@ -388,8 +389,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     },
   ];
 
-  const initials = userData?.firstName && userData?.lastName
-    ? `${userData.firstName[0]}${userData.lastName[0]}`.toUpperCase() : 'AD';
+  const avatarName = [userData?.firstName, userData?.lastName].filter(Boolean).join(' ') || userData?.email || '';
 
   if (!isReady) {
     return (
@@ -554,9 +554,7 @@ className={cn(
           {/* ── Mobile sidebar footer: User + Logout ── */}
           <div className="flex-shrink-0 border-t border-slate-100 px-4 py-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1a6fc4] to-[#0F2D52] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 ring-1 ring-[#0F2D52]/10 shadow-sm">
-                {initials}
-              </div>
+              <UserAvatar name={avatarName} profilePicUrl={userData?.profilePicUrl} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-900 leading-tight truncate">{userData?.firstName} {userData?.lastName}</p>
               </div>
@@ -708,9 +706,7 @@ className={cn(
           {/* ── Desktop sidebar footer: User + Logout ── */}
           <div className="flex-shrink-0 border-t border-[#1a3a60] px-4 py-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1a6fc4] to-[#0F2D52] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 ring-1 ring-white/15 shadow-sm">
-                {initials}
-              </div>
+              <UserAvatar name={avatarName} profilePicUrl={userData?.profilePicUrl} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-white leading-tight truncate">{userData?.firstName} {userData?.lastName}</p>
               </div>
@@ -777,15 +773,13 @@ className={cn(
                         ? "hover:bg-white/10 hover:border-white/10"
                         : "hover:bg-slate-100 hover:border-slate-200"
                     )}>
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1a6fc4] text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
-                        {initials}
-                      </div>
+                      <UserAvatar name={avatarName} profilePicUrl={userData?.profilePicUrl} size="sm" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-auto min-w-[15rem] p-0 rounded-xl border border-slate-100 shadow-xl bg-white overflow-hidden">
                     <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/60">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1a6fc4] text-white flex items-center justify-center font-bold text-base shadow-sm flex-shrink-0">{initials}</div>
+                        <UserAvatar name={avatarName} profilePicUrl={userData?.profilePicUrl} size="md" />
                         <div>
                           <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{userData?.firstName} {userData?.lastName}</p>
                           <div className="whitespace-nowrap text-xs text-slate-400">{userData?.email}</div>

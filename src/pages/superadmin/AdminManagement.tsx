@@ -1,6 +1,7 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card, CardContent } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -104,8 +105,6 @@ export function AdminManagement() {
 
 
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
-  const [uploadingPic, setUploadingPic] = useState(false);
-  const picFileInputRef = useRef<HTMLInputElement>(null);
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [pinAdmin, setPinAdmin] = useState<AdminUser | null>(null);
@@ -333,35 +332,19 @@ export function AdminManagement() {
     setIsEditDialogOpen(true);
   };
 
-  const handleAdminPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!selectedAdmin || !e.target.files?.[0]) return;
-    const file = e.target.files[0];
-    setUploadingPic(true);
-    try {
-      const url = await uploadProfilePictureForUser(file, selectedAdmin.id);
-      await saveProfilePicUrlForUser(selectedAdmin.id, url);
-      setLocalPicUrl(url);
-      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: url } : a));
-    } catch {
-      showToast('error', 'Failed to upload photo');
-    } finally {
-      setUploadingPic(false);
-      if (picFileInputRef.current) picFileInputRef.current.value = '';
-    }
+  const handleAdminPicUpload = async (file: File) => {
+    if (!selectedAdmin) return;
+    const url = await uploadProfilePictureForUser(file, selectedAdmin.id);
+    await saveProfilePicUrlForUser(selectedAdmin.id, url);
+    setLocalPicUrl(url);
+    setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: url } : a));
   };
 
-  const handleAdminPicDelete = async () => {
+  const handleAdminPicRemove = async () => {
     if (!selectedAdmin) return;
-    setUploadingPic(true);
-    try {
-      await saveProfilePicUrlForUser(selectedAdmin.id, null);
-      setLocalPicUrl(null);
-      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: null } : a));
-    } catch {
-      showToast('error', 'Failed to remove photo');
-    } finally {
-      setUploadingPic(false);
-    }
+    await saveProfilePicUrlForUser(selectedAdmin.id, null);
+    setLocalPicUrl(null);
+    setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: null } : a));
   };
 
   const handleUpdateAdmin = async () => {
@@ -1149,19 +1132,12 @@ export function AdminManagement() {
             {editStep === 1 && (
               <div className="grid grid-cols-2 gap-4 py-2">
                 <div className="col-span-2 flex flex-col items-center gap-2 mb-2">
-                  <UserAvatar
+                  <ProfileAvatarEditor
                     name={`${adminFirstName} ${adminLastName}`}
                     profilePicUrl={localPicUrl}
-                    size="lg"
-                    onUploadClick={() => picFileInputRef.current?.click()}
+                    onUpload={handleAdminPicUpload}
+                    onRemove={handleAdminPicRemove}
                   />
-                  {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
-                  {localPicUrl && !uploadingPic && (
-                    <button type="button" onClick={handleAdminPicDelete} className="text-xs text-red-500 hover:underline">
-                      Remove photo
-                    </button>
-                  )}
-                  <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAdminPicChange} />
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>

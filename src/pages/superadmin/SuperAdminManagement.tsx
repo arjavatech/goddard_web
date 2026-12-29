@@ -1,5 +1,6 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -87,8 +88,6 @@ export function SuperAdminManagement() {
   const [resendingAdminId, setResendingAdminId] = useState<string | null>(null);
   const [admins, setAdmins] = useState<SuperAdminUser[]>([]);
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
-  const [uploadingPic, setUploadingPic] = useState(false);
-  const picFileInputRef = useRef<HTMLInputElement>(null);
 
   const [viewMode, setViewMode] = useState<'card' | 'table'>(
     () => (localStorage.getItem('superAdminMgmtViewMode') as 'card' | 'table') || 'table'
@@ -244,35 +243,19 @@ export function SuperAdminManagement() {
     setIsEditDialogOpen(true);
   };
 
-  const handleSAPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!selectedAdmin || !e.target.files?.[0]) return;
-    const file = e.target.files[0];
-    setUploadingPic(true);
-    try {
-      const url = await uploadProfilePictureForUser(file, selectedAdmin.id);
-      await saveProfilePicUrlForUser(selectedAdmin.id, url);
-      setLocalPicUrl(url);
-      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: url } : a));
-    } catch {
-      showToast('error', 'Failed to upload photo');
-    } finally {
-      setUploadingPic(false);
-      if (picFileInputRef.current) picFileInputRef.current.value = '';
-    }
+  const handleSAPicUpload = async (file: File) => {
+    if (!selectedAdmin) return;
+    const url = await uploadProfilePictureForUser(file, selectedAdmin.id);
+    await saveProfilePicUrlForUser(selectedAdmin.id, url);
+    setLocalPicUrl(url);
+    setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: url } : a));
   };
 
-  const handleSAPicDelete = async () => {
+  const handleSAPicRemove = async () => {
     if (!selectedAdmin) return;
-    setUploadingPic(true);
-    try {
-      await saveProfilePicUrlForUser(selectedAdmin.id, null);
-      setLocalPicUrl(null);
-      setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: null } : a));
-    } catch {
-      showToast('error', 'Failed to remove photo');
-    } finally {
-      setUploadingPic(false);
-    }
+    await saveProfilePicUrlForUser(selectedAdmin.id, null);
+    setLocalPicUrl(null);
+    setAdmins(prev => prev.map(a => a.id === selectedAdmin.id ? { ...a, profile_pic_url: null } : a));
   };
 
   const handleUpdateAdmin = async () => {
@@ -755,19 +738,12 @@ export function SuperAdminManagement() {
             </DialogHeader>
             <div className="space-y-4 py-2">
               <div className="flex flex-col items-center gap-2">
-                <UserAvatar
+                <ProfileAvatarEditor
                   name={`${adminFirstName} ${adminLastName}`}
                   profilePicUrl={localPicUrl}
-                  size="lg"
-                  onUploadClick={() => picFileInputRef.current?.click()}
+                  onUpload={handleSAPicUpload}
+                  onRemove={handleSAPicRemove}
                 />
-                {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
-                {localPicUrl && !uploadingPic && (
-                  <button type="button" onClick={handleSAPicDelete} className="text-xs text-red-500 hover:underline">
-                    Remove photo
-                  </button>
-                )}
-                <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleSAPicChange} />
               </div>
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>

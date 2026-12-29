@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -12,6 +12,7 @@ import { Shield, Search, Plus, Edit, Trash2, RefreshCw, Users, UserCheck, Clock,
 import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { StatCard } from '../../components/ui/stat-card';
 import { DataTable } from '../../components/ui/data-table';
@@ -58,8 +59,6 @@ export function SchoolSuperAdminManagement() {
   const [isSaving, setIsSaving] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
-  const [uploadingPic, setUploadingPic] = useState(false);
-  const picFileInputRef = useRef<HTMLInputElement>(null);
 
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
@@ -104,35 +103,19 @@ export function SchoolSuperAdminManagement() {
     setIsEditOpen(true);
   };
 
-  const handleSAPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!selected || !e.target.files?.[0]) return;
-    const file = e.target.files[0];
-    setUploadingPic(true);
-    try {
-      const url = await uploadProfilePictureForUser(file, selected.id);
-      await saveProfilePicUrlForUser(selected.id, url);
-      setLocalPicUrl(url);
-      setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: url } : a));
-    } catch {
-      showToast('error', 'Failed to upload photo');
-    } finally {
-      setUploadingPic(false);
-      if (picFileInputRef.current) picFileInputRef.current.value = '';
-    }
+  const handleSAPicUpload = async (file: File) => {
+    if (!selected) return;
+    const url = await uploadProfilePictureForUser(file, selected.id);
+    await saveProfilePicUrlForUser(selected.id, url);
+    setLocalPicUrl(url);
+    setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: url } : a));
   };
 
-  const handleSAPicDelete = async () => {
+  const handleSAPicRemove = async () => {
     if (!selected) return;
-    setUploadingPic(true);
-    try {
-      await saveProfilePicUrlForUser(selected.id, null);
-      setLocalPicUrl(null);
-      setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: null } : a));
-    } catch {
-      showToast('error', 'Failed to remove photo');
-    } finally {
-      setUploadingPic(false);
-    }
+    await saveProfilePicUrlForUser(selected.id, null);
+    setLocalPicUrl(null);
+    setSuperAdmins(prev => prev.map(a => a.id === selected.id ? { ...a, profile_pic_url: null } : a));
   };
   const openDelete = (item: SuperAdminUser) => { setSelected(item); setIsDeleteOpen(true); };
 
@@ -543,19 +526,12 @@ export function SchoolSuperAdminManagement() {
             <p className="text-xs text-slate-500 font-medium">Update the name or contact information for this super admin.</p>
           </DialogHeader>
           <div className="flex flex-col items-center gap-2 mb-4">
-            <UserAvatar
+            <ProfileAvatarEditor
               name={`${firstName} ${lastName}`}
               profilePicUrl={localPicUrl}
-              size="lg"
-              onUploadClick={() => picFileInputRef.current?.click()}
+              onUpload={handleSAPicUpload}
+              onRemove={handleSAPicRemove}
             />
-            {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
-            {localPicUrl && !uploadingPic && (
-              <button type="button" onClick={handleSAPicDelete} className="text-xs text-red-500 hover:underline">
-                Remove photo
-              </button>
-            )}
-            <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleSAPicChange} />
           </div>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div>

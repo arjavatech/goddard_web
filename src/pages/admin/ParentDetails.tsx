@@ -18,6 +18,7 @@ import { reviewForm } from '../../services/api/forms';
 import { normalizeFormStatus, COMPLETION_STATUSES } from '../../lib/formStatus';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { ManualUploadModal } from '../../components/admin/ManualUploadModal';
 import { Input } from '../../components/ui/input';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
@@ -53,6 +54,12 @@ interface ChildInfo {
   forms: Form[];
   enrollmentProgress: number;
   childStatus: 'active' | 'archive';
+  primaryParentEmail?: string | null;
+  primaryParentFirstName?: string | null;
+  primaryParentLastName?: string | null;
+  secondaryParentEmail?: string | null;
+  secondaryParentFirstName?: string | null;
+  secondaryParentLastName?: string | null;
 }
 interface ParentDetailView {
   id: string;
@@ -68,6 +75,7 @@ interface ParentDetailView {
   additionalParentName?: string | null;
   primaryParentEmail?: string | null;
   secondaryParentEmail?: string | null;
+  profilePicUrl?: string | null;
 }
 const mapToFormStatus = (value: string | null | undefined): FormStatus => {
   const normalized = normalizeFormStatus(value);
@@ -287,7 +295,13 @@ export function ParentDetails() {
             classroom: classroomInfo,
             forms: formsArray,
             enrollmentProgress: progress,
-            childStatus: (child.childStatus || 'active') as 'active' | 'archive'
+            childStatus: (child.childStatus || 'active') as 'active' | 'archive',
+            primaryParentEmail: (child as any).primaryParentEmail ?? null,
+            primaryParentFirstName: (child as any).primaryParentFirstName ?? null,
+            primaryParentLastName: (child as any).primaryParentLastName ?? null,
+            secondaryParentEmail: (child as any).secondaryParentEmail ?? null,
+            secondaryParentFirstName: (child as any).secondaryParentFirstName ?? null,
+            secondaryParentLastName: (child as any).secondaryParentLastName ?? null,
           } satisfies ChildInfo;
         }) || [];
         // Create family forms from all unique forms across children
@@ -338,7 +352,8 @@ export function ParentDetails() {
           additionalParentEmail,
           additionalParentName,
           primaryParentEmail: firstChild ? (firstChild as any).primaryParentEmail : null,
-          secondaryParentEmail: firstChild ? (firstChild as any).secondaryParentEmail : null
+          secondaryParentEmail: firstChild ? (firstChild as any).secondaryParentEmail : null,
+          profilePicUrl: (parentRecord as any).profilePicUrl ?? null,
         };
         setParent(finalParentData);
         if (processedChildren.length > 0) {
@@ -951,16 +966,26 @@ export function ParentDetails() {
             
             <div className="min-w-0 w-full">
               {(() => {
-                const primaryEmail = parent.primaryParentEmail;
+                const primaryEmail = selectedChild?.primaryParentEmail ?? parent.primaryParentEmail;
                 const isPrimaryParent = parent.email === primaryEmail;
-                
-                const primaryData = isPrimaryParent ?
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
-                  { name: parent.additionalParentName || 'Primary Parent', email: parent.additionalParentEmail || '' };
 
-                const secondaryData = !isPrimaryParent ?
-                  { name: `${parent.firstName} ${parent.lastName}`, email: parent.email } :
-                  (parent.additionalParentEmail ? { name: parent.additionalParentName || 'Secondary Parent', email: parent.additionalParentEmail } : null);
+                const otherName = isPrimaryParent
+                  ? [selectedChild?.secondaryParentFirstName, selectedChild?.secondaryParentLastName].filter(Boolean).join(' ')
+                      || parent.additionalParentName || 'Secondary Parent'
+                  : [selectedChild?.primaryParentFirstName, selectedChild?.primaryParentLastName].filter(Boolean).join(' ')
+                      || parent.additionalParentName || 'Primary Parent';
+
+                const otherEmail = isPrimaryParent
+                  ? (selectedChild?.secondaryParentEmail ?? parent.additionalParentEmail ?? '')
+                  : (selectedChild?.primaryParentEmail ?? parent.additionalParentEmail ?? '');
+
+                const primaryData = isPrimaryParent
+                  ? { name: `${parent.firstName} ${parent.lastName}`, email: parent.email }
+                  : { name: otherName, email: otherEmail };
+
+                const secondaryData = !isPrimaryParent
+                  ? { name: `${parent.firstName} ${parent.lastName}`, email: parent.email }
+                  : (otherEmail ? { name: otherName, email: otherEmail } : null);
 
                 return (
                   <div className="flex flex-col sm:flex-row gap-6 sm:gap-8">
@@ -969,6 +994,7 @@ export function ParentDetails() {
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 w-full">
                           <div className="flex flex-wrap items-center gap-2">
+                            <UserAvatar name={primaryData.name} profilePicUrl={isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
                             <h1 className="text-lg sm:text-2xl font-extrabold text-slate-950 tracking-tight truncate">
                               {primaryData.name}
                             </h1>
@@ -1008,6 +1034,7 @@ export function ParentDetails() {
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0 w-full">
                               <div className="flex flex-wrap items-center gap-2">
+                                <UserAvatar name={secondaryData.name} profilePicUrl={!isPrimaryParent ? (parent.profilePicUrl ?? null) : null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
                                 <h2 className="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight truncate">
                                   {secondaryData.name}
                                 </h2>

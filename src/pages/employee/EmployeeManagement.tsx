@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -94,8 +95,6 @@ export function EmployeeManagement() {
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
-  const [uploadingPic, setUploadingPic] = useState(false);
-  const picFileInputRef = useRef<HTMLInputElement>(null);
   const [isInviting, setIsInviting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -328,34 +327,19 @@ export function EmployeeManagement() {
     setIsEditDialogOpen(true);
   };
 
-  const handleEmpPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedEmployee) return;
-    setUploadingPic(true);
-    try {
-      const url = await uploadProfilePictureForUser(file, selectedEmployee.userId);
-      await saveProfilePicUrlForUser(selectedEmployee.userId, url);
-      setLocalPicUrl(url);
-      setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: url } : emp));
-      showToast('success', 'Profile picture updated');
-    } catch {
-      showToast('error', 'Failed to upload photo');
-    } finally {
-      setUploadingPic(false);
-      e.target.value = '';
-    }
+  const handleEmpPicUpload = async (file: File) => {
+    if (!selectedEmployee) return;
+    const url = await uploadProfilePictureForUser(file, selectedEmployee.userId);
+    await saveProfilePicUrlForUser(selectedEmployee.userId, url);
+    setLocalPicUrl(url);
+    setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: url } : emp));
   };
 
-  const handleEmpPicDelete = async () => {
+  const handleEmpPicRemove = async () => {
     if (!selectedEmployee) return;
-    try {
-      await saveProfilePicUrlForUser(selectedEmployee.userId, null);
-      setLocalPicUrl(null);
-      setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: null } : emp));
-      showToast('success', 'Profile picture removed');
-    } catch {
-      showToast('error', 'Failed to remove photo');
-    }
+    await saveProfilePicUrlForUser(selectedEmployee.userId, null);
+    setLocalPicUrl(null);
+    setEmployees(employees.map(emp => emp.id === selectedEmployee.id ? { ...emp, profilePicUrl: null } : emp));
   };
 
   const handleUpdateEmployee = async () => {
@@ -936,12 +920,12 @@ export function EmployeeManagement() {
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
                     <div className="flex flex-col items-center gap-2">
-                      <UserAvatar name={`${empFirstName} ${empLastName}`} profilePicUrl={localPicUrl} size="lg" onUploadClick={() => picFileInputRef.current?.click()} />
-                      {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
-                      {localPicUrl && !uploadingPic && (
-                        <button onClick={handleEmpPicDelete} className="text-xs text-red-500 hover:text-red-700 underline">Remove photo</button>
-                      )}
-                      <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleEmpPicChange} />
+                      <ProfileAvatarEditor
+                        name={`${empFirstName} ${empLastName}`}
+                        profilePicUrl={localPicUrl}
+                        onUpload={handleEmpPicUpload}
+                        onRemove={handleEmpPicRemove}
+                      />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>

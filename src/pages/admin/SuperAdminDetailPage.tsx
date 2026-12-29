@@ -13,6 +13,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { EmployeeService, type EmployeeFormAssignment, revokeEmployeeFormAssignment, updateApprovedEmployeeFormMetadata, hardDeleteEmployeeFormAssignment, updateEmployeeFormAssignmentSecure } from '../../services/api/employee';
 import { fetchSuperAdmins, updateSuperAdmin, deleteSuperAdmin, resendSuperAdminInvite, type SuperAdminUser } from '../../services/api/superadmin';
 import { useUserContext } from '../../contexts/UserContext';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useAuth } from '../../services/auth/useAuth';
 import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { normalizeFormStatus } from '../../lib/formStatus';
@@ -547,9 +548,7 @@ export function SuperAdminDetailPage() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
-                {owner.first_name.charAt(0)}{owner.last_name.charAt(0)}
-              </div>
+              <UserAvatar name={ownerName} profilePicUrl={owner.profile_pic_url ?? null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold text-sm text-slate-900">{ownerName}</div>
                 <div className="text-xs text-slate-400 mt-0.5">{owner.email}</div>

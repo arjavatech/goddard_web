@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -20,6 +20,7 @@ import { DataGrid, ColumnDef } from '../../components/ui/data-grid';
 import { StatCard } from '../../components/ui/stat-card';
 import { SortDropdown, sortItems } from '../../components/ui/sort-dropdown';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
 import { PageLoader } from '../../components/ui/page-loader';
 
@@ -148,8 +149,6 @@ export function ParentManagement() {
   const [editRelationType, setEditRelationType] = useState('');
   const [isSavingParent, setIsSavingParent] = useState(false);
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
-  const [uploadingPic, setUploadingPic] = useState(false);
-  const picFileInputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
   const { userData, schoolSubdomain } = useUserContext();
   const { startImpersonation, isLoading } = useImpersonation();
@@ -503,37 +502,21 @@ export function ParentManagement() {
     setLocalPicUrl(parent.profilePicUrl ?? null);
   };
 
-  const handleParentPicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!editingParent || !e.target.files?.[0]) return;
-    const file = e.target.files[0];
-    setUploadingPic(true);
-    try {
-      const url = await uploadProfilePictureForUser(file, editingParent.id);
-      await saveProfilePicUrlForUser(editingParent.id, url);
-      setLocalPicUrl(url);
-      setParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: url } : p));
-      setDeactivatedParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: url } : p));
-    } catch {
-      showToast('Failed to upload photo', 'error');
-    } finally {
-      setUploadingPic(false);
-      if (picFileInputRef.current) picFileInputRef.current.value = '';
-    }
+  const handleParentPicUpload = async (file: File) => {
+    if (!editingParent) return;
+    const url = await uploadProfilePictureForUser(file, editingParent.id);
+    await saveProfilePicUrlForUser(editingParent.id, url);
+    setLocalPicUrl(url);
+    setParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: url } : p));
+    setDeactivatedParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: url } : p));
   };
 
-  const handleParentPicDelete = async () => {
+  const handleParentPicRemove = async () => {
     if (!editingParent) return;
-    setUploadingPic(true);
-    try {
-      await saveProfilePicUrlForUser(editingParent.id, null);
-      setLocalPicUrl(null);
-      setParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: null } : p));
-      setDeactivatedParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: null } : p));
-    } catch {
-      showToast('Failed to remove photo', 'error');
-    } finally {
-      setUploadingPic(false);
-    }
+    await saveProfilePicUrlForUser(editingParent.id, null);
+    setLocalPicUrl(null);
+    setParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: null } : p));
+    setDeactivatedParents(prev => prev.map(p => p.id === editingParent.id ? { ...p, profilePicUrl: null } : p));
   };
 
   const handleSaveParent = async () => {
@@ -1621,19 +1604,12 @@ export function ParentManagement() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="flex flex-col items-center gap-2">
-              <UserAvatar
+              <ProfileAvatarEditor
                 name={`${editFirstName} ${editLastName}`}
                 profilePicUrl={localPicUrl}
-                size="lg"
-                onUploadClick={() => picFileInputRef.current?.click()}
+                onUpload={handleParentPicUpload}
+                onRemove={handleParentPicRemove}
               />
-              {uploadingPic && <span className="text-xs text-slate-400">Uploading…</span>}
-              {localPicUrl && !uploadingPic && (
-                <button type="button" onClick={handleParentPicDelete} className="text-xs text-red-500 hover:underline">
-                  Remove photo
-                </button>
-              )}
-              <input ref={picFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleParentPicChange} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

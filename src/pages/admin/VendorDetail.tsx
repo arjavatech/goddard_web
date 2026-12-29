@@ -13,6 +13,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { VendorService, type Vendor, type VendorFormAssignment, revokeVendorFormAssignment, hardDeleteVendorFormAssignment } from '../../services/api/vendor';
 import { updateEmployeeFormAssignmentSecure } from '../../services/api/employee';
 import { useUserContext } from '../../contexts/UserContext';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useAuth } from '../../services/auth/useAuth';
 import { normalizeFormStatus } from '../../lib/formStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -479,9 +480,7 @@ export function VendorDetail() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0F2D52] to-[#1E4B83] text-white flex items-center justify-center font-bold text-base flex-shrink-0 shadow-sm">
-                {vendor.firstName.charAt(0)}{vendor.lastName.charAt(0)}
-              </div>
+              <UserAvatar name={vendorName} profilePicUrl={vendor.profilePicUrl ?? null} size="md" className="rounded-xl flex-shrink-0 shadow-sm" />
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold text-sm text-slate-900">{vendorName}</div>
                 <div className="text-xs text-slate-400 mt-0.5">{vendor.email}</div>

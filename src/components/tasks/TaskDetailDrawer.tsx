@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Paperclip, MessageSquare, User, AlertTriangle, Trash2, Pencil, Check, Upload, Tag, CheckSquare, Plus, Star, BookMarked, HelpCircle, Settings2, ScrollText, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronDown } from 'lucide-react';
+import { X, Paperclip, MessageSquare, User, AlertTriangle, Trash2, Pencil, Check, Upload, Tag, CheckSquare, Plus, Star, BookMarked, HelpCircle, Settings2, ScrollText, TrendingUp, CalendarDays, Send, FileCheck, ShieldCheck, Wrench, UserPlus, GraduationCap, ChevronDown, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
   getTaskFull, updateTask, deleteTask,
@@ -88,6 +88,7 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -192,13 +193,16 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
   };
 
   const handleAddComment = async () => {
-    if (!task || !commentText.trim()) return;
+    if (!task || !commentText.trim() || commentSubmitting) return;
+    setCommentSubmitting(true);
     try {
       await addComment(task.id, commentText.trim());
       setCommentText('');
       await refresh();
     } catch {
       showToast('error', 'Failed to add comment');
+    } finally {
+      setCommentSubmitting(false);
     }
   };
 
@@ -650,52 +654,52 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                   Comments
                   <span className="text-xs text-slate-400">({comments.length})</span>
                 </span>
-                <div className="space-y-3 mb-4">
+                <div className="space-y-4 mb-4">
                   {comments.map(c => (
-                    <div key={c.id} className="group">
-                      <div className="flex items-start gap-2">
-                        <div className="w-7 h-7 rounded-full bg-[#0F2D52] text-white text-xs flex items-center justify-center flex-shrink-0 font-semibold">
-                          {c.userName ? c.userName.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-xs font-semibold text-slate-700">{c.userName ?? 'Unknown'}</span>
-                            <span className="text-xs text-slate-400">{new Date(c.createdAt).toLocaleDateString()}</span>
-                            {c.isEdited && <span className="text-xs text-slate-400 italic">(edited)</span>}
-                          </div>
-                          {editingCommentId === c.id ? (
-                            <div className="flex gap-2">
-                              <input
-                                className="flex-1 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15"
-                                value={editingCommentText}
-                                onChange={e => setEditingCommentText(e.target.value)}
-                                autoFocus
-                              />
-                              <button onClick={() => handleEditComment(c)} className="p-1.5 rounded-lg bg-[#0F2D52] text-white hover:bg-[#0F2D52]/90 transition-all">
-                                <Check className="w-3.5 h-3.5" />
+                    <div key={c.id} className="group flex items-start gap-2.5">
+                      <div className="w-7 h-7 rounded-full bg-[#0F2D52] text-white text-xs flex items-center justify-center flex-shrink-0 font-semibold mt-0.5">
+                        {c.userName ? c.userName.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-semibold text-slate-700">{c.userName ?? 'Unknown'}</span>
+                          <span className="text-xs text-slate-400">{new Date(c.createdAt).toLocaleDateString()}</span>
+                          {c.isEdited && <span className="text-xs text-slate-400 italic">(edited)</span>}
+                          {currentUserId === c.userId && editingCommentId !== c.id && (
+                            <div className="flex gap-1 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => { setEditingCommentId(c.id); setEditingCommentText(c.content ?? ''); }}
+                                className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                              >
+                                <Pencil className="w-3 h-3" />
                               </button>
-                              <button onClick={() => setEditingCommentId(null)} className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
-                                <X className="w-3.5 h-3.5" />
+                              <button
+                                onClick={() => handleDeleteComment(c.id)}
+                                className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
-                          ) : (
-                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{c.content}</p>
                           )}
                         </div>
-                        {currentUserId === c.userId && editingCommentId !== c.id && (
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => { setEditingCommentId(c.id); setEditingCommentText(c.content ?? ''); }}
-                              className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                            >
-                              <Pencil className="w-3 h-3" />
+                        {editingCommentId === c.id ? (
+                          <div className="flex gap-2">
+                            <input
+                              className="flex-1 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15"
+                              value={editingCommentText}
+                              onChange={e => setEditingCommentText(e.target.value)}
+                              autoFocus
+                            />
+                            <button onClick={() => handleEditComment(c)} className="p-1.5 rounded-lg bg-[#0F2D52] text-white hover:bg-[#0F2D52]/90 transition-all">
+                              <Check className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              onClick={() => handleDeleteComment(c.id)}
-                              className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="w-3 h-3" />
+                            <button onClick={() => setEditingCommentId(null)} className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
+                              <X className="w-3.5 h-3.5" />
                             </button>
+                          </div>
+                        ) : (
+                          <div className="bg-slate-50 rounded-xl px-3 py-2 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                            {c.content}
                           </div>
                         )}
                       </div>
@@ -703,14 +707,23 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                   ))}
                 </div>
                 {/* Comment input — Enter to send */}
-                <textarea
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] resize-none"
-                  rows={2}
-                  placeholder="Add a comment… (Enter to send)"
-                  value={commentText}
-                  onChange={e => setCommentText(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddComment(); } }}
-                />
+                <div className="relative">
+                  <textarea
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52] resize-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    rows={2}
+                    placeholder="Add a comment… (Enter to send, Shift+Enter for newline)"
+                    value={commentText}
+                    disabled={commentSubmitting}
+                    onChange={e => setCommentText(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddComment(); } }}
+                  />
+                  {commentSubmitting && (
+                    <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1 text-xs text-slate-400">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Sending…
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
