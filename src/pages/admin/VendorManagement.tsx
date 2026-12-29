@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
@@ -64,6 +64,10 @@ export function VendorManagement() {
   const [phoneError, setPhoneError] = useState('');
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
+  const [inviteProfileFile, setInviteProfileFile] = useState<File | null>(null);
+  const [inviteProfilePreviewUrl, setInviteProfilePreviewUrl] = useState<string | null>(null);
+  const invitePhotoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); }, [inviteProfilePreviewUrl]);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -110,13 +114,16 @@ export function VendorManagement() {
   const resetForm = () => {
     setVFirstName(''); setVLastName(''); setVEmail(''); setVPhone(''); setVPhoneCountry('US');
     setVAddress(''); setVType(''); setVJoinedOn(''); setEmailError(''); setPhoneError('');
+    setInviteProfileFile(null);
+    if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl);
+    setInviteProfilePreviewUrl(null);
   };
 
   const handleInviteVendor = async () => {
     if (!isFormValid || !userData?.schoolId) return;
     setIsInviting(true);
     try {
-      await VendorService.inviteVendor({ firstName: vFirstName.trim(), lastName: vLastName.trim(), email: vEmail.trim(), phone: vPhone.trim(), address: vAddress.trim(), vendorType: vType, joinedOn: vJoinedOn, schoolId: userData.schoolId });
+      await VendorService.inviteVendor({ firstName: vFirstName.trim(), lastName: vLastName.trim(), email: vEmail.trim(), phone: vPhone.trim(), address: vAddress.trim(), vendorType: vType, joinedOn: vJoinedOn, schoolId: userData.schoolId }, inviteProfileFile ?? undefined);
       setIsAddDialogOpen(false);
       const refreshed = await VendorService.fetchVendors(userData.schoolId);
       setVendors(refreshed);
@@ -389,6 +396,17 @@ export function VendorManagement() {
             <DialogTitle className="text-lg font-bold text-slate-900">Invite New Vendor</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div className="flex flex-col items-center gap-1 mb-2">
+              <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => invitePhotoInputRef.current?.click()}>
+                {inviteProfilePreviewUrl
+                  ? <img src={inviteProfilePreviewUrl} className="w-full h-full object-cover" />
+                  : <UserAvatar name={`${vFirstName} ${vLastName}`} profilePicUrl={null} size="xl" />}
+              </div>
+              <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => invitePhotoInputRef.current?.click()}>
+                {inviteProfileFile ? 'Change photo' : 'Add photo (optional)'}
+              </button>
+              <input ref={invitePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setInviteProfileFile(f); if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); setInviteProfilePreviewUrl(URL.createObjectURL(f)); }} />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label><Input value={vFirstName} onChange={e => setVFirstName(e.target.value)} placeholder="First" className="w-full h-10 rounded-xl" /></div>
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">Last Name *</label><Input value={vLastName} onChange={e => setVLastName(e.target.value)} placeholder="Last" className="w-full h-10 rounded-xl" /></div>
@@ -419,15 +437,16 @@ export function VendorManagement() {
           <DialogHeader className="mb-3">
             <DialogTitle className="text-lg font-bold text-slate-900">Edit Vendor</DialogTitle>
           </DialogHeader>
+          <div className="flex flex-col items-center gap-2 py-2">
+            <ProfileAvatarEditor
+              name={`${vFirstName} ${vLastName}`}
+              profilePicUrl={localPicUrl}
+              onUpload={handleVendorPicUpload}
+              onRemove={handleVendorPicRemove}
+            />
+          </div>
+
           <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-            <div className="flex flex-col items-center gap-2">
-              <ProfileAvatarEditor
-                name={`${vFirstName} ${vLastName}`}
-                profilePicUrl={localPicUrl}
-                onUpload={handleVendorPicUpload}
-                onRemove={handleVendorPicRemove}
-              />
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label><Input value={vFirstName} onChange={e => setVFirstName(e.target.value)} className="w-full h-10 rounded-xl" /></div>
               <div><label className="block text-xs font-bold uppercase text-black mb-1.5">Last Name *</label><Input value={vLastName} onChange={e => setVLastName(e.target.value)} className="w-full h-10 rounded-xl" /></div>

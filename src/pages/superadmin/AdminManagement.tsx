@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
@@ -71,6 +71,10 @@ export function AdminManagement() {
   const [adminEmpType, setAdminEmpType] = useState('Full Time');
   const [emailError, setEmailError] = useState('');
   const [isInviting, setIsInviting] = useState(false);
+  const [inviteProfileFile, setInviteProfileFile] = useState<File | null>(null);
+  const [inviteProfilePreviewUrl, setInviteProfilePreviewUrl] = useState<string | null>(null);
+  const invitePhotoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); }, [inviteProfilePreviewUrl]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => (localStorage.getItem('adminMgmtViewMode') as 'card' | 'table') || 'table');
   const handleViewModeChange = (mode: 'card' | 'table') => { setViewMode(mode); localStorage.setItem('adminMgmtViewMode', mode); };
@@ -230,7 +234,8 @@ export function AdminManagement() {
         adminPhone.trim() || undefined,
         invitePermissions,
         adminJoinedOn.trim() || undefined,
-        adminAddress.trim() || undefined
+        adminAddress.trim() || undefined,
+        inviteProfileFile ?? undefined
       );
 
       showToast('success', 'Invitation sent to ' + adminEmail.trim());
@@ -463,6 +468,9 @@ export function AdminManagement() {
     setEditPermissions([]);
     setInviteStep(1);
     setEditStep(1);
+    setInviteProfileFile(null);
+    if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl);
+    setInviteProfilePreviewUrl(null);
   };
 
   if (isLoading && admins.length === 0) {
@@ -933,6 +941,18 @@ export function AdminManagement() {
             </div>
 
             {inviteStep === 1 && (
+              <>
+              <div className="flex flex-col items-center gap-1 mb-3">
+                <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => invitePhotoInputRef.current?.click()}>
+                  {inviteProfilePreviewUrl
+                    ? <img src={inviteProfilePreviewUrl} className="w-full h-full object-cover" />
+                    : <UserAvatar name={`${adminFirstName} ${adminLastName}`} profilePicUrl={null} size="xl" />}
+                </div>
+                <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => invitePhotoInputRef.current?.click()}>
+                  {inviteProfileFile ? 'Change photo' : 'Add photo (optional)'}
+                </button>
+                <input ref={invitePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setInviteProfileFile(f); if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); setInviteProfilePreviewUrl(URL.createObjectURL(f)); }} />
+              </div>
               <div className="grid grid-cols-2 gap-4 py-2">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>
@@ -999,6 +1019,7 @@ export function AdminManagement() {
                   />
                 </div>
               </div>
+              </>
             )}
 
             {inviteStep === 2 && (
@@ -1108,7 +1129,7 @@ export function AdminManagement() {
           }
         }}>
           <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] rounded-2xl shadow-lg border border-slate-100 bg-white p-0 flex flex-col overflow-hidden">
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="p-6 pb-2">
             <DialogHeader className="mb-4">
               <div className="w-10 h-10 rounded-xl bg-[#EFF5FB] text-[#0F2D52] flex items-center justify-center mb-3">
                 <Edit className="w-5 h-5" />
@@ -1118,7 +1139,7 @@ export function AdminManagement() {
             </DialogHeader>
 
             {/* Step indicator */}
-            <div className="mb-5">
+            <div className="mb-4">
               <div className="flex gap-1.5 mb-1.5">
                 {Array.from({ length: totalEditSteps }, (_, i) => (
                   <div key={i} className={`flex-1 h-1 rounded-full ${editStep > i ? 'bg-[#0F2D52]' : 'bg-slate-200'}`} />
@@ -1130,15 +1151,20 @@ export function AdminManagement() {
             </div>
 
             {editStep === 1 && (
+              <div className="flex flex-col items-center gap-2 mb-2">
+                <ProfileAvatarEditor
+                  name={`${adminFirstName} ${adminLastName}`}
+                  profilePicUrl={localPicUrl}
+                  onUpload={handleAdminPicUpload}
+                  onRemove={handleAdminPicRemove}
+                />
+              </div>
+            )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 pb-6">
+            {editStep === 1 && (
               <div className="grid grid-cols-2 gap-4 py-2">
-                <div className="col-span-2 flex flex-col items-center gap-2 mb-2">
-                  <ProfileAvatarEditor
-                    name={`${adminFirstName} ${adminLastName}`}
-                    profilePicUrl={localPicUrl}
-                    onUpload={handleAdminPicUpload}
-                    onRemove={handleAdminPicRemove}
-                  />
-                </div>
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">First Name *</label>
                   <Input

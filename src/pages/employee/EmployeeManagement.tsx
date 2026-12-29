@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { ProfileAvatarEditor } from '../../components/ui/ProfileAvatarEditor';
 import { uploadProfilePictureForUser, saveProfilePicUrlForUser } from '../../services/api/upload';
@@ -96,6 +96,10 @@ export function EmployeeManagement() {
   const [phoneError, setPhoneError] = useState('');
   const [localPicUrl, setLocalPicUrl] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
+  const [inviteProfileFile, setInviteProfileFile] = useState<File | null>(null);
+  const [inviteProfilePreviewUrl, setInviteProfilePreviewUrl] = useState<string | null>(null);
+  const invitePhotoInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); }, [inviteProfilePreviewUrl]);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -293,7 +297,7 @@ export function EmployeeManagement() {
         employeeType: empType,
         joinedOn: empJoinedOn,
         schoolId: userData.schoolId,
-      });
+      }, inviteProfileFile ?? undefined);
 
       setIsAddDialogOpen(false);
       const refreshedData = await EmployeeService.fetchEmployees(userData.schoolId);
@@ -501,6 +505,9 @@ export function EmployeeManagement() {
     setEmpJoinedOn('');
     setEmailError('');
     setPhoneError('');
+    setInviteProfileFile(null);
+    if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl);
+    setInviteProfilePreviewUrl(null);
   };
 
   if (isLoading && employees.length === 0) {
@@ -859,6 +866,17 @@ export function EmployeeManagement() {
             </DialogHeader>
 
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
+                <div className="flex flex-col items-center gap-1 mb-2">
+                  <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => invitePhotoInputRef.current?.click()}>
+                    {inviteProfilePreviewUrl
+                      ? <img src={inviteProfilePreviewUrl} className="w-full h-full object-cover" />
+                      : <UserAvatar name={`${empFirstName} ${empLastName}`} profilePicUrl={null} size="xl" />}
+                  </div>
+                  <button type="button" className="text-sm font-medium text-emerald-600 hover:text-emerald-700" onClick={() => invitePhotoInputRef.current?.click()}>
+                    {inviteProfileFile ? 'Change photo' : 'Add photo (optional)'}
+                  </button>
+                  <input ref={invitePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; setInviteProfileFile(f); if (inviteProfilePreviewUrl) URL.revokeObjectURL(inviteProfilePreviewUrl); setInviteProfilePreviewUrl(URL.createObjectURL(f)); }} />
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>
@@ -918,15 +936,16 @@ export function EmployeeManagement() {
               <DialogTitle className="text-lg font-bold text-slate-900">Edit Teacher</DialogTitle>
             </DialogHeader>
 
+            <div className="flex flex-col items-center gap-2 py-2">
+              <ProfileAvatarEditor
+                name={`${empFirstName} ${empLastName}`}
+                profilePicUrl={localPicUrl}
+                onUpload={handleEmpPicUpload}
+                onRemove={handleEmpPicRemove}
+              />
+            </div>
+
             <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto no-scrollbar">
-                    <div className="flex flex-col items-center gap-2">
-                      <ProfileAvatarEditor
-                        name={`${empFirstName} ${empLastName}`}
-                        profilePicUrl={localPicUrl}
-                        onUpload={handleEmpPicUpload}
-                        onRemove={handleEmpPicRemove}
-                      />
-                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold uppercase text-black mb-1.5">First Name *</label>
