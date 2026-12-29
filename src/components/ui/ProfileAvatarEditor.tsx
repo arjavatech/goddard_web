@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Image as ImageIcon, Trash2 } from 'lucide-react';
 import { UserAvatar } from './UserAvatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './dialog';
 import { Button } from './button';
@@ -38,32 +39,53 @@ export function ProfileAvatarEditor({
 
   const handleEditClick = () => {
     if (loading) return;
-    if (!open && triggerRef.current) {
-      const btnRect = triggerRef.current.getBoundingClientRect();
-
-      // Find the nearest ancestor that creates a containing block for position:fixed
-      // (any element with a CSS transform — e.g. the Dialog which uses translate-x/y)
-      let el: HTMLElement | null = triggerRef.current.parentElement;
-      let cbTop = 0;
-      let cbLeft = 0;
-      while (el && el !== document.documentElement) {
-        const cs = window.getComputedStyle(el);
-        if (cs.transform && cs.transform !== 'none') {
-          const r = el.getBoundingClientRect();
-          cbTop = r.top;
-          cbLeft = r.left;
-          break;
-        }
-        el = el.parentElement;
-      }
-
-      setPopupPos({
-        top: btnRect.bottom - cbTop + 6,
-        left: btnRect.left - cbLeft + btnRect.width / 2,
-      });
-    }
     setOpen((o) => !o);
   };
+
+  // Recalculate popup position whenever it's open or the button's position changes
+  const calculatePopupPos = () => {
+    if (!triggerRef.current) return null;
+    
+    const btnRect = triggerRef.current.getBoundingClientRect();
+    
+    // For position:fixed, calculate relative to viewport directly
+    // The popup will render in a portal at document.body, so it's not affected
+    // by any transformed ancestors
+    return {
+      top: btnRect.bottom + 6,
+      left: btnRect.left + btnRect.width / 2,
+    };
+  };
+
+  // Update popup position whenever it's open or window resizes
+  useEffect(() => {
+    if (!open) return;
+    
+    const updatePosition = () => {
+      setPopupPos(calculatePopupPos());
+    };
+    
+    // Initial calculation
+    updatePosition();
+    
+    // Recalculate on scroll, resize, or animation frame
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    
+    // Also recalculate on animation frame to catch layout changes
+    let animationFrameId: number;
+    const scheduleRecalc = () => {
+      animationFrameId = requestAnimationFrame(updatePosition);
+    };
+    const intervalId = setInterval(scheduleRecalc, 100); // Recalc every 100ms while open
+    
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+      clearInterval(intervalId);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, [open]);
 
   // Close when clicking outside the component
   useEffect(() => {
@@ -145,13 +167,18 @@ export function ProfileAvatarEditor({
           {loading ? 'Saving…' : 'Edit photo'}
         </button>
 
-        {/* Popup — position:fixed stays in this DOM tree (no portal) but escapes
-            overflow clipping. Coordinates are relative to the nearest transformed
-            ancestor (e.g. the Dialog), so it appears correctly in both dialog and
-            page contexts. */}
-        {open && popupPos && (
+        {/* Popup — rendered via Portal at document.body to escape
+            transformed ancestors and ensure position:fixed works correctly.
+            Coordinates are recalculated continuously to stay accurate. */}
+        {open && popupPos && createPortal(
           <div
-            style={{ position: 'fixed', top: popupPos.top, left: popupPos.left, transform: 'translateX(-50%)' }}
+            style={{ 
+              position: 'fixed', 
+              top: popupPos.top, 
+              left: popupPos.left + 80, 
+              transform: 'translateX(-50%)',
+              pointerEvents: 'auto'
+            }}
             className="z-[9999] w-64 rounded-2xl overflow-hidden border border-slate-100 shadow-xl bg-white"
           >
             {/* Header */}
@@ -209,7 +236,8 @@ export function ProfileAvatarEditor({
                 </button>
               </>
             )}
-          </div>
+          </div>,
+          document.body
         )}
       </div>
 
@@ -224,18 +252,9 @@ export function ProfileAvatarEditor({
       {/* Photo preview */}
       <Dialog open={showPreview} onOpenChange={setShowPreview}>
         <DialogContent className="max-w-sm p-0 overflow-hidden rounded-2xl">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowPreview(false)}
-              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 transition-colors"
-            >
-              <X className="w-4 h-4 text-white" />
-            </button>
-            {displayUrl && (
-              <img src={displayUrl} alt={name} className="w-full h-auto object-cover" />
-            )}
-          </div>
+          {displayUrl && (
+            <img src={displayUrl} alt={name} className="w-full h-auto object-cover" />
+          )}
           <div className="px-4 py-3 bg-white">
             <p className="text-sm font-semibold text-slate-800 text-center">{name}</p>
           </div>

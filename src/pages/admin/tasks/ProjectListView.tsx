@@ -118,7 +118,7 @@ export function ProjectListView({ tasks, onTaskClick, onTaskUpdate }: Props) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
             <tr>
-              <th className="px-3 py-2.5">
+              <th className="px-3 py-0 h-10 flex items-center">
                 <input
                   type="checkbox"
                   checked={selected.size === sorted.length && sorted.length > 0}

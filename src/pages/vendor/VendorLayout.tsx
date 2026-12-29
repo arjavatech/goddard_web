@@ -16,6 +16,7 @@ import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { useNavCounts } from '../../contexts/NavCountsContext';
 import { Footer } from '../../components/layout/Footer';
 import { VendorService } from '../../services/api/vendor';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 
 interface VendorLayoutProps { children: ReactNode; }
 
@@ -248,13 +249,13 @@ export function VendorLayout({ children }: VendorLayoutProps) {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button className={cn("flex items-center gap-2 rounded-xl px-2 py-1.5 border border-transparent transition-all duration-150 focus:outline-none", isSidebarOpen ? "hover:bg-white/10 hover:border-white/10" : "hover:bg-slate-100 hover:border-slate-200")}>
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1a6fc4] text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{initials}</div>
+                      <UserAvatar name={`${userData?.firstName} ${userData?.lastName}`} profilePicUrl={userData?.profilePicUrl} size="sm" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-auto min-w-[15rem] p-0 rounded-xl border border-slate-100 shadow-xl bg-white overflow-hidden">
                     <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/60">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0F2D52] to-[#1a6fc4] text-white flex items-center justify-center font-bold text-base shadow-sm flex-shrink-0">{initials}</div>
+                        <UserAvatar name={`${userData?.firstName} ${userData?.lastName}`} profilePicUrl={userData?.profilePicUrl} size="md" />
                         <div>
                           <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{userData?.firstName} {userData?.lastName}</p>
                           <div className="whitespace-nowrap text-xs text-slate-400">{userData?.email}</div>
