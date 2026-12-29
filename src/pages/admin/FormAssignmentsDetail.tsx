@@ -11,6 +11,7 @@ import { Pagination } from '../../components/ui/pagination';
 import { PageSizeSelector } from '../../components/ui/page-size-selector';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { BulkActionBar } from '../../components/ui/BulkActionBar';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { usePagination } from '../../hooks/usePagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
@@ -34,6 +35,7 @@ type RowItem = {
   employeeId: string | null;
   assigneeType?: string;
   isSecure: boolean;
+  profile_pic_url?: string | null;
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -108,6 +110,7 @@ function mapEmployeeItem(item: EmployeeFormAssignmentDetailItem): RowItem {
     employeeId: item.employee_id,
     assigneeType: item.assignee_type ?? undefined,
     isSecure: item.is_secure ?? false,
+    profile_pic_url: item.profile_pic_url ?? null,
   };
 }
 
@@ -777,9 +780,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         </td>
                         <td className="p-4">
                           <div className="flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
-                              {initials(item.name)}
-                            </div>
+                            <UserAvatar name={item.name} profilePicUrl={item.profile_pic_url ?? null} size="sm" />
                             <span className="font-bold text-slate-900">{item.name}</span>
                           </div>
                         </td>
@@ -863,9 +864,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
-                          {initials(item.name)}
-                        </div>
+                        <UserAvatar name={item.name} profilePicUrl={item.profile_pic_url ?? null} size="md" />
                         <div>
                           <p className="text-sm font-bold text-slate-900">{item.name}</p>
                           <p className="text-xs text-slate-500">{item.email ?? item.parentEmail ?? '—'}</p>

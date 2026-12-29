@@ -581,6 +581,7 @@ export type EmployeeFormAssignmentDetailItem = {
   assigned_at: string | null;
   assignee_type?: string;
   is_secure?: boolean;
+  profile_pic_url?: string | null;
 };
 
 export async function fetchEmployeeFormAssignmentsByTemplate(
@@ -613,7 +614,7 @@ export async function fetchAdminUsers(schoolId: string): Promise<{ id: string; f
   }));
 }
 
-export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; role: string; memberType: 'employee' | 'admin' | 'vendor' }[]> {
+export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string; firstName: string; lastName: string; email: string; role: string; memberType: 'employee' | 'admin' | 'vendor'; profilePicUrl?: string | null }[]> {
   const data = await authedFetch({ method: 'GET', url: `/school-members?school_id=${schoolId}` }, z.array(z.any()));
   return (data as any[]).map(u => ({
     id: u.id as string,
@@ -622,6 +623,7 @@ export async function fetchSchoolMembers(schoolId: string): Promise<{ id: string
     email: (u.email || '') as string,
     role: (u.role || '') as string,
     memberType: (u.member_type || 'employee') as 'employee' | 'admin' | 'vendor',
+    profilePicUrl: u.profile_pic_url ?? null,
   }));
 }
 

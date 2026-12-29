@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { DataTable } from '../../components/ui/data-table';
 import { SortDropdown, sortItems, type SortOption } from '../../components/ui/sort-dropdown';
-import { AvatarInitials } from '../../components/ui/avatar-initials';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { StatCard } from '../../components/ui/stat-card';
 import { useToast } from '../../contexts/ToastContext';
 import { useUserContext } from '../../contexts/UserContext';
@@ -432,7 +432,7 @@ export function OfferLetterReview() {
             onPageSizeChange={setItemsPerPage}
             onPageChange={setCurrentPage}
             columns={[
-              { header: 'Teacher', className: 'w-1/4' },
+              { header: 'Staff', className: 'w-1/4' },
               { header: 'Email', className: 'w-1/4' },
               { header: 'Role', className: 'w-24' },
               { header: 'Status', className: 'w-auto' },
@@ -447,7 +447,7 @@ export function OfferLetterReview() {
                   <tr key={`untracked-${row.employeeId}`} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors">
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
-                        <AvatarInitials initials={initials} className="bg-slate-400 text-white font-semibold" />
+                        <UserAvatar name={`${row.firstName} ${row.lastName}`} profilePicUrl={null} size="md" />
                         <span className="text-sm font-bold text-slate-900">{row.firstName} {row.lastName}</span>
                       </div>
                     </td>
@@ -500,7 +500,7 @@ export function OfferLetterReview() {
                 <tr key={offer.id} className="border-b border-slate-50 hover:bg-[#F8FAFC] transition-colors">
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
-                      <AvatarInitials initials={initials} className="bg-[#0151a0] text-white font-semibold" />
+                      <UserAvatar name={`${offer.firstName} ${offer.lastName}`} profilePicUrl={offer.profilePicUrl ?? null} size="md" />
                       <span className="text-sm font-bold text-slate-900">{offer.firstName} {offer.lastName}</span>
                     </div>
                   </td>

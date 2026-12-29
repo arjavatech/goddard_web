@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarClock, CheckCircle, ChevronRight, Clock, FileText, P
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { BulkActionBar } from '../../components/ui/BulkActionBar';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { StatCard } from '../../components/ui/stat-card';
@@ -727,9 +728,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       </td>
                       <td className="p-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
-                            {initials(item.subject_name)}
-                          </div>
+                          <UserAvatar name={item.subject_name} profilePicUrl={item.profile_pic_url ?? null} size="sm" />
                           <span className="font-bold text-slate-900">{item.subject_name}</span>
                         </div>
                       </td>
@@ -827,9 +826,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 rounded-full bg-[#044ba0] text-white text-xs font-bold flex items-center justify-center shrink-0 select-none">
-                          {initials(item.subject_name)}
-                        </div>
+                        <UserAvatar name={item.subject_name} profilePicUrl={item.profile_pic_url ?? null} size="md" />
                         <div>
                           <p className="text-sm font-bold text-slate-900">{item.subject_name}</p>
                           <p className="text-xs text-slate-500">{item.employee_email ?? item.parent_email ?? '—'}</p>
