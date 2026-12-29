@@ -380,6 +380,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
+    // ── Calendar ─────────────────────────────────────────────────────────────
+    ...(schoolFeatures.calendarEnabled ? [{
+      label: '',
+      items: [
+        { icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Calendar', path: `${schoolPrefix}/admin/calendar` },
+      ],
+    }] : []),
+
     // ── Settings (shown as plain items, no group header) ─────────────────────
     {
       label: '',

@@ -63,6 +63,9 @@ import { PermissionRoute } from './routes/security/PermissionRoute';
 import { ProjectsHome } from './pages/admin/tasks/ProjectsHome';
 import { ProjectBoard } from './pages/admin/tasks/ProjectBoard';
 
+// Calendar
+import { SchoolCalendar } from './pages/admin/SchoolCalendar';
+
 // Conference pages
 import { AdminConferences } from './pages/admin/Conferences';
 import { AdminConferenceDetail } from './pages/admin/ConferenceDetail';
@@ -318,6 +321,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/drive" element={<FeatureRoute feature="driveEnabled"><AdminDrive /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/tasks" element={<FeatureRoute feature="taskManagementEnabled"><ProjectsHome /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/calendar" element={<FeatureRoute feature="calendarEnabled"><SchoolCalendar /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/settings" element={<Settings />} />
                     <Route path="/:schoolSlug/admin/expenses" element={<FeatureRoute feature="expenseManagementEnabled">
                       <PermissionRoute permission="employee_expenses"><SuperAdminExpenses /></PermissionRoute>

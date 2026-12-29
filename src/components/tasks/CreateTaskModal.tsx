@@ -263,7 +263,7 @@ export function CreateTaskModal({ open, onClose, projectId, defaultStatus = 'tod
                 >
                   <option value="">Unassigned</option>
                   {members.map(m => (
-                    <option key={m.userId} value={m.userId}>{m.userName ?? m.userEmail ?? m.userId}</option>
+                    <option key={m.userId} value={m.userId}>{m.userName ?? m.userEmail ?? m.userId}{m.userRole ? ` (${m.userRole})` : ''}</option>
                   ))}
                 </select>
               </div>

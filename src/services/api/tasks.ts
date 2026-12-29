@@ -291,6 +291,17 @@ export async function getMyTasks(schoolId?: string): Promise<TaskItem[]> {
   return authedFetch({ method: 'GET', url }, z.array(taskItemSchema)) as Promise<TaskItem[]>;
 }
 
+export async function fetchSchoolTasks(
+  schoolId: string,
+  startDate?: string,
+  endDate?: string,
+): Promise<TaskItem[]> {
+  const params = new URLSearchParams({ schoolId });
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
+  return authedFetch({ method: 'GET', url: `/school-tasks?${params}` }, z.array(taskItemSchema)) as Promise<TaskItem[]>;
+}
+
 // ── Attachments ────────────────────────────────────────────────────────────────
 
 export async function getAttachmentUploadIntent(taskId: string, body: {

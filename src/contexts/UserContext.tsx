@@ -14,6 +14,7 @@ const disabledSchoolFeatures: SchoolFeatures = {
   offerLetterEnabled: false,
   vendorManagementEnabled: false,
   taskManagementEnabled: false,
+  calendarEnabled: false,
 };
 
 interface UserContextValue {

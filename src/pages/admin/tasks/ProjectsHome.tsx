@@ -356,7 +356,10 @@ export function ProjectsHome() {
         open={showCreate}
         onClose={() => setShowCreate(false)}
         schoolId={userData?.schoolId ?? undefined}
-        onCreated={project => setProjects(prev => [project, ...prev])}
+        onCreated={async () => {
+          const updated = await listProjects(userData?.schoolId ?? undefined);
+          setProjects(updated);
+        }}
       />
     </div>
   );

@@ -13,6 +13,7 @@ export type SchoolFeatures = {
   offerLetterEnabled: boolean;
   vendorManagementEnabled: boolean;
   taskManagementEnabled: boolean;
+  calendarEnabled: boolean;
 };
 
 export type SchoolData = {
@@ -141,10 +142,10 @@ export async function fetchUserContext(): Promise<UserContext> {
       address: data.address,
       taptimeEmployeeId: data.taptime_employee_id ?? data.taptimeEmployeeId ?? null,
       taptimePin: data.taptime_pin ?? data.taptimePin ?? null,
-      schoolData: data.school_data ? {
+      schoolData: data.school_data ? ({
         ...data.school_data,
         requestCategories: data.school_data.request_categories ?? [],
-      location: data.school_data.location ?? [],
+        location: data.school_data.location ?? [],
         features: {
           parentManagementEnabled: data.school_data.parent_management_enabled ?? false,
           employeeManagementEnabled: data.school_data.employee_management_enabled ?? false,
@@ -156,10 +157,11 @@ export async function fetchUserContext(): Promise<UserContext> {
           offerLetterEnabled: data.school_data.offer_letter_enabled ?? false,
           vendorManagementEnabled: data.school_data.vendor_management_enabled ?? false,
           taskManagementEnabled: data.school_data.task_management_enabled ?? false,
+          calendarEnabled: (data.school_data as Record<string, unknown>).calendar_enabled as boolean ?? false,
         },
         offerLetterFilloutFormId: data.school_data.offer_letter_fillout_form_id ?? undefined,
         vendorOfferLetterFilloutFormId: data.school_data.vendor_offer_letter_fillout_form_id ?? undefined,
-      } : null,
+      } as SchoolData) : null,
       adminPermissions: data.admin_permissions ?? [],
       offerStatus: data.offer_status ?? null,
       employeeId: data.employee_id ?? null,

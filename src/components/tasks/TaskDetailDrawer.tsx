@@ -451,6 +451,7 @@ export function TaskDetailDrawer({ taskId, initialTask, members, currentUserId, 
                                 >
                                   <UserAvatar name={name} profilePicUrl={m.profilePicUrl ?? null} size="xs" />
                                   <span className={cn('flex-1', isSelected ? 'font-semibold text-slate-900' : 'text-slate-700')}>{name}</span>
+                                  {m.userRole && <span className="text-[10px] text-slate-400 shrink-0">{m.userRole}</span>}
                                   {isSelected && <Check className="w-3.5 h-3.5 text-[#0F2D52]" />}
                                 </button>
                               );
