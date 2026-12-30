@@ -226,9 +226,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
           {/* ── Mobile sidebar footer: User + Logout ── */}
           <div className="flex-shrink-0 border-t border-slate-100 px-4 py-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1a6fc4] to-[#0F2D52] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 ring-1 ring-[#0F2D52]/10 shadow-sm">
-                {initials}
-              </div>
+              <UserAvatar name={`${userData?.firstName} ${userData?.lastName}`} profilePicUrl={userData?.profilePicUrl} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-900 leading-tight truncate">{userData?.firstName} {userData?.lastName}</p>
               </div>
@@ -288,9 +286,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
           {/* ── Desktop sidebar footer: User + Logout ── */}
           <div className="flex-shrink-0 border-t border-[#1a3a60] px-4 py-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1a6fc4] to-[#0F2D52] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 ring-1 ring-white/15 shadow-sm">
-                {initials}
-              </div>
+              <UserAvatar name={`${userData?.firstName} ${userData?.lastName}`} profilePicUrl={userData?.profilePicUrl} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-white leading-tight truncate">{userData?.firstName} {userData?.lastName}</p>
               </div>

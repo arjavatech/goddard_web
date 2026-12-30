@@ -77,7 +77,7 @@ export function ParentLayout({ children }: ParentLayoutProps) {
     })}</div>
   </nav>;
   const UserFooter = ({ mobile = false }: { mobile?: boolean }) => <div className={cn('flex shrink-0 items-center gap-3 border-t px-4 py-3.5', mobile ? 'border-slate-100' : 'border-[#1a3a60]')}>
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1a6fc4] to-[#0F2D52] text-xs font-bold text-white">{initials}</div>
+    <UserAvatar name={`${userData?.firstName} ${userData?.lastName}`} profilePicUrl={userData?.profilePicUrl} size="sm" />
     <p className={cn('min-w-0 flex-1 truncate text-[13px] font-semibold', mobile ? 'text-slate-900' : 'text-white')}>{userData?.firstName} {userData?.lastName}</p>
     <button onClick={() => { setIsSidebarOpen(false); setShowLogoutModal(true); }} className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600" title="Sign out"><LogOut className="h-4 w-4" /></button>
   </div>;

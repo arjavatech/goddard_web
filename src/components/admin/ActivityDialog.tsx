@@ -291,11 +291,12 @@ export function ActivityDialog({
     }
 
     if (!title.trim()) { showToast('error', 'Title is required'); return; }
+    if (!selectedTagId) { showToast('error', 'Category is required'); return; }
     setSaving(true);
     try {
       const payload: CreateActivityInput & UpdateActivityInput = {
         school_id: schoolId,
-        tag_id: selectedTagId ?? null,
+        tag_id: selectedTagId,
         title: title.trim(),
         description: description.trim() || null,
         start_date: startDate,
@@ -407,12 +408,12 @@ export function ActivityDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-lg p-0 rounded-2xl overflow-hidden border-0 shadow-2xl" hideCloseButton>
+      <DialogContent className="max-w-lg p-0 rounded-2xl overflow-hidden border-0 shadow-2xl flex flex-col max-h-[90vh]" hideCloseButton>
         {/* Category color accent bar */}
         <div style={{ backgroundColor: accentColor, height: 4 }} />
 
-        {/* Top bar: close button (top-right) + optional tab bar */}
-        <div className="flex items-center justify-between px-5 pt-3 pb-1">
+        {/* Top bar: close button (top-right) + optional tab bar — FIXED */}
+        <div className="flex-shrink-0 flex items-center justify-between px-5 pt-3 pb-1">
           {/* Tab bar — only shown when creating */}
           {!isEdit ? (
             <div className="flex gap-1">
@@ -443,7 +444,8 @@ export function ActivityDialog({
           </button>
         </div>
 
-        <div className="px-5 pb-0 space-y-4 max-h-[70vh] overflow-y-auto">
+        {/* Form body — SCROLLABLE */}
+        <div className="flex-1 overflow-y-auto px-5 pb-0 space-y-4">
           {/* Title — shared */}
           <input
             autoFocus
@@ -642,12 +644,12 @@ export function ActivityDialog({
               <div className="flex items-start gap-3">
                 <Tag className="h-4 w-4 text-slate-400 mt-0.5 flex-shrink-0" />
                 <div className="flex-1">
-                  <div className="text-xs font-medium text-slate-500 mb-1.5">Category</div>
+                  <div className="text-xs font-medium text-slate-500 mb-1.5">Category <span className="text-red-500">*</span></div>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {tags.map(tag => (
                       <button
                         key={tag.id}
-                        onClick={() => setSelectedTagId(selectedTagId === tag.id ? null : tag.id)}
+                        onClick={() => setSelectedTagId(tag.id)}
                         style={{
                           borderColor: tag.color,
                           backgroundColor: selectedTagId === tag.id ? tag.color : 'transparent',
@@ -855,8 +857,8 @@ export function ActivityDialog({
           )}
         </div>
 
-        {/* Bottom footer: delete (left) + save (right) */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100">
+        {/* Bottom footer: delete (left) + save (right) — FIXED */}
+        <div className="flex-shrink-0 flex items-center justify-between px-5 py-3 border-t border-slate-100 bg-white">
           <div>
             {isEdit && !showDeleteConfirm && (
               <button
