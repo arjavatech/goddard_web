@@ -1221,7 +1221,7 @@ export function EmployeeDetails() {
               offerLetterFields={offerLetterFields}
               prefill={{ firstName: employee?.firstName, lastName: employee?.lastName, email: employee?.email, address: employee?.address ?? undefined }}
               existingOffer={offerEditOpen ? offerLetter : null}
-              onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
+              onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); if (saved.profilePicUrl != null) setEmployee(prev => prev ? { ...prev, profilePicUrl: saved.profilePicUrl } : prev); }}
             />
 
             <Dialog open={offerSendConfirmOpen} onOpenChange={v => { if (!v) setOfferSendConfirmOpen(false); }}>

@@ -1246,7 +1246,7 @@ export function AdminDetailPage() {
               offerLetterFields={offerLetterFields}
               prefill={{ firstName: admin.first_name, lastName: admin.last_name, email: admin.email, address: admin.address ?? undefined }}
               existingOffer={offerEditOpen ? offerLetter : null}
-              onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); }}
+              onSaved={saved => { setOfferLetter(saved); setIsCreatingOffer(false); setOfferEditOpen(false); if (saved.profilePicUrl != null) setAdmin(prev => prev ? { ...prev, profile_pic_url: saved.profilePicUrl } : prev); }}
             />
 
             <Dialog open={offerSendConfirmOpen} onOpenChange={v => { if (!v) setOfferSendConfirmOpen(false); }}>
