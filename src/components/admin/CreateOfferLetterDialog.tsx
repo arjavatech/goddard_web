@@ -221,7 +221,7 @@ export function CreateOfferLetterDialog({
 
         {/* ── EDIT MODE: Step 1 — Basic fields ── */}
         {isEditing && step === 1 && (
-          <div className="px-6 py-5 space-y-4 flex-1">
+          <div className="px-6 py-5 space-y-4 flex-1 overflow-y-auto min-h-0">
             {/* Photo picker */}
             <div className="flex flex-col items-center gap-1">
               <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => photoInputRef.current?.click()}>
