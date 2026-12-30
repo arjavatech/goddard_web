@@ -297,10 +297,13 @@ export function SchoolCalendar() {
                             key={`a-${activity.id}`}
                             onClick={e => { e.stopPropagation(); openEditActivity(activity); }}
                             style={{ backgroundColor: activity.tag_color ?? '#616161' }}
-                            className="text-[10px] font-semibold rounded-sm px-1.5 py-0.5 text-left truncate w-full leading-tight text-white hover:opacity-85 transition-opacity"
+                            className="text-[10px] font-semibold rounded-sm px-1.5 py-0.5 text-left w-full leading-tight text-white hover:opacity-85 transition-opacity flex items-center gap-0.5 min-w-0"
                             title={activity.title}
                           >
-                            {activity.title}
+                            <span className="truncate flex-1">{activity.title}</span>
+                            {activity.recurrence_group_id && activity.tag_name !== 'Birthday' && (
+                              <span className="flex-shrink-0 opacity-80 text-[9px]">↻</span>
+                            )}
                           </button>
                         );
                       }
@@ -355,6 +358,7 @@ export function SchoolCalendar() {
         onActivityCreated={a => setActivities(prev => [...prev, a])}
         onActivityUpdated={a => setActivities(prev => prev.map(x => x.id === a.id ? a : x))}
         onActivityDeleted={id => setActivities(prev => prev.filter(x => x.id !== id))}
+        onReloadActivities={fetchData}
         onCalendarTaskCreated={t => setCalendarTasks(prev => [...prev, t])}
         onCalendarTaskUpdated={t => setCalendarTasks(prev => prev.map(x => x.id === t.id ? t : x))}
         onCalendarTaskDeleted={id => setCalendarTasks(prev => prev.filter(x => x.id !== id))}

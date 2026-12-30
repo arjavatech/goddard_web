@@ -16,6 +16,15 @@ export type ActivityTag = {
   created_at: string;
 };
 
+export type RecurrenceRule = {
+  type: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  interval?: number;
+  days?: string[];
+  end_type?: 'never' | 'date' | 'count';
+  end_date?: string;
+  count?: number;
+};
+
 export type SchoolActivity = {
   id: string;
   school_id: string;
@@ -30,6 +39,9 @@ export type SchoolActivity = {
   end_time?: string | null;
   is_all_day: boolean;
   location?: string | null;
+  meeting_url?: string | null;
+  recurrence_group_id?: string | null;
+  recurrence_rule?: RecurrenceRule | null;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
@@ -46,9 +58,11 @@ export type CreateActivityInput = {
   end_time?: string | null;
   is_all_day?: boolean;
   location?: string | null;
+  meeting_url?: string | null;
+  recurrence_rule?: RecurrenceRule | null;
 };
 
-export type UpdateActivityInput = Partial<Omit<CreateActivityInput, 'school_id'>>;
+export type UpdateActivityInput = Partial<Omit<CreateActivityInput, 'school_id' | 'recurrence_rule'>>;
 
 export const fetchActivityTags = (schoolId: string): Promise<ActivityTag[]> =>
   authedFetch({ method: 'GET', url: `/school-activity-tags?school_id=${schoolId}` }, z.array(z.any())) as Promise<ActivityTag[]>;
@@ -76,11 +90,18 @@ export const fetchSchoolActivities = (
 export const createSchoolActivity = (body: CreateActivityInput): Promise<SchoolActivity> =>
   authedFetch({ method: 'POST', url: '/school-activities', body }, z.any()) as Promise<SchoolActivity>;
 
-export const updateSchoolActivity = (id: string, body: UpdateActivityInput): Promise<SchoolActivity> =>
-  authedFetch({ method: 'PATCH', url: `/school-activities/${id}`, body }, z.any()) as Promise<SchoolActivity>;
+export const updateSchoolActivity = (
+  id: string,
+  body: UpdateActivityInput,
+  scope: 'this' | 'all' = 'this',
+): Promise<SchoolActivity> =>
+  authedFetch({ method: 'PATCH', url: `/school-activities/${id}?scope=${scope}`, body }, z.any()) as Promise<SchoolActivity>;
 
-export const deleteSchoolActivity = (id: string): Promise<void> =>
-  authedFetch({ method: 'DELETE', url: `/school-activities/${id}` }, z.any()) as Promise<void>;
+export const deleteSchoolActivity = (
+  id: string,
+  scope: 'this' | 'all' = 'this',
+): Promise<void> =>
+  authedFetch({ method: 'DELETE', url: `/school-activities/${id}?scope=${scope}` }, z.any()) as Promise<void>;
 
 // ── Calendar tasks (separate from project management tasks) ──────────────────
 
