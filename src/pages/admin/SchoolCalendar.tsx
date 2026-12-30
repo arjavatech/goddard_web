@@ -16,10 +16,10 @@ const MONTH_NAMES = [
 
 const PRIORITY_COLOR: Record<string, string> = {
   critical: '#ef4444',
-  high: '#f97316',
-  medium: '#eab308',
-  low: '#3b82f6',
-  none: '#94a3b8',
+  high:     '#f97316',
+  medium:   '#eab308',
+  low:      '#3b82f6',
+  none:     '#94a3b8',
 };
 
 function getDaysInMonth(year: number, month: number) {
@@ -49,14 +49,15 @@ function toLocalDate(dateStr: string): Date {
 }
 
 function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth()
+    && a.getDate() === b.getDate();
 }
 
 function activityOccursOn(activity: SchoolActivity, day: Date): boolean {
   const start = toLocalDate(activity.start_date);
   const end = activity.end_date ? toLocalDate(activity.end_date) : start;
-  const dayTime = day.getTime();
-  return dayTime >= start.getTime() && dayTime <= end.getTime();
+  return day.getTime() >= start.getTime() && day.getTime() <= end.getTime();
 }
 
 function calendarTaskOccursOn(task: SchoolCalendarTask, day: Date): boolean {
@@ -68,6 +69,15 @@ function dateToStr(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** Convert a hex color to rgba with given opacity */
+function hexAlpha(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
 }
 
 export function SchoolCalendar() {
@@ -89,6 +99,11 @@ export function SchoolCalendar() {
   const [createTab, setCreateTab] = useState<'activity' | 'task'>('activity');
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [showYearPicker,  setShowYearPicker]  = useState(false);
+  const pickerRef  = useRef<HTMLDivElement>(null);
+  const yearListRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = userData?.role?.toLowerCase() === 'admin'
     || userData?.role?.toLowerCase() === 'superadmin'
@@ -115,73 +130,142 @@ export function SchoolCalendar() {
   useEffect(() => {
     if (!createMenuOpen) return;
     function handleClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
         setCreateMenuOpen(false);
-      }
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [createMenuOpen]);
 
-  const goBack = () => { if (month === 0) { setMonth(11); setYear(y => y - 1); } else setMonth(m => m - 1); };
+  useEffect(() => {
+    if (!showMonthPicker && !showYearPicker) return;
+    function handleClick(e: MouseEvent) {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setShowMonthPicker(false);
+        setShowYearPicker(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showMonthPicker, showYearPicker]);
+
+  useEffect(() => {
+    if (!showYearPicker || !yearListRef.current) return;
+    const btn = yearListRef.current.querySelector(`[data-year="${year}"]`);
+    btn?.scrollIntoView({ block: 'center' });
+  }, [showYearPicker, year]);
+
+  const goBack    = () => { if (month === 0) { setMonth(11); setYear(y => y - 1); } else setMonth(m => m - 1); };
   const goForward = () => { if (month === 11) { setMonth(0); setYear(y => y + 1); } else setMonth(m => m + 1); };
-  const goToday = () => { setYear(today.getFullYear()); setMonth(today.getMonth()); };
+  const goToday   = () => { setYear(today.getFullYear()); setMonth(today.getMonth()); };
 
   const calDays = getCalendarDays(year, month);
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
 
   function openCreate(tab: 'activity' | 'task', date?: Date) {
-    setEditActivity(null);
-    setEditCalendarTask(null);
+    setEditActivity(null); setEditCalendarTask(null);
     setCreateTab(tab);
     setDefaultDate(date ? dateToStr(date) : undefined);
     setDialogOpen(true);
   }
-
   function openEditActivity(activity: SchoolActivity) {
-    setEditActivity(activity);
-    setEditCalendarTask(null);
-    setDefaultDate(undefined);
-    setDialogOpen(true);
+    setEditActivity(activity); setEditCalendarTask(null);
+    setDefaultDate(undefined); setDialogOpen(true);
   }
-
   function openEditTask(task: SchoolCalendarTask) {
-    setEditCalendarTask(task);
-    setEditActivity(null);
-    setDefaultDate(undefined);
-    setDialogOpen(true);
+    setEditCalendarTask(task); setEditActivity(null);
+    setDefaultDate(undefined); setDialogOpen(true);
   }
-
-  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
 
   return (
-    <div className="flex flex-col h-full bg-white min-h-0">
+    <div className="flex flex-col h-full bg-slate-50/60 min-h-0">
+
       {/* ── Top bar ── */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-        <div className="flex items-center gap-4">
-          {/* Month nav */}
-          <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between px-6 py-3.5 bg-white border-b border-slate-100 shadow-sm">
+        <div className="flex items-center gap-3">
+          {/* Nav arrows */}
+          <div className="flex items-center gap-0.5">
             <button
               onClick={goBack}
-              className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={goForward}
-              className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <h2 className="text-lg font-semibold text-slate-800 tracking-tight">
-            {MONTH_NAMES[month]} <span className="text-slate-400 font-normal">{year}</span>
-          </h2>
+          {/* Month + Year pickers */}
+          <div className="relative flex items-center gap-1" ref={pickerRef}>
+            {/* Month button */}
+            <button
+              onClick={() => { setShowMonthPicker(v => !v); setShowYearPicker(false); }}
+              className="text-xl font-bold text-slate-800 tracking-tight hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
+            >
+              {MONTH_NAMES[month]}
+            </button>
+            {/* Year button */}
+            <button
+              onClick={() => { setShowYearPicker(v => !v); setShowMonthPicker(false); }}
+              className="text-lg font-normal text-slate-400 hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
+            >
+              {year}
+            </button>
+
+            {/* Month picker dropdown */}
+            {showMonthPicker && (
+              <div className="absolute left-0 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-56">
+                <div className="grid grid-cols-3 gap-1">
+                  {MONTH_NAMES.map((name, i) => (
+                    <button
+                      key={i}
+                      onClick={() => { setMonth(i); setShowMonthPicker(false); }}
+                      className={cn(
+                        'py-1.5 text-sm font-medium rounded-lg transition-colors',
+                        i === month
+                          ? 'bg-[#0F2D52] text-white'
+                          : 'text-slate-600 hover:bg-slate-100',
+                      )}
+                    >
+                      {name.slice(0, 3)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Year picker dropdown */}
+            {showYearPicker && (
+              <div className="absolute left-20 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-28">
+                <div ref={yearListRef} className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
+                  {Array.from({ length: 151 }, (_, i) => 1950 + i).map(y => (
+                    <button
+                      key={y}
+                      data-year={y}
+                      onClick={() => { setYear(y); setShowYearPicker(false); }}
+                      className={cn(
+                        'py-1.5 text-sm font-medium rounded-lg transition-colors w-full text-center',
+                        y === year
+                          ? 'bg-[#0F2D52] text-white'
+                          : 'text-slate-600 hover:bg-slate-100',
+                      )}
+                    >
+                      {y}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
 
           {!isCurrentMonth && (
             <button
               onClick={goToday}
-              className="text-xs font-semibold text-[#0F2D52] border border-[#0F2D52]/25 rounded-lg px-3 py-1 hover:bg-[#0F2D52]/5 transition-colors"
+              className="text-xs font-semibold text-[#0F2D52] border border-[#0F2D52]/30 rounded-lg px-3 py-1.5 hover:bg-[#0F2D52]/5 transition-colors"
             >
               Today
             </button>
@@ -199,7 +283,7 @@ export function SchoolCalendar() {
               <ChevronDown className="h-3.5 w-3.5 opacity-70" />
             </button>
             {createMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-20">
+              <div className="absolute right-0 top-full mt-1.5 w-44 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-20">
                 <button
                   onClick={() => { openCreate('activity'); setCreateMenuOpen(false); }}
                   className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2.5"
@@ -211,7 +295,7 @@ export function SchoolCalendar() {
                   onClick={() => { openCreate('task'); setCreateMenuOpen(false); }}
                   className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2.5"
                 >
-                  <span className="text-slate-400 text-xs flex-shrink-0 font-bold">✓</span>
+                  <span className="w-3.5 h-3.5 rounded border-2 border-slate-300 flex-shrink-0" />
                   Task
                 </button>
               </div>
@@ -221,39 +305,50 @@ export function SchoolCalendar() {
       </div>
 
       {/* ── Calendar ── */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        {/* Day headers */}
-        <div className="grid grid-cols-7 border-b border-slate-100">
-          {DAY_NAMES.map((d, i) => (
-            <div
-              key={d}
-              className={cn(
-                'text-center text-[11px] font-semibold uppercase tracking-widest py-2.5',
-                i === 0 || i === 6 ? 'text-slate-400' : 'text-slate-500'
-              )}
-            >
-              {d}
-            </div>
-          ))}
+      {/* bg-slate-200/70 on the wrapper acts as the gap color between cells */}
+      <div className="flex-1 flex flex-col min-h-0 overflow-hidden mx-4 my-4 bg-slate-300 rounded-2xl shadow-sm">
+
+        {/* Day-of-week header — weekend cols share the same bg as weekend cells */}
+        <div className="grid grid-cols-7 gap-px">
+          {DAY_NAMES.map((d, i) => {
+            const isWknd = i === 0 || i === 6;
+            return (
+              <div
+                key={d}
+                className={cn(
+                  'text-center text-[11px] font-bold uppercase tracking-widest py-3 border-b border-slate-300',
+                  isWknd
+                    ? 'bg-slate-50 text-slate-400'
+                    : 'bg-white text-slate-500',
+                  i === 0 && 'rounded-tl-2xl',
+                  i === 6 && 'rounded-tr-2xl',
+                )}
+              >
+                {d}
+              </div>
+            );
+          })}
         </div>
 
         {/* Calendar grid */}
         {loading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-[#0F2D52]" />
+          <div className="flex-1 flex items-center justify-center bg-white rounded-b-2xl">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-100 border-t-[#0F2D52]" />
           </div>
         ) : (
-          <div className="flex-1 grid grid-cols-7 grid-rows-6 divide-x divide-y divide-slate-100 border-b border-slate-100">
+          <div className="flex-1 grid grid-cols-7 grid-rows-6 gap-px">
             {calDays.map(({ date, inMonth }, idx) => {
-              const isToday = isSameDay(date, today);
+              const isToday   = isSameDay(date, today);
               const isWeekend = idx % 7 === 0 || idx % 7 === 6;
+              const isLastRow = idx >= 35;
+              const col       = idx % 7;
               const dayActivities = activities.filter(a => activityOccursOn(a, date));
-              const dayTasks = calendarTasks.filter(t => calendarTaskOccursOn(t, date));
+              const dayTasks      = calendarTasks.filter(t => calendarTaskOccursOn(t, date));
               const combined = [
                 ...dayActivities.map(a => ({ type: 'activity' as const, item: a })),
                 ...dayTasks.map(t => ({ type: 'task' as const, item: t })),
               ];
-              const visible = combined.slice(0, 3);
+              const visible  = combined.slice(0, 3);
               const overflow = combined.length - 3;
 
               return (
@@ -261,62 +356,83 @@ export function SchoolCalendar() {
                   key={date.toISOString()}
                   onClick={() => isAdmin && openCreate('activity', date)}
                   className={cn(
-                    'relative flex flex-col pt-1.5 pb-1 px-1 group transition-colors min-h-[90px]',
-                    isWeekend ? 'bg-slate-50/60' : 'bg-white',
-                    !inMonth && 'opacity-40',
-                    isAdmin && 'cursor-pointer hover:bg-blue-50/50',
+                    'relative flex flex-col pt-2 pb-1.5 px-1.5 group transition-colors duration-150',
+                    // base cell bg — all nearly white, weekend just barely off
+                    isToday
+                      ? 'bg-blue-50'
+                      : isWeekend
+                        ? 'bg-slate-50'
+                        : 'bg-white',
+                    // out-of-month: same subtle off-white as weekend
+                    !inMonth && 'bg-slate-50',
+                    // rounded bottom corners for last row edges
+                    isLastRow && col === 0 && 'rounded-bl-2xl',
+                    isLastRow && col === 6 && 'rounded-br-2xl',
+                    isAdmin && 'cursor-pointer hover:bg-sky-50',
                   )}
                 >
                   {/* Date number */}
-                  <div className="flex items-center justify-between mb-1 px-0.5">
+                  <div className="flex items-start justify-between mb-1.5">
                     <span
                       className={cn(
-                        'text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full transition-colors flex-shrink-0',
+                        'text-sm flex items-center justify-center rounded-full transition-all leading-none flex-shrink-0',
                         isToday
-                          ? 'bg-[#0F2D52] text-white'
-                          : 'text-slate-600 group-hover:bg-slate-100'
+                          ? 'w-7 h-7 bg-[#0F2D52] text-white font-bold shadow-sm'
+                          : inMonth
+                            ? 'w-6 h-6 text-slate-700 font-semibold group-hover:bg-white/80'
+                            : 'w-6 h-6 text-slate-400 font-normal'
                       )}
                     >
                       {date.getDate()}
                     </span>
-                    {/* Add hint on hover */}
-                    {isAdmin && (
-                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[9px] text-slate-400 font-medium pr-0.5">
+                    {isAdmin && inMonth && (
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-slate-300 font-bold leading-none mt-0.5">
                         +
                       </span>
                     )}
                   </div>
 
                   {/* Events */}
-                  <div className="flex flex-col gap-0.5 overflow-hidden">
+                  <div className="flex flex-col gap-[3px] overflow-hidden">
                     {visible.map(entry => {
                       if (entry.type === 'activity') {
-                        const activity = entry.item as SchoolActivity;
+                        const a     = entry.item as SchoolActivity;
+                        const color = a.tag_color ?? '#616161';
                         return (
                           <button
-                            key={`a-${activity.id}`}
-                            onClick={e => { e.stopPropagation(); openEditActivity(activity); }}
-                            style={{ backgroundColor: activity.tag_color ?? '#616161' }}
-                            className="text-[10px] font-semibold rounded-sm px-1.5 py-0.5 text-left w-full leading-tight text-white hover:opacity-85 transition-opacity flex items-center gap-0.5 min-w-0"
-                            title={activity.title}
+                            key={`a-${a.id}`}
+                            onClick={e => { e.stopPropagation(); openEditActivity(a); }}
+                            style={{
+                              borderLeftColor: color,
+                              backgroundColor: hexAlpha(color, 0.1),
+                              color,
+                            }}
+                            className="border-l-[3px] rounded-r-md text-[10px] font-semibold px-1.5 py-[3px] text-left w-full leading-tight hover:brightness-95 transition-all flex items-center gap-0.5 min-w-0"
+                            title={a.title}
                           >
-                            <span className="truncate flex-1">{activity.title}</span>
-                            {activity.recurrence_group_id && activity.tag_name !== 'Birthday' && (
-                              <span className="flex-shrink-0 opacity-80 text-[9px]">↻</span>
+                            <span className="truncate flex-1">{a.title}</span>
+                            {a.recurrence_group_id && a.tag_name !== 'Birthday' && (
+                              <span className="flex-shrink-0 opacity-70 text-[9px]">↻</span>
                             )}
                           </button>
                         );
                       }
-                      const task = entry.item as SchoolCalendarTask;
+                      const t     = entry.item as SchoolCalendarTask;
+                      const color = PRIORITY_COLOR[t.priority] ?? '#94a3b8';
                       return (
                         <button
-                          key={`t-${task.id}`}
-                          onClick={e => { e.stopPropagation(); openEditTask(task); }}
-                          style={{ borderLeftColor: PRIORITY_COLOR[task.priority] ?? '#94a3b8' }}
-                          className="text-[10px] font-medium rounded-sm border-l-2 px-1.5 py-0.5 text-slate-600 truncate w-full text-left bg-white hover:bg-slate-50 transition-colors leading-tight border border-slate-200"
-                          title={task.title}
+                          key={`t-${t.id}`}
+                          onClick={e => { e.stopPropagation(); openEditTask(t); }}
+                          style={{
+                            borderLeftColor: color,
+                            backgroundColor: hexAlpha(color, 0.08),
+                            color,
+                          }}
+                          className="border-l-[3px] rounded-r-md text-[10px] font-medium px-1.5 py-[3px] text-left w-full leading-tight hover:brightness-95 transition-all flex items-center gap-1 min-w-0 truncate"
+                          title={t.title}
                         >
-                          ✓ {task.title}
+                          <span className="text-[9px] flex-shrink-0 opacity-80">✓</span>
+                          <span className="truncate">{t.title}</span>
                         </button>
                       );
                     })}
@@ -335,10 +451,14 @@ export function SchoolCalendar() {
 
       {/* ── Legend ── */}
       {tags.length > 0 && (
-        <div className="px-6 py-3 border-t border-slate-100 flex flex-wrap gap-x-4 gap-y-1">
+        <div className="px-6 pb-4 flex flex-wrap gap-2">
           {tags.map(tag => (
-            <span key={tag.id} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
+            <span
+              key={tag.id}
+              style={{ backgroundColor: hexAlpha(tag.color, 0.12), color: tag.color, borderColor: hexAlpha(tag.color, 0.3) }}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border"
+            >
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
               {tag.name}
             </span>
           ))}
