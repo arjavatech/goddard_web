@@ -43,13 +43,16 @@ export function ProjectBoard() {
   const { userData } = useUserContext();
   const { showToast } = useToast();
   const role = userData?.role?.toLowerCase() ?? '';
-  const canManageMembers = role === 'admin' || role === 'superadmin';
   const portal = location.pathname.includes('/vendor/') ? 'vendor' : 'teacher';
 
   const view = (searchParams.get('view') ?? 'board') as 'board' | 'list' | 'calendar' | 'timeline' | 'users';
   const selectedTaskId = searchParams.get('task');
 
   const [project, setProject] = useState<TaskProjectDetail | null>(null);
+  const canManageMembers =
+    role === 'admin' ||
+    role === 'superadmin' ||
+    project?.userAccessLevel?.toLowerCase() === 'admin';
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [labelColorMap, setLabelColorMap] = useState<Record<string, string>>({});

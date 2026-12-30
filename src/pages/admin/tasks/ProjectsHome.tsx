@@ -138,15 +138,23 @@ export function ProjectsHome() {
     {
       id: 'actions',
       header: '',
-      className: 'w-12',
+      className: 'w-20',
       hideInCardBody: true,
       cell: (p) => (
-        <button
-          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-          onClick={(e) => { e.stopPropagation(); handleDelete(p); }}
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#0F2D52] hover:bg-slate-100 transition-colors"
+            onClick={(e) => { e.stopPropagation(); setEditProject(p); }}
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+          <button
+            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+            onClick={(e) => { e.stopPropagation(); handleDelete(p); }}
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       ),
     },
   ];
