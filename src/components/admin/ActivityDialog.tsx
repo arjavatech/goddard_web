@@ -98,11 +98,8 @@ export function ActivityDialog({
 
   // Activity fields
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
-  const [isAllDay, setIsAllDay] = useState(true);
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState('');
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('10:00');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
 
@@ -144,11 +141,8 @@ export function ActivityDialog({
       setActiveTab('activity');
       setTitle(editActivity!.title);
       setSelectedTagId(editActivity!.tag_id ?? null);
-      setIsAllDay(editActivity!.is_all_day);
       setStartDate(editActivity!.start_date);
       setEndDate(editActivity!.end_date ?? '');
-      setStartTime(editActivity!.start_time ?? '09:00');
-      setEndTime(editActivity!.end_time ?? '10:00');
       setLocation(editActivity!.location ?? '');
       setDescription(editActivity!.description ?? '');
       setMeetingEnabled(!!(editActivity!.meeting_url));
@@ -164,11 +158,8 @@ export function ActivityDialog({
       setActiveTab(defaultTab);
       setTitle('');
       setSelectedTagId(null);
-      setIsAllDay(true);
       setStartDate(defaultDate ?? todayStr);
       setEndDate('');
-      setStartTime('09:00');
-      setEndTime('10:00');
       setLocation('');
       setDescription('');
       setMeetingEnabled(false);
@@ -309,9 +300,7 @@ export function ActivityDialog({
         description: description.trim() || null,
         start_date: startDate,
         end_date: endDate || null,
-        start_time: isAllDay ? null : startTime,
-        end_time: isAllDay ? null : endTime,
-        is_all_day: isAllDay,
+        is_all_day: true,
         location: location.trim() || null,
         meeting_url: meetingEnabled && meetingUrl.trim() ? meetingUrl.trim() : null,
       };
@@ -496,20 +485,10 @@ export function ActivityDialog({
                 </div>
               )}
 
-              {/* Date / time */}
+              {/* Date range */}
               <div className="flex items-start gap-3">
                 <Clock className="h-4 w-4 text-slate-400 mt-1 flex-shrink-0" />
                 <div className="flex-1 space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <div
-                      onClick={() => setIsAllDay(v => !v)}
-                      className={`relative w-9 h-5 rounded-full transition-colors ${isAllDay ? 'bg-[#0F2D52]' : 'bg-slate-200'}`}
-                    >
-                      <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${isAllDay ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                    </div>
-                    <span className="text-sm text-slate-700">All day</span>
-                  </label>
-
                   <div className="flex items-center gap-2">
                     <div className="text-sm font-medium text-slate-700 w-20 shrink-0">
                       {startDate ? formatDateLabel(startDate) : 'Start date'}
@@ -520,14 +499,6 @@ export function ActivityDialog({
                       onChange={e => setStartDate(e.target.value)}
                       className="text-xs text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]"
                     />
-                    {!isAllDay && (
-                      <input
-                        type="time"
-                        value={startTime}
-                        onChange={e => setStartTime(e.target.value)}
-                        className="text-xs text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]"
-                      />
-                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -541,14 +512,6 @@ export function ActivityDialog({
                       onChange={e => setEndDate(e.target.value)}
                       className="text-xs text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]"
                     />
-                    {!isAllDay && (
-                      <input
-                        type="time"
-                        value={endTime}
-                        onChange={e => setEndTime(e.target.value)}
-                        className="text-xs text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#0F2D52]"
-                      />
-                    )}
                   </div>
                 </div>
               </div>
