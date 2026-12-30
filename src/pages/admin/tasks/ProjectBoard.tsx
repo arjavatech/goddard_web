@@ -10,7 +10,7 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
-  closestCorners,
+  closestCenter,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { ArrowLeft, Plus, Users, LayoutList, Calendar, Trello, GanttChart, Search } from 'lucide-react';
@@ -369,7 +369,7 @@ export function ProjectBoard() {
         <div className="flex-1 overflow-x-auto bg-slate-100 px-6 py-5">
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCorners}
+            collisionDetection={closestCenter}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}

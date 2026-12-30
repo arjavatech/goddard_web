@@ -119,7 +119,7 @@ export function Login() {
     }
     if (redirectTo) {
       const isAdminPath = redirectTo.includes('/admin');
-      const isEmployeePath = redirectTo.includes('/employee');
+      const isEmployeePath = redirectTo.includes('/employee') || redirectTo.includes('/teacher');
       const isVendorPath = redirectTo.includes('/vendor');
       const isParentPath = !isAdminPath && !isEmployeePath && !isVendorPath;
       if (
