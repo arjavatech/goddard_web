@@ -8,6 +8,7 @@ import {
 } from '../../services/api/tasks';
 import { fetchSchoolMembers } from '../../services/api/employee';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../services/auth/useAuth';
 import { cn } from '../../lib/utils';
 
 type SchoolMember = {
@@ -48,6 +49,8 @@ export function ProjectMembersModal({ open, onClose, projectId, readOnly = false
   const [adding, setAdding] = useState(false);
 
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const currentUserId = user?.id;
   const schoolId = localStorage.getItem('schoolId') ?? '';
 
   const load = async () => {
@@ -204,14 +207,17 @@ export function ProjectMembersModal({ open, onClose, projectId, readOnly = false
                         {m.userName ? m.userName.charAt(0).toUpperCase() : '?'}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-700 truncate">{m.userName ?? m.userEmail ?? m.userId}</p>
+                        <p className="text-xs font-semibold text-slate-700 truncate">
+                          {m.userName ?? m.userEmail ?? m.userId}
+                          {m.userId === currentUserId && <span className="text-[10px] text-slate-400 ml-1">(You)</span>}
+                        </p>
                         {m.userEmail && m.userName && <p className="text-[11px] text-slate-400 truncate">{m.userEmail}</p>}
                       </div>
                       {isAdminRole(m) ? (
                         <span className="text-[11px] font-semibold text-[#0F2D52] bg-[#EFF5FB] px-2 py-0.5 rounded-full flex-shrink-0">
                           {m.userRole}
                         </span>
-                      ) : readOnly ? (
+                      ) : (readOnly || m.userId === currentUserId) ? (
                         <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full flex-shrink-0 capitalize">
                           {m.accessLevel}
                         </span>
