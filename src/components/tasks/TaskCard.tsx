@@ -95,7 +95,7 @@ export function TaskCard({ task, onClick, labelColorMap, showStatus, assigneePic
       onClick={onClick}
       className={cn(
         typeConf.bg, typeConf.border,
-        'rounded-lg border px-3.5 py-3 cursor-pointer select-none',
+        'rounded-lg border px-3.5 py-3 cursor-pointer select-none touch-none',
         'hover:shadow-sm hover:brightness-95 transition-all duration-150',
         isDragging && 'opacity-50 shadow-lg'
       )}
