@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { AsyncButton } from '../ui/async-button';
@@ -6,6 +6,7 @@ import { Input } from '../ui/input';
 import { useToast } from '../../contexts/ToastContext';
 import { OfferLetterService, type OfferLetter, type OfferLetterField } from '../../services/api/offerLetter';
 import { FileEdit, Send, AlertTriangle, ChevronRight, ChevronLeft } from 'lucide-react';
+import { UserAvatar } from '../ui/UserAvatar';
 
 const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]/g, '');
 
@@ -47,6 +48,10 @@ export function CreateOfferLetterDialog({
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [joinedOn, setJoinedOn] = useState('');
 
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profilePreviewUrl, setProfilePreviewUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -79,9 +84,13 @@ export function CreateOfferLetterDialog({
     ['joiningdate', 'joindate', 'joinedon'].includes(normalize(f.filloutParam))
   );
 
+  useEffect(() => () => { if (profilePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(profilePreviewUrl); }, [profilePreviewUrl]);
+
   useEffect(() => {
     if (!open) {
       setStep(1);
+      setProfileFile(null);
+      setProfilePreviewUrl(null);
       return;
     }
     const dateFieldParam = (offerLetterFields ?? []).find(f => {
@@ -95,6 +104,8 @@ export function CreateOfferLetterDialog({
       setPhone(existingOffer.phone ?? '');
       setCustomFields(existingOffer.customFields ?? {});
       setJoinedOn(dateFieldParam ? String(existingOffer.customFields?.[dateFieldParam] ?? '') : '');
+      setProfilePreviewUrl(existingOffer.profilePicUrl ?? null);
+      setProfileFile(null);
     } else {
       setFirstName(prefill?.firstName ?? '');
       setLastName(prefill?.lastName ?? '');
@@ -134,7 +145,7 @@ export function CreateOfferLetterDialog({
       customFields: Object.keys(mergedCustomFields).length > 0 ? mergedCustomFields : undefined,
     };
     if (isEditing) {
-      return OfferLetterService.updateOfferLetter(employeeId, schoolId, req);
+      return OfferLetterService.updateOfferLetter(employeeId, schoolId, req, profileFile);
     }
     return OfferLetterService.createOfferLetter(employeeId, req);
   }
@@ -211,6 +222,30 @@ export function CreateOfferLetterDialog({
         {/* ── EDIT MODE: Step 1 — Basic fields ── */}
         {isEditing && step === 1 && (
           <div className="px-6 py-5 space-y-4 flex-1">
+            {/* Photo picker */}
+            <div className="flex flex-col items-center gap-1">
+              <div className="w-16 h-16 rounded-full overflow-hidden cursor-pointer" onClick={() => photoInputRef.current?.click()}>
+                {profilePreviewUrl
+                  ? <img src={profilePreviewUrl} className="w-full h-full object-cover" alt="Profile" />
+                  : <UserAvatar name={`${firstName} ${lastName}`} profilePicUrl={null} size="xl" />}
+              </div>
+              <button type="button" className="text-sm font-medium text-[#0F2D52] hover:text-[#163e6b]" onClick={() => photoInputRef.current?.click()}>
+                {profileFile ? 'Change photo' : profilePreviewUrl ? 'Edit photo' : 'Add photo (optional)'}
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setProfileFile(f);
+                  if (profilePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(profilePreviewUrl);
+                  setProfilePreviewUrl(URL.createObjectURL(f));
+                }}
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-700 mb-1.5">First Name <span className="text-red-500">*</span></label>

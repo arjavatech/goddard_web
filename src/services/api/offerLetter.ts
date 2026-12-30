@@ -118,18 +118,18 @@ export const OfferLetterService = {
     return mapOfferLetter(data);
   },
 
-  async updateOfferLetter(employeeId: string, schoolId: string, req: UpdateOfferLetterRequest): Promise<OfferLetter> {
+  async updateOfferLetter(employeeId: string, schoolId: string, req: UpdateOfferLetterRequest, profileFile?: File | null): Promise<OfferLetter> {
+    const payload = {
+      first_name: req.firstName,
+      last_name: req.lastName,
+      phone: req.phone,
+      custom_fields: req.customFields && Object.keys(req.customFields).length > 0 ? req.customFields : undefined,
+    };
+    const formData = new FormData();
+    formData.append('data', JSON.stringify(payload));
+    if (profileFile) formData.append('profile_pic', profileFile);
     const data = await authedFetch(
-      {
-        method: 'PATCH',
-        url: `/teachers/${employeeId}/offer-letter?school_id=${schoolId}`,
-        body: {
-          first_name: req.firstName,
-          last_name: req.lastName,
-          phone: req.phone,
-          custom_fields: req.customFields && Object.keys(req.customFields).length > 0 ? req.customFields : undefined,
-        },
-      },
+      { method: 'PATCH', url: `/teachers/${employeeId}/offer-letter?school_id=${schoolId}`, body: formData },
       z.any(),
     );
     return mapOfferLetter(data);
