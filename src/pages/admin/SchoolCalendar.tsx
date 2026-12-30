@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Plus, ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ChevronDown, Pencil, Trash2, Lock, Check, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useUserContext } from '../../contexts/UserContext';
 import { ActivityDialog } from '../../components/admin/ActivityDialog';
 import {
   ActivityTag, SchoolActivity, SchoolCalendarTask,
   fetchActivityTags, fetchSchoolActivities, fetchCalendarTasks,
+  updateActivityTag, deleteActivityTag, COLOR_SWATCHES,
 } from '../../services/api/schoolActivities';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -99,6 +100,11 @@ export function SchoolCalendar() {
   const [createTab, setCreateTab] = useState<'activity' | 'task'>('activity');
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const [manageTagsOpen, setManageTagsOpen] = useState(false);
+  const [editingTagId,   setEditingTagId]   = useState<string | null>(null);
+  const [editName,       setEditName]       = useState('');
+  const [editColor,      setEditColor]      = useState('');
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [showYearPicker,  setShowYearPicker]  = useState(false);
@@ -449,19 +455,135 @@ export function SchoolCalendar() {
         )}
       </div>
 
-      {/* ── Legend ── */}
+      {/* ── Categories / Tag Management ── */}
       {tags.length > 0 && (
-        <div className="px-6 pb-4 flex flex-wrap gap-2">
-          {tags.map(tag => (
-            <span
-              key={tag.id}
-              style={{ backgroundColor: hexAlpha(tag.color, 0.12), color: tag.color, borderColor: hexAlpha(tag.color, 0.3) }}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border"
-            >
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
-              {tag.name}
-            </span>
-          ))}
+        <div className="px-6 pb-5 border-t border-slate-100 pt-4">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Categories</span>
+            {isAdmin && (
+              <button
+                onClick={() => { setManageTagsOpen(v => !v); setEditingTagId(null); }}
+                className={cn(
+                  'inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors',
+                  manageTagsOpen
+                    ? 'bg-[#0F2D52] text-white border-[#0F2D52]'
+                    : 'bg-white text-slate-500 border-slate-200 hover:border-[#0F2D52]/40 hover:text-[#0F2D52]',
+                )}
+              >
+                {manageTagsOpen ? <><X className="w-3 h-3" /> Done</> : <><Pencil className="w-3 h-3" /> Manage</>}
+              </button>
+            )}
+          </div>
+
+          {!manageTagsOpen ? (
+            /* View mode: pill chips */
+            <div className="flex flex-wrap gap-2">
+              {tags.map(tag => (
+                <span
+                  key={tag.id}
+                  style={{ backgroundColor: hexAlpha(tag.color, 0.12), color: tag.color, borderColor: hexAlpha(tag.color, 0.3) }}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
+                  {tag.name}
+                </span>
+              ))}
+            </div>
+          ) : (
+            /* Manage mode: compact grid */
+            <div className="grid grid-cols-3 gap-1.5">
+              {tags.map(tag => {
+                const inUse = activities.some(a => a.tag_id === tag.id);
+                const isEditing = editingTagId === tag.id;
+
+                if (isEditing) {
+                  return (
+                    <div key={tag.id} className="col-span-3 flex flex-col gap-2 p-3 bg-white rounded-xl border border-[#0F2D52]/20 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: editColor }} />
+                        <input
+                          value={editName}
+                          onChange={e => setEditName(e.target.value)}
+                          className="flex-1 text-sm font-medium bg-transparent outline-none border-b border-slate-200 focus:border-[#0F2D52] text-slate-800 pb-0.5"
+                          autoFocus
+                        />
+                        <button
+                          onClick={async () => {
+                            if (!editName.trim()) return;
+                            await updateActivityTag(tag.id, { name: editName.trim(), color: editColor });
+                            setTags(prev => prev.map(t => t.id === tag.id ? { ...t, name: editName.trim(), color: editColor } : t));
+                            setEditingTagId(null);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-[#0F2D52] text-white text-xs font-semibold rounded-lg hover:bg-[#163e6b] transition-colors flex-shrink-0"
+                        >
+                          <Check className="w-3 h-3" /> Save
+                        </button>
+                        <button
+                          onClick={() => setEditingTagId(null)}
+                          className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors flex-shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pl-4">
+                        {COLOR_SWATCHES.map(c => (
+                          <button
+                            key={c}
+                            onClick={() => setEditColor(c)}
+                            style={{ backgroundColor: c }}
+                            className={cn(
+                              'w-5 h-5 rounded-full transition-all',
+                              c === editColor ? 'ring-2 ring-offset-1 ring-slate-500 scale-110' : 'hover:scale-110 opacity-70 hover:opacity-100',
+                            )}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={tag.id}
+                    className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-slate-100 hover:border-slate-200 hover:shadow-sm transition-all"
+                  >
+                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
+                    <span className="flex-1 text-xs font-semibold text-slate-700 truncate">{tag.name}</span>
+                    {tag.is_system ? (
+                      <Lock className="w-3 h-3 text-slate-300 flex-shrink-0" title="System category" />
+                    ) : (
+                      <div className="flex items-center gap-0.5 flex-shrink-0">
+                        <button
+                          onClick={() => { setEditingTagId(tag.id); setEditName(tag.name); setEditColor(tag.color); }}
+                          className="p-1 rounded-md text-slate-400 hover:text-[#0F2D52] hover:bg-slate-100 transition-colors"
+                          title="Edit"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          disabled={inUse}
+                          onClick={async () => {
+                            if (inUse) return;
+                            await deleteActivityTag(tag.id);
+                            setTags(prev => prev.filter(t => t.id !== tag.id));
+                          }}
+                          className={cn(
+                            'p-1 rounded-md transition-colors',
+                            inUse
+                              ? 'text-slate-200 cursor-not-allowed'
+                              : 'text-slate-400 hover:text-red-500 hover:bg-red-50',
+                          )}
+                          title={inUse ? 'Remove from all events first' : 'Delete'}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
