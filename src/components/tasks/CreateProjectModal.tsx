@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { AsyncButton } from '../ui/async-button';
-import { createProject, type TaskProjectItem } from '../../services/api/tasks';
+import { createProject, updateProject, type TaskProjectItem } from '../../services/api/tasks';
 import { useToast } from '../../contexts/ToastContext';
 
 interface Props {
@@ -10,23 +10,37 @@ interface Props {
   onClose: () => void;
   schoolId?: string;
   onCreated: (project: TaskProjectItem) => void;
+  editProject?: TaskProjectItem | null;
+  onUpdated?: (project: TaskProjectItem) => void;
 }
 
-export function CreateProjectModal({ open, onClose, schoolId, onCreated }: Props) {
+export function CreateProjectModal({ open, onClose, schoolId, onCreated, editProject, onUpdated }: Props) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const { showToast } = useToast();
 
+  useEffect(() => {
+    if (open) {
+      setName(editProject?.name ?? '');
+      setDescription(editProject?.description ?? '');
+    }
+  }, [open, editProject]);
+
+  const isEdit = !!editProject;
+
   const handleSubmit = async () => {
     if (!name.trim()) return;
     try {
-      const project = await createProject({ name: name.trim(), description: description.trim() || undefined, schoolId });
-      onCreated(project);
-      setName('');
-      setDescription('');
+      if (isEdit) {
+        const project = await updateProject(editProject.id, { name: name.trim(), description: description.trim() || undefined });
+        onUpdated?.(project);
+      } else {
+        const project = await createProject({ name: name.trim(), description: description.trim() || undefined, schoolId });
+        onCreated(project);
+      }
       onClose();
     } catch {
-      showToast('error', 'Failed to create project');
+      showToast('error', isEdit ? 'Failed to update project' : 'Failed to create project');
     }
   };
 
@@ -34,7 +48,7 @@ export function CreateProjectModal({ open, onClose, schoolId, onCreated }: Props
     <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>New Project</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit Project' : 'New Project'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div>
@@ -60,7 +74,7 @@ export function CreateProjectModal({ open, onClose, schoolId, onCreated }: Props
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <AsyncButton onClick={handleSubmit} disabled={!name.trim()}>Create Project</AsyncButton>
+          <AsyncButton onClick={handleSubmit} disabled={!name.trim()}>{isEdit ? 'Save Changes' : 'Create Project'}</AsyncButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

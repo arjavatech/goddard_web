@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Users, CheckSquare, MoreVertical, Trash2,
+  Plus, Users, CheckSquare, MoreVertical, Trash2, Pencil,
   List, LayoutGrid, Search, X, Filter,
 } from 'lucide-react';
 import { listProjects, deleteProject, type TaskProjectItem } from '../../../services/api/tasks';
@@ -23,6 +23,7 @@ export function ProjectsHome() {
   const [projects, setProjects] = useState<TaskProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [editProject, setEditProject] = useState<TaskProjectItem | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
   // Search / filter / view
@@ -314,6 +315,13 @@ export function ProjectsHome() {
                 onClick={e => e.stopPropagation()}
               >
                 <button
+                  onClick={() => { setEditProject(project); setMenuOpenId(null); }}
+                  className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Edit project
+                </button>
+                <button
                   onClick={() => handleDelete(project)}
                   className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                 >
@@ -353,13 +361,15 @@ export function ProjectsHome() {
       )}
 
       <CreateProjectModal
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
+        open={showCreate || !!editProject}
+        onClose={() => { setShowCreate(false); setEditProject(null); }}
         schoolId={userData?.schoolId ?? undefined}
         onCreated={async () => {
           const updated = await listProjects(userData?.schoolId ?? undefined);
           setProjects(updated);
         }}
+        editProject={editProject}
+        onUpdated={project => setProjects(prev => prev.map(p => p.id === project.id ? project : p))}
       />
     </div>
   );
