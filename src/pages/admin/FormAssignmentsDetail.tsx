@@ -17,7 +17,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useToast } from '../../contexts/ToastContext';
 import { fetchFormTemplates } from '../../services/api/dashboard';
-import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, updateStudentFormAssignmentSecure, bulkSecureStudentFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
+import { fetchFormAssignmentsByTemplate, hardDeleteStudentFormAssignment, bulkReviewStudentFormAssignments, bulkReviewEmployeeFormAssignments, bulkDeleteStudentFormAssignments, bulkDeleteEmployeeFormAssignments, type FormAssignmentDetailItem } from '../../services/api/admin';
 import { EmployeeService, fetchEmployeeFormAssignmentsByTemplate, hardDeleteEmployeeFormAssignment, updateEmployeeFormAssignmentSecure, bulkSecureEmployeeFormAssignments, type EmployeeFormAssignmentDetailItem } from '../../services/api/employee';
 
 type Props = { audience: 'student' | 'employee' };
@@ -92,7 +92,7 @@ function mapStudentItem(item: FormAssignmentDetailItem): RowItem {
     parentId: item.parent_id ?? null,
     childId: item.child_id,
     employeeId: null,
-    isSecure: item.is_secure ?? false,
+    isSecure: false,
   };
 }
 
@@ -210,7 +210,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     if (statusFilter) result = result.filter(r => r.status === statusFilter);
     if (typeFilter && audience === 'employee') result = result.filter(r => r.assigneeType === typeFilter);
     if (classroomFilter && audience === 'student') result = result.filter(r => r.classroom === classroomFilter);
-    if (secureFilter) result = result.filter(r => secureFilter === 'secure' ? r.isSecure : !r.isSecure);
+    if (secureFilter && audience === 'employee') result = result.filter(r => secureFilter === 'secure' ? r.isSecure : !r.isSecure);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
   }, [rows, search, statusFilter, typeFilter, classroomFilter, secureFilter, sortBy, sortOrder, audience]);
 
@@ -241,8 +241,8 @@ export function FormAssignmentsDetail({ audience }: Props) {
   );
 
   const hasSecureInSelection = useMemo(() =>
-    !isSuperAdminOrOwner && selectedIds.some(id => rows.find(r => r.id === id)?.isSecure ?? false),
-    [selectedIds, rows, isSuperAdminOrOwner]
+    audience === 'employee' && !isSuperAdminOrOwner && selectedIds.some(id => rows.find(r => r.id === id)?.isSecure ?? false),
+    [audience, selectedIds, rows, isSuperAdminOrOwner]
   );
 
   const handleRowClick = (item: RowItem) => {
@@ -331,11 +331,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     const newVal = !current;
     setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: newVal } : r));
     try {
-      if (audience === 'student') {
-        await updateStudentFormAssignmentSecure(rowId, schoolId, newVal);
-      } else {
-        await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
-      }
+      await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
       showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
     } catch {
       setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: !newVal } : r));
@@ -349,11 +345,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     const prev = rows.map(r => ({ ...r }));
     setRows(r => r.map(row => selectedIds.includes(row.id) ? { ...row, isSecure } : row));
     try {
-      if (audience === 'student') {
-        await bulkSecureStudentFormAssignments(selectedIds, schoolId, isSecure);
-      } else {
-        await bulkSecureEmployeeFormAssignments(selectedIds, schoolId, isSecure);
-      }
+      await bulkSecureEmployeeFormAssignments(selectedIds, schoolId, isSecure);
       setBulkSecureTarget(null);
       showToast('success', isSecure ? 'Marked as Secure' : 'Secure flag removed');
     } catch {
@@ -370,11 +362,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
     setIsRowSecureLoading(true);
     setRows(prev => prev.map(r => r.id === rowId ? { ...r, isSecure: newVal } : r));
     try {
-      if (audience === 'student') {
-        await updateStudentFormAssignmentSecure(rowId, schoolId, newVal);
-      } else {
-        await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
-      }
+      await updateEmployeeFormAssignmentSecure(rowId, schoolId, newVal);
       setPendingRowSecure(null);
       showToast('success', newVal ? 'Marked as Secure' : 'Secure flag removed');
     } catch {
@@ -387,7 +375,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'forms' : 'staff-forms'}`;
   const statusOptions = audience === 'student' ? STATUS_OPTIONS_STUDENT : STATUS_OPTIONS_EMPLOYEE;
-  const colSpan = audience === 'student' ? 8 : 7;
+  const colSpan = 7;
   const activeFilterCount = [statusFilter, typeFilter, classroomFilter, secureFilter].filter(Boolean).length;
 
   return (
@@ -616,7 +604,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className={`grid gap-3 ${(audience === 'student' && classrooms.length > 0) || audience === 'employee' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-3 ${audience === 'employee' ? 'grid-cols-3' : classrooms.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                     <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
@@ -667,19 +655,21 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </Select>
                     </div>
                   )}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
-                    <Select value={secureFilter || 'all'} onValueChange={(v) => setSecureFilter(v === 'all' ? '' : v)}>
-                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                        <SelectValue placeholder="All" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
-                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
-                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {audience === 'employee' && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                      <Select value={secureFilter || 'all'} onValueChange={(v) => setSecureFilter(v === 'all' ? '' : v)}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                          <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                          <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -749,7 +739,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                       </>
                     )}
                     <th className="p-4 font-bold">Status</th>
-                    <th className="p-4 font-bold">Secure</th>
+                    {audience === 'employee' && <th className="p-4 font-bold">Secure</th>}
                     <th className="p-4" />
                   </tr>
                 </thead>
@@ -805,31 +795,33 @@ export function FormAssignmentsDetail({ audience }: Props) {
                             {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                           </span>
                         </td>
-                        <td className="p-4" onClick={e => e.stopPropagation()}>
-                          {isSuperAdminOrOwner ? (
-                            <button
-                              type="button"
-                              onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure }); }}
-                              title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                            >
-                              <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
-                            </button>
-                          ) : item.isSecure ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
-                              <ShieldCheck className="h-3 w-3" />Secure
-                            </span>
-                          ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
-                        </td>
+                        {audience === 'employee' && (
+                          <td className="p-4" onClick={e => e.stopPropagation()}>
+                            {isSuperAdminOrOwner ? (
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure }); }}
+                                title={item.isSecure ? 'Remove Secure flag' : 'Mark as Secure'}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.isSecure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                              >
+                                <ShieldCheck className="h-3 w-3" />{item.isSecure ? 'Secure' : 'Not Secure'}
+                              </button>
+                            ) : item.isSecure ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                                <ShieldCheck className="h-3 w-3" />Secure
+                              </span>
+                            ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
+                          </td>
+                        )}
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
                             {canRevoke && (
                               <button
                                 type="button"
-                                className={`p-1.5 rounded-lg transition-colors ${(item.isSecure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
-                                onClick={e => { e.stopPropagation(); if (!(item.isSecure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
-                                title={(item.isSecure && !isSuperAdminOrOwner) ? 'Restricted — confidential form' : 'Remove assignment'}
-                                disabled={item.isSecure && !isSuperAdminOrOwner}
+                                className={`p-1.5 rounded-lg transition-colors ${(audience === 'employee' && item.isSecure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
+                                onClick={e => { e.stopPropagation(); if (!(audience === 'employee' && item.isSecure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
+                                title={(audience === 'employee' && item.isSecure && !isSuperAdminOrOwner) ? 'Restricted — confidential form' : 'Remove assignment'}
+                                disabled={audience === 'employee' && item.isSecure && !isSuperAdminOrOwner}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -901,7 +893,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                         {item.status ? (STATUS_LABELS[item.status] ?? item.status.replace('_', ' ')) : '—'}
                       </span>
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                        {isSuperAdminOrOwner ? (
+                        {audience === 'employee' && (isSuperAdminOrOwner ? (
                           <button
                             type="button"
                             onClick={() => setPendingRowSecure({ rowId: item.id, name: item.subjectName, newVal: !item.isSecure })}
@@ -914,7 +906,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
                             <ShieldCheck className="h-3 w-3" />Secure
                           </span>
-                        ) : null}
+                        ) : null)}
                         {audience === 'employee' && (
                           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${{ admin: 'bg-purple-50 text-purple-700', super_admin: 'bg-indigo-50 text-indigo-700', owner: 'bg-blue-50 text-blue-700', vendor: 'bg-orange-50 text-orange-700', employee: 'bg-teal-50 text-teal-700' }[item.assigneeType ?? 'employee'] ?? 'bg-teal-50 text-teal-700'}`}>
                             {{ admin: 'Admin', super_admin: 'SuperAdmin', owner: 'Owner', vendor: 'Vendor', employee: 'Teacher' }[item.assigneeType ?? 'employee'] ?? 'Teacher'}
@@ -956,7 +948,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
         showReject
         showDelete
         hasSecureInSelection={hasSecureInSelection}
-        extraActions={isSuperAdminOrOwner ? (
+        extraActions={audience === 'employee' && isSuperAdminOrOwner ? (
           <>
             <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>
               <ShieldCheck className="h-4 w-4 mr-1.5" /> Mark Secure
@@ -969,7 +961,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
       />
 
       {/* Bulk Secure Dialog */}
-      {bulkSecureTarget !== null && (
+      {audience === 'employee' && bulkSecureTarget !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
@@ -991,7 +983,7 @@ export function FormAssignmentsDetail({ audience }: Props) {
       )}
 
       {/* Per-Row Secure Dialog */}
-      {pendingRowSecure !== null && (
+      {audience === 'employee' && pendingRowSecure !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">

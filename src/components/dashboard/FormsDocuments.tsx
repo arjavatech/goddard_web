@@ -1,7 +1,7 @@
-import { useMemo, useState, useEffect, useRef, MutableRefObject, ReactNode } from 'react';
+import { useMemo, useState, useEffect, useRef, MutableRefObject } from 'react';
 import { PROGRESS, DOC_STATUS_CONFIG } from '../../lib/statusColors';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FileText, Download, Printer, Eye, AlertCircle, LayoutGrid, List, Search, ChevronLeft, ChevronRight, CalendarClock, Upload, FileImage, CheckCircle2, XCircle, ShieldCheck } from 'lucide-react';
+import { FileText, Download, Printer, Eye, AlertCircle, LayoutGrid, List, Search, ChevronLeft, ChevronRight, CalendarClock, Upload, FileImage, CheckCircle2, XCircle } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -14,8 +14,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUserContext } from '../../contexts/UserContext';
 import { useAuth } from '../../services/auth/useAuth';
 import { getFilloutUserContext, appendFilloutUserParams } from '../../services/api/fillout';
-import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDocumentHistory, updateDocumentAssignmentSecureSelf, type DocumentAssignment } from '../../services/api/documentRequests';
-import { updateStudentFormAssignmentSecureSelf } from '../../services/api/admin';
+import { completeDocumentUpload, documentFileUrl, documentUploadIntent, fetchDocumentHistory, type DocumentAssignment } from '../../services/api/documentRequests';
 import { cn } from '../../lib/utils';
 import { isFormBuilderUrl } from '../../lib/formBuilderUrl';
 interface FormCardProps {
@@ -36,7 +35,6 @@ interface FormCardProps {
   dueDate?: string | null;
   approvedOn?: string | null;
   manualPdfUploadedAt?: string | null;
-  secureNode?: ReactNode;
 }
 function FormCard({
   title,
@@ -54,7 +52,6 @@ function FormCard({
   dueDate,
   approvedOn: _approvedOn,
   manualPdfUploadedAt: _manualPdfUploadedAt,
-  secureNode
 }: FormCardProps) {
   const isApproved = status === 'Approved';
   const isLoadingThis = isLoading?.formId === formId;
@@ -142,11 +139,6 @@ function FormCard({
           <span className="truncate">{disabledReason}</span>
         </div>
       )}
-      {secureNode && (
-        <div className="px-4 pb-3 flex items-center" onClick={e => e.stopPropagation()}>
-          {secureNode}
-        </div>
-      )}
     </div>
   );
 }
@@ -166,7 +158,6 @@ interface FormData {
   approvedOn?: string | null;
   manualPdfUploadedAt?: string | null;
   academicYear?: string | null;
-  isSecure?: boolean;
 }
 
 interface FormsDocumentsProps {
@@ -268,7 +259,7 @@ function DocExpiryBadge({ doc }: { doc: DocumentAssignment }) {
   return <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-500"><CalendarClock className="h-3.5 w-3.5" />Valid until {d}</span>;
 }
 
-function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting, onToggleSecure }: {
+function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, isDownloading, isPrinting }: {
   doc: DocumentAssignment;
   onClick: () => void;
   onView?: () => void;
@@ -277,7 +268,6 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
   onPrint?: () => void;
   isDownloading?: boolean;
   isPrinting?: boolean;
-  onToggleSecure?: () => void;
 }) {
   const status = docEffectiveStatus(doc);
   return (
@@ -319,17 +309,9 @@ function CompactDocCard({ doc, onClick, onView, onUpload, onDownload, onPrint, i
           </div>
         </div>
       </div>
-      {(doc.document_expires_on || onToggleSecure) && (
-        <div className="flex items-center justify-between px-3 pb-3 gap-2">
-          <div className="flex-1">
-            {doc.document_expires_on && <DocExpiryBadge doc={doc} />}
-          </div>
-          {onToggleSecure && (
-            <button type="button" onClick={e => { e.stopPropagation(); onToggleSecure(); }}
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${doc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-              <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-            </button>
-          )}
+      {doc.document_expires_on && (
+        <div className="px-3 pb-3">
+          <DocExpiryBadge doc={doc} />
         </div>
       )}
     </div>
@@ -515,9 +497,6 @@ export function FormsDocuments({
   const [sectionTab, setSectionTab] = useState<'forms' | 'documents'>('forms');
   // Forms tab controls
   const [formsSearch, setFormsSearch] = useState('');
-  const [secureOverrides, setSecureOverrides] = useState<Record<string, boolean>>({});
-  const [pendingFormSecure, setPendingFormSecure] = useState<{ form: any; assignmentId: string; newVal: boolean } | null>(null);
-  const [isFormSecureLoading, setIsFormSecureLoading] = useState(false);
   const [formsStatusFilter, setFormsStatusFilter] = useState('all');
   const [formsSortBy, setFormsSortBy] = useState('assignedAt');
   const [formsSortOrder, setFormsSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -545,23 +524,6 @@ export function FormsDocuments({
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const [docHistoryLoading, setDocHistoryLoading] = useState(false);
   const [docActionLoading, setDocActionLoading] = useState<{ docId: string; action: 'download' | 'print' } | null>(null);
-  const [docSecureOverrides, setDocSecureOverrides] = useState<Record<string, boolean>>({});
-  const [pendingDocSecure, setPendingDocSecure] = useState<DocumentAssignment | null>(null);
-  const [isDocSecureLoading, setIsDocSecureLoading] = useState(false);
-  const handleConfirmDocSecure = async () => {
-    if (!pendingDocSecure) return;
-    const schoolId = localStorage.getItem('schoolId');
-    if (!schoolId) return;
-    const newVal = !pendingDocSecure.is_secure;
-    setIsDocSecureLoading(true);
-    try {
-      await updateDocumentAssignmentSecureSelf(pendingDocSecure.id, schoolId, newVal);
-      setDocSecureOverrides(prev => ({ ...prev, [pendingDocSecure.id]: newVal }));
-    } catch { /* ignore */ } finally {
-      setIsDocSecureLoading(false);
-      setPendingDocSecure(null);
-    }
-  };
   const handleDownloadAll = async () => {
     if (!enrollmentId) return;
     setIsDownloadingAll(true);
@@ -1045,30 +1007,6 @@ export function FormsDocuments({
     }
   };
 
-  const openFormSecureModal = (form: any) => {
-    const assignmentId = form.studentFormAssignmentId as string | null;
-    if (!assignmentId) return;
-    const current = secureOverrides[assignmentId] ?? (form.isSecure ?? false);
-    setPendingFormSecure({ form, assignmentId, newVal: !current });
-  };
-
-  const handleConfirmFormSecure = async () => {
-    if (!pendingFormSecure) return;
-    const schoolId = localStorage.getItem('schoolId');
-    if (!schoolId) return;
-    const { assignmentId, newVal } = pendingFormSecure;
-    setIsFormSecureLoading(true);
-    setSecureOverrides(prev => ({ ...prev, [assignmentId]: newVal }));
-    try {
-      await updateStudentFormAssignmentSecureSelf(assignmentId, schoolId, newVal);
-      setPendingFormSecure(null);
-    } catch {
-      setSecureOverrides(prev => ({ ...prev, [assignmentId]: !newVal }));
-    } finally {
-      setIsFormSecureLoading(false);
-    }
-  };
-
   const openDocDetails = async (doc: DocumentAssignment) => {
     setDocHistory([]);
     setDocHistoryLoading(true);
@@ -1377,14 +1315,6 @@ export function FormsDocuments({
                           <td className="px-3 py-2.5"><StatusBadge status={form.status} className="text-[10px] px-1.5 py-0.5 gap-0.5 mt-0" /></td>
                           <td className="px-3 py-2.5">
                             <div className="flex gap-0.5 items-center justify-end flex-wrap" onClick={e => e.stopPropagation()}>
-                              {form.studentFormAssignmentId && (() => {
-                                const isFormSecure = secureOverrides[form.studentFormAssignmentId] ?? (form.isSecure ?? false);
-                                return (
-                                  <button type="button" onClick={() => openFormSecureModal(form)} title={isFormSecure ? 'Remove Secure flag' : 'Mark as Secure'} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${isFormSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                                    <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Secure' : 'Not Secure'}
-                                  </button>
-                                );
-                              })()}
                               {!isApproved && (
                                 <Button variant="ghost" size="icon" className="h-6 w-6 rounded-md text-slate-400 hover:text-[#0F2D52]" disabled={isDisabled} onClick={() => handleView(form)} title="View">
                                   {isLoadingThis && loadingAction?.action === 'view' ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" /> : <Eye className="h-3 w-3" />}
@@ -1410,37 +1340,28 @@ export function FormsDocuments({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-                {paginatedForms.map(form => {
-                  const assignmentId = form.studentFormAssignmentId as string | null;
-                  const isFormSecure = assignmentId ? (secureOverrides[assignmentId] ?? (form.isSecure ?? false)) : false;
-                  return (
-                    <FormCard
-                      key={form._key}
-                      title={form.title}
-                      description={form.description}
-                      lastUpdated={form.lastUpdated}
-                      status={form.status}
-                      childName={form.childName}
-                      formId={form.formId || form._key}
-                      recentPdfLink={form.rawData?.recent_pdf_link || form.recentPdfLink}
-                      assignedAt={form.assignedAt}
-                      dueDate={form.dueDate}
-                      approvedOn={form.approvedOn || null}
-                      manualPdfUploadedAt={form.manualPdfUploadedAt || null}
-                      disabled={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId)}
-                      disabledReason={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId) ? 'Loading form assignment…' : undefined}
-                      onView={() => handleView(form)}
-                      onDownload={() => handleDownload(form)}
-                      onPrint={() => handlePrint(form)}
-                      isLoading={loadingAction}
-                      secureNode={assignmentId ? (
-                        <button type="button" onClick={() => openFormSecureModal(form)} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${isFormSecure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                          <ShieldCheck className="h-3 w-3" />{isFormSecure ? 'Secure' : 'Not Secure'}
-                        </button>
-                      ) : undefined}
-                    />
-                  );
-                })}
+                {paginatedForms.map(form => (
+                  <FormCard
+                    key={form._key}
+                    title={form.title}
+                    description={form.description}
+                    lastUpdated={form.lastUpdated}
+                    status={form.status}
+                    childName={form.childName}
+                    formId={form.formId || form._key}
+                    recentPdfLink={form.rawData?.recent_pdf_link || form.recentPdfLink}
+                    assignedAt={form.assignedAt}
+                    dueDate={form.dueDate}
+                    approvedOn={form.approvedOn || null}
+                    manualPdfUploadedAt={form.manualPdfUploadedAt || null}
+                    disabled={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId)}
+                    disabledReason={form.status !== 'Approved' && !extractStudentFormAssignmentId(form.studentFormAssignmentId) ? 'Loading form assignment…' : undefined}
+                    onView={() => handleView(form)}
+                    onDownload={() => handleDownload(form)}
+                    onPrint={() => handlePrint(form)}
+                    isLoading={loadingAction}
+                  />
+                ))}
               </div>
             )}
 
@@ -1532,11 +1453,10 @@ export function FormsDocuments({
             ) : viewMode === 'card' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {paginatedDocs.map(doc => {
-                  const effectiveDoc = { ...doc, is_secure: docSecureOverrides[doc.id] ?? doc.is_secure };
                   return (
                     <CompactDocCard
                       key={doc.id}
-                      doc={effectiveDoc}
+                      doc={doc}
                       onClick={() => void openDocDetails(doc)}
                       onView={() => void openDocDetails(doc)}
                       onUpload={() => void openDocDetails(doc)}
@@ -1544,7 +1464,6 @@ export function FormsDocuments({
                       onPrint={() => void handleDocCardPrint(doc)}
                       isDownloading={docActionLoading?.docId === doc.id && docActionLoading?.action === 'download'}
                       isPrinting={docActionLoading?.docId === doc.id && docActionLoading?.action === 'print'}
-                      onToggleSecure={() => setPendingDocSecure(effectiveDoc)}
                     />
                   );
                 })}
@@ -1557,13 +1476,11 @@ export function FormsDocuments({
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[45%]">Document</th>
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Assigned</th>
                       <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
-                      <th className="text-left px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] hidden sm:table-cell">Secure</th>
                       <th className="text-right px-3 py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px] w-[80px]"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {paginatedDocs.map(doc => {
-                      const effectiveDoc = { ...doc, is_secure: docSecureOverrides[doc.id] ?? doc.is_secure };
                       const effectiveStatus = doc.derived_status === 'overdue' ? 'overdue' : doc.status;
                       const sc = DOC_STATUS_CONFIG[effectiveStatus] ?? DOC_STATUS_CONFIG.pending;
                       return (
@@ -1583,12 +1500,6 @@ export function FormsDocuments({
                             <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${sc.badge} ${sc.border}`}>
                               {sc.label}
                             </span>
-                          </td>
-                          <td className="px-3 py-2.5 hidden sm:table-cell">
-                            <button type="button" onClick={e => { e.stopPropagation(); setPendingDocSecure(effectiveDoc); }}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${effectiveDoc.is_secure ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
-                              <ShieldCheck className="h-3 w-3" />{effectiveDoc.is_secure ? 'Secure' : 'Not Secure'}
-                            </button>
                           </td>
                           <td className="px-3 py-2.5">
                             <div className="flex gap-0.5 justify-end">
@@ -1646,50 +1557,6 @@ export function FormsDocuments({
           </TabsContent>
         </Tabs>
       </div>
-
-      {/* Form Secure Confirmation Dialog */}
-      {pendingFormSecure !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-slate-900">
-              {pendingFormSecure.newVal ? 'Mark as Secure' : 'Remove Secure Flag'}
-            </h2>
-            <p className="text-sm text-slate-600">
-              {pendingFormSecure.newVal
-                ? <>This will mark <span className="font-semibold">{pendingFormSecure.form.title}</span> as secure.</>
-                : <>This will remove the secure flag from <span className="font-semibold">{pendingFormSecure.form.title}</span>.</>}
-            </p>
-            <div className="flex gap-3 justify-end">
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingFormSecure(null)} disabled={isFormSecureLoading}>Cancel</Button>
-              <Button size="sm" className={`rounded-xl text-white ${pendingFormSecure.newVal ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmFormSecure()} disabled={isFormSecureLoading}>
-                {isFormSecureLoading ? 'Saving...' : pendingFormSecure.newVal ? 'Mark Secure' : 'Remove Secure'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Document Secure Confirmation Dialog */}
-      {pendingDocSecure !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-slate-900">
-              {pendingDocSecure.is_secure ? 'Remove Secure Flag' : 'Mark as Secure'}
-            </h2>
-            <p className="text-sm text-slate-600">
-              {pendingDocSecure.is_secure
-                ? <>This will remove the secure flag from <span className="font-semibold">{pendingDocSecure.document_name}</span>.</>
-                : <>This will mark <span className="font-semibold">{pendingDocSecure.document_name}</span> as secure.</>}
-            </p>
-            <div className="flex gap-3 justify-end">
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPendingDocSecure(null)} disabled={isDocSecureLoading}>Cancel</Button>
-              <Button size="sm" className={`rounded-xl text-white ${!pendingDocSecure.is_secure ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'}`} onClick={() => void handleConfirmDocSecure()} disabled={isDocSecureLoading}>
-                {isDocSecureLoading ? 'Saving...' : !pendingDocSecure.is_secure ? 'Mark Secure' : 'Remove Secure'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Hidden file input for doc upload */}
       <input ref={docFileInputRef} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden"

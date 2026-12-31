@@ -27,7 +27,6 @@ type ChildFormCard = {
   manualPdfUploadedAt?: string | null;
   approvedFormName?: string | null;
   academicYear?: string | null;
-  isSecure?: boolean;
 };
 type ChildSpecificFormGroup = {
   childId: string;
@@ -128,7 +127,6 @@ function normalizeChildFromParent(child: any): DashboardChild {
       manualPdfUploadedAt: form.manual_pdf_uploaded_at || null,
       approvedFormName: form.approved_form_name || null,
       academicYear: form.form_academic_year || form.academic_year || null,
-      isSecure: form.is_secure ?? false,
     } satisfies ChildFormCard;
   });
 

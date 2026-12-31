@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/button';
-import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Download, Printer, Phone, MapPin, Upload, Pencil, Trash2, Search, MoreHorizontal, List, LayoutGrid, Shield, ShieldCheck } from 'lucide-react';
+import { Mail as MailIcon, CheckCircle, AlertCircle, FileText, ChevronLeft, Eye, Download, Printer, Phone, MapPin, Upload, Pencil, Trash2, Search, MoreHorizontal, List, LayoutGrid, Shield } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -9,8 +9,8 @@ import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../contexts/ToastContext';
-import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment, updateStudentFormAssignmentSecure } from '../../services/api/admin';
-import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry, bulkSecureDocumentAssignments } from '../../services/api/documentRequests';
+import { fetchParentDetails, revokeStudentFormAssignment, updateApprovedFormMetadata, hardDeleteStudentFormAssignment } from '../../services/api/admin';
+import { fetchDocumentAssignments, reviewDocument, documentFileUrl, documentUploadIntent, completeDocumentUpload, updateDocumentMetadata, changeDocumentStatus, DocumentAssignment, revokeDocumentAssignment, setDocumentExpiry } from '../../services/api/documentRequests';
 import { ApproveFormModal } from '../../components/admin/ApproveFormModal';
 import { UploadDocumentModal } from '../../components/admin/UploadDocumentModal';
 import { fetchFormTemplates } from '../../services/api/dashboard';
@@ -39,7 +39,6 @@ interface Form {
   submissionSource?: string;
   formAcademicYear?: string | null;
   approvedFormName?: string | null;
-  isSecure?: boolean;
 }
 interface ChildInfo {
   id: string;
@@ -134,7 +133,6 @@ export function ParentDetails() {
   const [activeTab, setActiveTab] = useState('forms');
   const [formsSearch, setFormsSearch] = useState('');
   const [formsStatusFilter, setFormsStatusFilter] = useState('all');
-  const [formsSecureFilter, setFormsSecureFilter] = useState('all');
   const [formsSortBy, setFormsSortBy] = useState('title');
   const [formsSortOrder, setFormsSortOrder] = useState<'asc'|'desc'>('asc');
   const [formsPage, setFormsPage] = useState(1);
@@ -142,7 +140,6 @@ export function ParentDetails() {
   const [formsView, setFormsView] = useState<'table'|'card'>('table');
   const [docsSearch, setDocsSearch] = useState('');
   const [docsStatusFilter, setDocsStatusFilter] = useState('all');
-  const [docsSecureFilter, setDocsSecureFilter] = useState('all');
   const [docsSortBy, setDocsSortBy] = useState('document_name');
   const [docsSortOrder, setDocsSortOrder] = useState<'asc'|'desc'>('asc');
   const [docsPage, setDocsPage] = useState(1);
@@ -184,10 +181,6 @@ export function ParentDetails() {
   const [assignmentToRevoke, setAssignmentToRevoke] = useState<{ id: string; name: string; type: 'form' | 'doc' } | null>(null);
   const [revokeAssignmentReason, setRevokeAssignmentReason] = useState('');
   const [isRevokingAssignment, setIsRevokingAssignment] = useState(false);
-  const [securingForm, setSecuringForm] = useState<{ id: string; name: string; currentIsSecure: boolean; targetValue: boolean } | null>(null);
-  const [isUpdatingSecure, setIsUpdatingSecure] = useState(false);
-  const [securingDoc, setSecuringDoc] = useState<{ id: string; name: string; targetValue: boolean } | null>(null);
-  const [isUpdatingDocSecure, setIsUpdatingDocSecure] = useState(false);
   const { showToast } = useToast();
   const { userData } = useUserContext();
   const { user } = useAuth();
@@ -271,7 +264,6 @@ export function ParentDetails() {
                 manualPdfUploadedAt: form.manual_pdf_uploaded_at || form.manualPdfUploadedAt || null,
                 formAcademicYear: form.form_academic_year || form.formAcademicYear || null,
                 approvedFormName: form.approved_form_name || form.approvedFormName || null,
-                isSecure: form.is_secure ?? form.isSecure ?? false,
               } satisfies Form;
 
 
@@ -446,7 +438,6 @@ export function ParentDetails() {
         const ns = normalizeFormStatus(f.status).toLowerCase();
         if (ns !== formsStatusFilter) return false;
       }
-      if (formsSecureFilter !== 'all') { const secure = formsSecureFilter === 'secure'; if ((f.isSecure ?? false) !== secure) return false; }
       if (selectedYear !== 'all' && f.formAcademicYear && f.formAcademicYear !== selectedYear) return false;
       return true;
     });
@@ -458,7 +449,7 @@ export function ParentDetails() {
       return formsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [rawForms, formsSearch, formsStatusFilter, formsSecureFilter, formsSortBy, formsSortOrder, selectedYear]);
+  }, [rawForms, formsSearch, formsStatusFilter, formsSortBy, formsSortOrder, selectedYear]);
 
   const formsTotalPages = Math.max(1, Math.ceil(displayedForms.length / formsPerPage));
   const paginatedForms = displayedForms.slice((formsPage - 1) * formsPerPage, formsPage * formsPerPage);
@@ -467,7 +458,6 @@ export function ParentDetails() {
     let list = rawDocs.filter(d => {
       if (docsSearch && !d.document_name.toLowerCase().includes(docsSearch.toLowerCase())) return false;
       if (docsStatusFilter !== 'all' && d.status !== docsStatusFilter) return false;
-      if (docsSecureFilter !== 'all') { const secure = docsSecureFilter === 'secure'; if ((d.is_secure ?? false) !== secure) return false; }
       if (selectedYear !== 'all' && d.form_academic_year && d.form_academic_year !== selectedYear) return false;
       return true;
     });
@@ -478,7 +468,7 @@ export function ParentDetails() {
       return docsSortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [rawDocs, docsSearch, docsStatusFilter, docsSecureFilter, docsSortBy, docsSortOrder, selectedYear]);
+  }, [rawDocs, docsSearch, docsStatusFilter, docsSortBy, docsSortOrder, selectedYear]);
 
   const docsTotalPages = Math.max(1, Math.ceil(displayedDocs.length / docsPerPage));
   const paginatedDocs = displayedDocs.slice((docsPage - 1) * docsPerPage, docsPage * docsPerPage);
@@ -793,37 +783,6 @@ export function ParentDetails() {
       showToast('success', 'Document status updated');
     } catch { showToast('error', 'Failed to change status'); }
     finally { setIsChangingDocStatus(false); }
-  };
-
-  const handleSecureUpdate = async (newValue: boolean) => {
-    if (!securingForm) return;
-    setIsUpdatingSecure(true);
-    try {
-      await updateStudentFormAssignmentSecure(securingForm.id, schoolId!, newValue);
-      setParent(prev => !prev ? prev : ({
-        ...prev,
-        children: prev.children.map(c => ({
-          ...c,
-          forms: c.forms.map(f => f.studentFormAssignmentId === securingForm.id ? { ...f, isSecure: newValue } : f)
-        })),
-        familyForms: prev.familyForms.map(f => f.studentFormAssignmentId === securingForm.id ? { ...f, isSecure: newValue } : f)
-      }));
-      setSecuringForm(null);
-      showToast('success', `Form marked as ${newValue ? 'Secure' : 'Not Secure'}`);
-    } catch { showToast('error', 'Failed to update secure status'); }
-    finally { setIsUpdatingSecure(false); }
-  };
-
-  const handleDocSecureUpdate = async (newValue: boolean) => {
-    if (!securingDoc) return;
-    setIsUpdatingDocSecure(true);
-    try {
-      await bulkSecureDocumentAssignments([securingDoc.id], schoolId!, newValue);
-      setChildDocuments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { next[k] = next[k].map(d => d.id === securingDoc.id ? { ...d, is_secure: newValue } : d); }); return next; });
-      setSecuringDoc(null);
-      showToast('success', `Document marked as ${newValue ? 'Secure' : 'Not Secure'}`);
-    } catch { showToast('error', 'Failed to update secure status'); }
-    finally { setIsUpdatingDocSecure(false); }
   };
 
   const handleRevokeAssignment = async () => {
@@ -1199,16 +1158,6 @@ export function ParentDetails() {
                             <SelectItem value="needs revision">Needs Revision</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Select value={formsSecureFilter} onValueChange={v => { setFormsSecureFilter(v); setFormsPage(1); }}>
-                          <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[130px]">
-                            <SelectValue placeholder="All" />
-                          </SelectTrigger>
-                          <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                            <SelectItem value="all">All</SelectItem>
-                            <SelectItem value="secure">Secure</SelectItem>
-                            <SelectItem value="not_secure">Not Secure</SelectItem>
-                          </SelectContent>
-                        </Select>
                         {availableAcademicYears.length > 0 && (
                           <Select value={selectedYear} onValueChange={v => { setSelectedYear(v); setFormsPage(1); }}>
                             <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[140px]">
@@ -1273,14 +1222,12 @@ export function ParentDetails() {
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Form Name</th>
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Academic Year</th>
                                     <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
-                                    <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Secure</th>
                                     <th className="py-3 px-4 text-right font-bold text-slate-500 uppercase tracking-wider text-[10px]">Actions</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                   {paginatedForms.map(form => {
                                     const status = normalizeFormStatus(form.status);
-                                    const isSecureRestricted = (form.isSecure ?? false) && !isSuperAdminOrOwner;
                                     const statusColor = status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                                       : status === 'Submitted' ? 'text-amber-700 bg-amber-50 border-amber-100'
                                       : status === 'Needs Revision' ? 'text-red-600 bg-red-50 border-red-100'
@@ -1303,29 +1250,17 @@ export function ParentDetails() {
                                           </span>
                                         </td>
                                         <td className="py-3 px-4">
-                                          <button
-                                            disabled={!isSuperAdminOrOwner || !form.studentFormAssignmentId}
-                                            onClick={() => isSuperAdminOrOwner && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
-                                            className={isSuperAdminOrOwner && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}
-                                          >
-                                            {form.isSecure
-                                              ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
-                                              : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
-                                            }
-                                          </button>
-                                        </td>
-                                        <td className="py-3 px-4">
                                           <div className="flex items-center justify-end gap-1.5">
                                             {status === 'Approved' && form.recentPdfLink && (
                                               <>
-                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Download'}
-                                                  onClick={() => handleDownload(form, childName)} disabled={loadingAction?.formId === form.id || isSecureRestricted}>
+                                                <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
+                                                  onClick={() => handleDownload(form, childName)} disabled={loadingAction?.formId === form.id}>
                                                   {loadingAction?.formId === form.id && loadingAction.action === 'download'
                                                     ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
                                                     : <Download className="h-3.5 w-3.5" />}
                                                 </Button>
-                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Print'}
-                                                  onClick={() => handlePrint(form)} disabled={loadingAction?.formId === form.id || isSecureRestricted}>
+                                                <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
+                                                  onClick={() => handlePrint(form)} disabled={loadingAction?.formId === form.id}>
                                                   {loadingAction?.formId === form.id && loadingAction.action === 'print'
                                                     ? <span className="animate-spin h-3 w-3 border-2 border-slate-400 border-t-transparent rounded-full" />
                                                     : <Printer className="h-3.5 w-3.5" />}
@@ -1333,8 +1268,8 @@ export function ParentDetails() {
                                               </>
                                             )}
                                             <DropdownMenu>
-                                              <DropdownMenuTrigger asChild disabled={isSecureRestricted}>
-                                                <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
+                                              <DropdownMenuTrigger asChild>
+                                                <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
                                                   <MoreHorizontal className="h-3.5 w-3.5" />
                                                 </Button>
                                               </DropdownMenuTrigger>
@@ -1432,7 +1367,6 @@ export function ParentDetails() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               {paginatedForms.map(form => {
                                 const status = normalizeFormStatus(form.status);
-                                const isSecureRestricted = (form.isSecure ?? false) && !isSuperAdminOrOwner;
                                 const statusColor = status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                                   : status === 'Submitted' ? 'text-amber-700 bg-amber-50 border-amber-100'
                                   : status === 'Needs Revision' ? 'text-red-600 bg-red-50 border-red-100'
@@ -1444,16 +1378,6 @@ export function ParentDetails() {
                                       <div className="min-w-0 flex-1">
                                         <div className="font-semibold text-sm text-slate-800 truncate">{form.title}</div>
                                         {form.formAcademicYear && <div className="text-[10px] text-slate-400 mt-0.5">{form.formAcademicYear}</div>}
-                                        <button
-                                          disabled={!isAdminOrSuperAdmin || !form.studentFormAssignmentId}
-                                          onClick={() => isAdminOrSuperAdmin && form.studentFormAssignmentId && setSecuringForm({ id: form.studentFormAssignmentId, name: form.title, currentIsSecure: form.isSecure ?? false, targetValue: !(form.isSecure ?? false) })}
-                                          className={`mt-1 ${isSuperAdminOrOwner && form.studentFormAssignmentId ? 'cursor-pointer' : 'cursor-default'}`}
-                                        >
-                                          {form.isSecure
-                                            ? <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700"><ShieldCheck className="h-3 w-3" />Secure</span>
-                                            : <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><Shield className="h-3 w-3" />Not Secure</span>
-                                          }
-                                        </button>
                                       </div>
                                       <span className={`flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusColor}`}>
                                         {status === 'Submitted' ? 'Pending' : status}
@@ -1462,19 +1386,19 @@ export function ParentDetails() {
                                     <div className="flex items-center justify-end gap-1.5 mt-3">
                                       {status === 'Approved' && form.recentPdfLink && (
                                         <>
-                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Download'}
-                                            onClick={() => handleDownload(form, childName)} disabled={isSecureRestricted}>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
+                                            onClick={() => handleDownload(form, childName)}>
                                             <Download className="h-3.5 w-3.5" />
                                           </Button>
-                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title={isSecureRestricted ? 'Restricted — confidential form' : 'Print'}
-                                            onClick={() => handlePrint(form)} disabled={isSecureRestricted}>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
+                                            onClick={() => handlePrint(form)}>
                                             <Printer className="h-3.5 w-3.5" />
                                           </Button>
                                         </>
                                       )}
                                       <DropdownMenu>
-                                        <DropdownMenuTrigger asChild disabled={isSecureRestricted}>
-                                          <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${isSecureRestricted ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
+                                        <DropdownMenuTrigger asChild>
+                                          <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
                                             <MoreHorizontal className="h-3.5 w-3.5" />
                                           </Button>
                                         </DropdownMenuTrigger>
@@ -1584,16 +1508,6 @@ export function ParentDetails() {
                         <SelectItem value="overdue">Overdue</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Select value={docsSecureFilter} onValueChange={v => { setDocsSecureFilter(v); setDocsPage(1); }}>
-                      <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[130px]">
-                        <SelectValue placeholder="All" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all">All</SelectItem>
-                        <SelectItem value="secure">Secure</SelectItem>
-                        <SelectItem value="not_secure">Not Secure</SelectItem>
-                      </SelectContent>
-                    </Select>
                     {availableAcademicYears.length > 0 && (
                       <Select value={selectedYear} onValueChange={v => { setSelectedYear(v); setDocsPage(1); }}>
                         <SelectTrigger className="h-9 text-xs font-semibold rounded-xl border-slate-200 bg-white w-[140px]">
@@ -1656,7 +1570,6 @@ export function ParentDetails() {
                                 <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Document</th>
                                 <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
                                 <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Expiry</th>
-                                <th className="py-3 px-4 text-left font-bold text-slate-500 uppercase tracking-wider text-[10px]">Secure</th>
                                 <th className="py-3 px-4 text-right font-bold text-slate-500 uppercase tracking-wider text-[10px]">Actions</th>
                               </tr>
                             </thead>
@@ -1685,28 +1598,17 @@ export function ParentDetails() {
                                       <span className="text-slate-500">{doc.due_date ? new Date(doc.due_date).toLocaleDateString() : '—'}</span>
                                     </td>
                                     <td className="py-3 px-4">
-                                      {isSuperAdminOrOwner ? (
-                                        <button onClick={() => setSecuringDoc({ id: doc.id, name: doc.document_name, targetValue: !doc.is_secure })} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer hover:opacity-80 ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
-                                          <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-                                        </button>
-                                      ) : (
-                                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
-                                          <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-3 px-4">
                                       <div className="flex items-center justify-end gap-1.5">
                                         {doc.status === 'approved' && doc.latest_submission_id && (
                                           <>
-                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Download'}
-                                              onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id || (doc.is_secure && !isSuperAdminOrOwner)}>
+                                            <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
+                                              onClick={() => handleDocDownloadFile(doc)} disabled={docLoadingAction?.docId === doc.id}>
                                               {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'download'
                                                 ? <span className="animate-spin h-3 w-3 border-2 border-[#0F2D52] border-t-transparent rounded-full" />
                                                 : <Download className="h-3.5 w-3.5" />}
                                             </Button>
-                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Print'}
-                                              onClick={() => handleDocPrint(doc)} disabled={docLoadingAction?.docId === doc.id || (doc.is_secure && !isSuperAdminOrOwner)}>
+                                            <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
+                                              onClick={() => handleDocPrint(doc)} disabled={docLoadingAction?.docId === doc.id}>
                                               {docLoadingAction?.docId === doc.id && docLoadingAction.action === 'print'
                                                 ? <span className="animate-spin h-3 w-3 border-2 border-slate-400 border-t-transparent rounded-full" />
                                                 : <Printer className="h-3.5 w-3.5" />}
@@ -1714,8 +1616,8 @@ export function ParentDetails() {
                                           </>
                                         )}
                                         <DropdownMenu>
-                                          <DropdownMenuTrigger asChild disabled={doc.is_secure && !isSuperAdminOrOwner}>
-                                            <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
+                                          <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
                                               <MoreHorizontal className="h-3.5 w-3.5" />
                                             </Button>
                                           </DropdownMenuTrigger>
@@ -1809,15 +1711,6 @@ export function ParentDetails() {
                                     <div className="font-semibold text-sm text-slate-800 truncate">{doc.document_name}</div>
                                     {doc.form_academic_year && <div className="text-[10px] text-slate-400 mt-0.5">{doc.form_academic_year}</div>}
                                     {doc.due_date && doc.status !== 'approved' && <div className="text-[10px] text-slate-400 mt-0.5">Due {new Date(doc.due_date).toLocaleDateString()}</div>}
-                                    {isSuperAdminOrOwner ? (
-                                      <button onClick={() => setSecuringDoc({ id: doc.id, name: doc.document_name, targetValue: !doc.is_secure })} className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded cursor-pointer hover:opacity-80 mt-0.5 ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
-                                        <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-                                      </button>
-                                    ) : (
-                                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded mt-0.5 ${doc.is_secure ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>
-                                        <ShieldCheck className="h-3 w-3" />{doc.is_secure ? 'Secure' : 'Not Secure'}
-                                      </span>
-                                    )}
                                   </div>
                                   <span className={`flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${docStatusColor}`}>
                                     {doc.status === 'submitted' ? 'Pending' : doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
@@ -1826,19 +1719,19 @@ export function ParentDetails() {
                                 <div className="flex items-center justify-end gap-1.5 mt-3">
                                   {doc.status === 'approved' && doc.latest_submission_id && (
                                     <>
-                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Download'}
-                                        onClick={() => handleDocDownloadFile(doc)} disabled={doc.is_secure && !isSuperAdminOrOwner}>
+                                      <Button variant="outline" size="icon" className="h-7 w-7 text-[#0F2D52] border-slate-200 hover:bg-slate-50 rounded-lg" title="Download"
+                                        onClick={() => handleDocDownloadFile(doc)}>
                                         <Download className="h-3.5 w-3.5" />
                                       </Button>
-                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title={(doc.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Print'}
-                                        onClick={() => handleDocPrint(doc)} disabled={doc.is_secure && !isSuperAdminOrOwner}>
+                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg" title="Print"
+                                        onClick={() => handleDocPrint(doc)}>
                                         <Printer className="h-3.5 w-3.5" />
                                       </Button>
                                     </>
                                   )}
                                   <DropdownMenu>
-                                    <DropdownMenuTrigger asChild disabled={doc.is_secure && !isSuperAdminOrOwner}>
-                                      <Button variant="outline" size="icon" className={`h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg${(doc.is_secure && !isSuperAdminOrOwner) ? ' opacity-40 cursor-not-allowed' : ''}`} title="More">
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="outline" size="icon" className="h-7 w-7 text-slate-500 border-slate-200 hover:bg-slate-50 rounded-lg" title="More">
                                         <MoreHorizontal className="h-3.5 w-3.5" />
                                       </Button>
                                     </DropdownMenuTrigger>
@@ -2264,63 +2157,6 @@ export function ParentDetails() {
         </div>
       )}
 
-      <Dialog open={!!securingDoc} onOpenChange={open => { if (!open && !isUpdatingDocSecure) setSecuringDoc(null); }}>
-        <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
-          <DialogTitle className="text-base font-bold text-slate-900 mb-2">
-            {securingDoc?.targetValue ? 'Mark as Secure' : 'Mark as Not Secure'}
-          </DialogTitle>
-          <p className="text-sm text-slate-600 mb-6">
-            {securingDoc?.targetValue
-              ? <>This will mark <strong>{securingDoc?.name}</strong> as confidential.</>
-              : <>This will remove the confidential marking from <strong>{securingDoc?.name}</strong>.</>
-            }
-          </p>
-          <div className="flex items-center justify-end gap-3">
-            <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-medium" onClick={() => setSecuringDoc(null)} disabled={isUpdatingDocSecure}>
-              Cancel
-            </Button>
-            <button
-              onClick={() => void handleDocSecureUpdate(securingDoc!.targetValue)}
-              disabled={isUpdatingDocSecure}
-              className={`inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold text-white transition-colors disabled:opacity-70 ${securingDoc?.targetValue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#0F2D52] hover:bg-[#1E4B83]'}`}
-            >
-              {isUpdatingDocSecure
-                ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> Loading...</>
-                : securingDoc?.targetValue ? 'Mark Secure' : 'Mark Not Secure'
-              }
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!securingForm} onOpenChange={open => { if (!open && !isUpdatingSecure) setSecuringForm(null); }}>
-        <DialogContent className="w-[95vw] max-w-sm rounded-2xl bg-white shadow-2xl p-6 border-0">
-          <DialogTitle className="text-base font-bold text-slate-900 mb-2">
-            {securingForm?.targetValue ? 'Mark as Secure' : 'Mark as Not Secure'}
-          </DialogTitle>
-          <p className="text-sm text-slate-600 mb-6">
-            {securingForm?.targetValue
-              ? <>This will mark <strong>{securingForm?.name}</strong> as confidential.</>
-              : <>This will remove the confidential marking from <strong>{securingForm?.name}</strong>.</>
-            }
-          </p>
-          <div className="flex items-center justify-end gap-3">
-            <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-medium" onClick={() => setSecuringForm(null)} disabled={isUpdatingSecure}>
-              Cancel
-            </Button>
-            <button
-              onClick={() => void handleSecureUpdate(securingForm!.targetValue)}
-              disabled={isUpdatingSecure}
-              className={`inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold text-white transition-colors disabled:opacity-70 ${securingForm?.targetValue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#0F2D52] hover:bg-[#1E4B83]'}`}
-            >
-              {isUpdatingSecure
-                ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> Loading...</>
-                : securingForm?.targetValue ? 'Mark Secure' : 'Mark Not Secure'
-              }
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

@@ -159,7 +159,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
     if (statusFilter) result = result.filter(a => a.derived_status === statusFilter);
     if (typeFilter && audience === 'employee') result = result.filter(a => a.assignee_type === typeFilter);
     if (classroomFilter && audience === 'student') result = result.filter(a => a.classroom_name === classroomFilter);
-    if (secureFilter) result = result.filter(a => secureFilter === 'secure' ? a.is_secure : !a.is_secure);
+    if (secureFilter && audience === 'employee') result = result.filter(a => secureFilter === 'secure' ? a.is_secure : !a.is_secure);
     return sortItems(result, sortBy, sortOrder, (item, key) => (item as Record<string, unknown>)[key] ?? '');
   }, [assignments, search, statusFilter, typeFilter, classroomFilter, secureFilter, sortBy, sortOrder, audience]);
 
@@ -190,8 +190,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
   );
 
   const hasSecureInSelection = useMemo(() =>
-    !isSuperAdminOrOwner && bulkSelectedIds.some(id => assignments.find(a => a.id === id)?.is_secure ?? false),
-    [bulkSelectedIds, assignments, isSuperAdminOrOwner]
+    audience === 'employee' && !isSuperAdminOrOwner && bulkSelectedIds.some(id => assignments.find(a => a.id === id)?.is_secure ?? false),
+    [audience, bulkSelectedIds, assignments, isSuperAdminOrOwner]
   );
 
   const handleRowClick = (item: DocumentAssignment) => {
@@ -305,8 +305,8 @@ export function DocumentRequestAssignments({ audience }: Props) {
   }, [assignments]);
 
   const backPath = `/${schoolSlug}/admin/${audience === 'student' ? 'documents' : 'staff-documents'}`;
-  const colSpan = audience === 'student' ? 9 : 8;
-  const activeFilterCount = [statusFilter, typeFilter, classroomFilter, secureFilter].filter(Boolean).length;
+  const colSpan = 8;
+  const activeFilterCount = [statusFilter, typeFilter, classroomFilter, ...(audience === 'employee' ? [secureFilter] : [])].filter(Boolean).length;
 
   return (
     <>
@@ -565,7 +565,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                     </Button>
                   </div>
                 )}
-                <div className="grid grid-cols-3 gap-3">
+                <div className={`grid gap-3 ${audience === 'employee' ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
                     <Select value={statusFilter || 'all'} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
@@ -614,19 +614,21 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       </Select>
                     </div>
                   )}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
-                    <Select value={secureFilter || 'all'} onValueChange={(v) => { setSecureFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
-                      <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
-                        <SelectValue placeholder="All" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
-                        <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
-                        <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
-                        <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {audience === 'employee' && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Secure</label>
+                      <Select value={secureFilter || 'all'} onValueChange={(v) => { setSecureFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
+                        <SelectTrigger className="w-full h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#0F2D52]/15 focus:border-[#0F2D52]">
+                          <SelectValue placeholder="All" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white rounded-xl border border-slate-100 shadow-xl">
+                          <SelectItem value="all" className="cursor-pointer text-xs">All</SelectItem>
+                          <SelectItem value="secure" className="cursor-pointer text-xs">Secure</SelectItem>
+                          <SelectItem value="not_secure" className="cursor-pointer text-xs">Not Secure</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -697,7 +699,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
                   )}
                   <th className="p-4 font-bold">Status</th>
                   <th className="p-4 font-bold">Expiry</th>
-                  <th className="p-4 font-bold hidden sm:table-cell">Secure</th>
+                  {audience === 'employee' && <th className="p-4 font-bold hidden sm:table-cell">Secure</th>}
                   <th className="p-4" />
                 </tr>
               </thead>
@@ -758,21 +760,23 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           ? <ExpiryChip status={item.expiry_status} expiresOn={item.document_expires_on} />
                           : <span className="text-slate-400 text-sm">—</span>}
                       </td>
-                      <td className="p-4 hidden sm:table-cell">
-                        {isSuperAdminOrOwner ? (
-                          <button
-                            type="button"
-                            onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subject_name, newVal: !item.is_secure }); }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.is_secure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                          >
-                            <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
-                          </button>
-                        ) : item.is_secure ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
-                            <ShieldCheck className="h-3 w-3" />Secure
-                          </span>
-                        ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
-                      </td>
+                      {audience === 'employee' && (
+                        <td className="p-4 hidden sm:table-cell">
+                          {isSuperAdminOrOwner ? (
+                            <button
+                              type="button"
+                              onClick={e => { e.stopPropagation(); setPendingRowSecure({ rowId: item.id, name: item.subject_name, newVal: !item.is_secure }); }}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition-colors ${item.is_secure ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                            >
+                              <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
+                            </button>
+                          ) : item.is_secure ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">
+                              <ShieldCheck className="h-3 w-3" />Secure
+                            </span>
+                          ) : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-500"><ShieldCheck className="h-3 w-3" />Not Secure</span>}
+                        </td>
+                      )}
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {item.derived_status === 'approved' && (
@@ -788,10 +792,10 @@ export function DocumentRequestAssignments({ audience }: Props) {
                           {canRevoke && (
                             <button
                               type="button"
-                              className={`p-1.5 rounded-lg transition-colors ${(item.is_secure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
-                              onClick={e => { e.stopPropagation(); if (!(item.is_secure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
-                              title={(item.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Remove assignment'}
-                              disabled={item.is_secure && !isSuperAdminOrOwner}
+                              className={`p-1.5 rounded-lg transition-colors ${(audience === 'employee' && item.is_secure && !isSuperAdminOrOwner) ? 'text-slate-300 opacity-40 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`}
+                              onClick={e => { e.stopPropagation(); if (!(audience === 'employee' && item.is_secure && !isSuperAdminOrOwner)) { setAssignmentToRevoke(item); setRevokeReason(''); } }}
+                              title={(audience === 'employee' && item.is_secure && !isSuperAdminOrOwner) ? 'Restricted — confidential document' : 'Remove assignment'}
+                              disabled={audience === 'employee' && item.is_secure && !isSuperAdminOrOwner}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -872,9 +876,11 @@ export function DocumentRequestAssignments({ audience }: Props) {
                       {item.derived_status === 'approved' && (
                         <button type="button" className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" onClick={e => { e.stopPropagation(); setExpiryTarget(item); setExpiryForm({ issuedOn: item.document_issued_on ?? '', expiresOn: item.document_expires_on ?? '' }); }} title="Set expiry date"><Pencil className="h-3 w-3" /></button>
                       )}
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${item.is_secure ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
-                        <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
-                      </span>
+                      {audience === 'employee' && (
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${item.is_secure ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
+                          <ShieldCheck className="h-3 w-3" />{item.is_secure ? 'Secure' : 'Not Secure'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -908,7 +914,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
         loading={isBulkLoading}
         showApprove={approveableIds.length > 0}
         hasSecureInSelection={hasSecureInSelection}
-        extraActions={isSuperAdminOrOwner ? (
+        extraActions={audience === 'employee' && isSuperAdminOrOwner ? (
           <>
             <Button size="sm" variant="outline" className="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50" onClick={() => setBulkSecureTarget(true)} disabled={isBulkLoading}>
               <ShieldCheck className="h-4 w-4 mr-1.5" /> Mark Secure
@@ -921,7 +927,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
       />
 
       {/* Bulk Secure Dialog */}
-      {bulkSecureTarget !== null && (
+      {audience === 'employee' && bulkSecureTarget !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
@@ -941,7 +947,7 @@ export function DocumentRequestAssignments({ audience }: Props) {
           </div>
         </div>
       )}
-      {pendingRowSecure !== null && (
+      {audience === 'employee' && pendingRowSecure !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-base font-extrabold text-slate-900">
