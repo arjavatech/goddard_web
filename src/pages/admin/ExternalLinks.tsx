@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  Plus, Trash2, Copy, Check, MoreVertical, FolderPlus, Link2, GripVertical,
+  Plus, Trash2, Copy, Check, MoreVertical, FolderPlus, Link2,
 } from 'lucide-react';
 import { useUserContext } from '../../contexts/UserContext';
 import { Button } from '../../components/ui/button';
@@ -59,13 +59,11 @@ function LinkFavicon({ link }: { link: ExternalLink }) {
 // ── Drive-style grid card ─────────────────────────────────────────────────────
 
 function LinkCard({
-  link, isAdmin, onDelete, dragListeners, dragAttributes,
+  link, isAdmin, onDelete,
 }: {
   link: ExternalLink;
   isAdmin: boolean;
   onDelete: (link: ExternalLink) => void;
-  dragListeners?: Record<string, unknown>;
-  dragAttributes?: Record<string, unknown>;
 }) {
   const [copied, setCopied] = useState(false);
   const hue = [...link.title].reduce((acc, c) => acc + c.charCodeAt(0), 0) % 360;
@@ -91,18 +89,6 @@ function LinkCard({
         className="relative flex items-center justify-center h-[68px]"
         style={{ background: `hsl(${hue},55%,96%)` }}
       >
-        {/* Drag handle — only admin, top-left */}
-        {isAdmin && dragListeners && (
-          <div
-            {...dragAttributes}
-            {...dragListeners}
-            onClick={e => e.stopPropagation()}
-            className="absolute top-1 left-1 opacity-0 group-hover:opacity-40 hover:!opacity-80 cursor-grab touch-none z-10 p-0.5"
-          >
-            <GripVertical className="w-3 h-3 text-slate-500" />
-          </div>
-        )}
-
         <LinkFavicon link={link} />
 
         {/* Three-dot menu — always slightly visible, top-right */}
@@ -159,14 +145,14 @@ function SortableLinkCard({ link, isAdmin, onDelete }: {
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.45 : 1 };
 
   return (
-    <div ref={setNodeRef} style={style}>
-      <LinkCard
-        link={link}
-        isAdmin={isAdmin}
-        onDelete={onDelete}
-        dragListeners={isAdmin ? (listeners as Record<string, unknown>) : undefined}
-        dragAttributes={isAdmin ? (attributes as unknown as Record<string, unknown>) : undefined}
-      />
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...(isAdmin ? listeners : {})}
+      {...(isAdmin ? attributes : {})}
+      className={isAdmin ? 'touch-none' : undefined}
+    >
+      <LinkCard link={link} isAdmin={isAdmin} onDelete={onDelete} />
     </div>
   );
 }
@@ -362,7 +348,8 @@ export function ExternalLinks() {
   const isAdmin =
     userData?.role?.toLowerCase() === 'admin' ||
     userData?.role?.toLowerCase() === 'superadmin' ||
-    userData?.role?.toLowerCase() === 'owner';
+    userData?.role?.toLowerCase() === 'owner' ||
+    userData?.role?.toLowerCase() === 'teacher';
 
   const [categories, setCategories] = useState<ExternalLinkCategory[]>([]);
   const [links, setLinks] = useState<ExternalLink[]>([]);
@@ -425,7 +412,7 @@ export function ExternalLinks() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="w-full p-6 max-w-6xl mx-auto">
 
       {/* ── Page header ── */}
       <div className="flex items-start justify-between mb-8">
