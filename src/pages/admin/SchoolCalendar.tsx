@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Plus, ChevronDown, Pencil, Trash2, Lock, Check, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ChevronDown, Pencil, Trash2, Lock, Check, X, Video, Calendar as CalendarIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useUserContext } from '../../contexts/UserContext';
 import { ActivityDialog } from '../../components/admin/ActivityDialog';
@@ -111,6 +111,10 @@ export function SchoolCalendar() {
   const pickerRef  = useRef<HTMLDivElement>(null);
   const yearListRef = useRef<HTMLDivElement>(null);
 
+  type ViewMode = 'month' | 'day';
+  const [viewMode,    setViewMode]    = useState<ViewMode>('month');
+  const [selectedDay, setSelectedDay] = useState<Date>(today);
+
   const isAdmin = userData?.role?.toLowerCase() === 'admin'
     || userData?.role?.toLowerCase() === 'superadmin'
     || userData?.role?.toLowerCase() === 'owner';
@@ -161,12 +165,44 @@ export function SchoolCalendar() {
     btn?.scrollIntoView({ block: 'center' });
   }, [showYearPicker, year]);
 
-  const goBack    = () => { if (month === 0) { setMonth(11); setYear(y => y - 1); } else setMonth(m => m - 1); };
-  const goForward = () => { if (month === 11) { setMonth(0); setYear(y => y + 1); } else setMonth(m => m + 1); };
-  const goToday   = () => { setYear(today.getFullYear()); setMonth(today.getMonth()); };
+  const goBack = () => {
+    if (viewMode === 'day') {
+      const prev = new Date(selectedDay);
+      prev.setDate(prev.getDate() - 1);
+      setSelectedDay(prev);
+      setYear(prev.getFullYear());
+      setMonth(prev.getMonth());
+    } else {
+      if (month === 0) { setMonth(11); setYear(y => y - 1); } else setMonth(m => m - 1);
+    }
+  };
+  const goForward = () => {
+    if (viewMode === 'day') {
+      const next = new Date(selectedDay);
+      next.setDate(next.getDate() + 1);
+      setSelectedDay(next);
+      setYear(next.getFullYear());
+      setMonth(next.getMonth());
+    } else {
+      if (month === 11) { setMonth(0); setYear(y => y + 1); } else setMonth(m => m + 1);
+    }
+  };
+  const goToday = () => {
+    setYear(today.getFullYear());
+    setMonth(today.getMonth());
+    if (viewMode === 'day') setSelectedDay(new Date(today));
+  };
+
+  function switchToDay(date: Date) {
+    setSelectedDay(date);
+    setYear(date.getFullYear());
+    setMonth(date.getMonth());
+    setViewMode('day');
+  }
 
   const calDays = getCalendarDays(year, month);
   const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+  const isToday_day    = isSameDay(selectedDay, today);
 
   function openCreate(tab: 'activity' | 'task', date?: Date) {
     setEditActivity(null); setEditCalendarTask(null);
@@ -205,70 +241,71 @@ export function SchoolCalendar() {
             </button>
           </div>
 
-          {/* Month + Year pickers */}
-          <div className="relative flex items-center gap-1" ref={pickerRef}>
-            {/* Month button */}
-            <button
-              onClick={() => { setShowMonthPicker(v => !v); setShowYearPicker(false); }}
-              className="text-xl font-bold text-slate-800 tracking-tight hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
-            >
-              {MONTH_NAMES[month]}
-            </button>
-            {/* Year button */}
-            <button
-              onClick={() => { setShowYearPicker(v => !v); setShowMonthPicker(false); }}
-              className="text-lg font-normal text-slate-400 hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
-            >
-              {year}
-            </button>
+          {/* Month/Year pickers (month view) OR Day label (day view) */}
+          {viewMode === 'month' ? (
+            <div className="relative flex items-center gap-1" ref={pickerRef}>
+              <button
+                onClick={() => { setShowMonthPicker(v => !v); setShowYearPicker(false); }}
+                className="text-xl font-bold text-slate-800 tracking-tight hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
+              >
+                {MONTH_NAMES[month]}
+              </button>
+              <button
+                onClick={() => { setShowYearPicker(v => !v); setShowMonthPicker(false); }}
+                className="text-lg font-normal text-slate-400 hover:text-[#0F2D52] transition-colors px-1 rounded-lg hover:bg-slate-100"
+              >
+                {year}
+              </button>
 
-            {/* Month picker dropdown */}
-            {showMonthPicker && (
-              <div className="absolute left-0 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-56">
-                <div className="grid grid-cols-3 gap-1">
-                  {MONTH_NAMES.map((name, i) => (
-                    <button
-                      key={i}
-                      onClick={() => { setMonth(i); setShowMonthPicker(false); }}
-                      className={cn(
-                        'py-1.5 text-sm font-medium rounded-lg transition-colors',
-                        i === month
-                          ? 'bg-[#0F2D52] text-white'
-                          : 'text-slate-600 hover:bg-slate-100',
-                      )}
-                    >
-                      {name.slice(0, 3)}
-                    </button>
-                  ))}
+              {showMonthPicker && (
+                <div className="absolute left-0 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-56">
+                  <div className="grid grid-cols-3 gap-1">
+                    {MONTH_NAMES.map((name, i) => (
+                      <button
+                        key={i}
+                        onClick={() => { setMonth(i); setShowMonthPicker(false); }}
+                        className={cn(
+                          'py-1.5 text-sm font-medium rounded-lg transition-colors',
+                          i === month ? 'bg-[#0F2D52] text-white' : 'text-slate-600 hover:bg-slate-100',
+                        )}
+                      >
+                        {name.slice(0, 3)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Year picker dropdown */}
-            {showYearPicker && (
-              <div className="absolute left-20 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-28">
-                <div ref={yearListRef} className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
-                  {Array.from({ length: 151 }, (_, i) => 1950 + i).map(y => (
-                    <button
-                      key={y}
-                      data-year={y}
-                      onClick={() => { setYear(y); setShowYearPicker(false); }}
-                      className={cn(
-                        'py-1.5 text-sm font-medium rounded-lg transition-colors w-full text-center',
-                        y === year
-                          ? 'bg-[#0F2D52] text-white'
-                          : 'text-slate-600 hover:bg-slate-100',
-                      )}
-                    >
-                      {y}
-                    </button>
-                  ))}
+              {showYearPicker && (
+                <div className="absolute left-20 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-100 p-2 z-30 w-28">
+                  <div ref={yearListRef} className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
+                    {Array.from({ length: 151 }, (_, i) => 1950 + i).map(y => (
+                      <button
+                        key={y}
+                        data-year={y}
+                        onClick={() => { setYear(y); setShowYearPicker(false); }}
+                        className={cn(
+                          'py-1.5 text-sm font-medium rounded-lg transition-colors w-full text-center',
+                          y === year ? 'bg-[#0F2D52] text-white' : 'text-slate-600 hover:bg-slate-100',
+                        )}
+                      >
+                        {y}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <h2 className="text-xl font-bold text-slate-800 tracking-tight">
+              {DAY_NAMES[selectedDay.getDay()]},&nbsp;
+              {MONTH_NAMES[selectedDay.getMonth()].slice(0, 3)}&nbsp;
+              {selectedDay.getDate()}
+              <span className="ml-2 text-slate-400 font-normal text-lg">{selectedDay.getFullYear()}</span>
+            </h2>
+          )}
 
-          {!isCurrentMonth && (
+          {(viewMode === 'month' ? !isCurrentMonth : !isToday_day) && (
             <button
               onClick={goToday}
               className="text-xs font-semibold text-[#0F2D52] border border-[#0F2D52]/30 rounded-lg px-3 py-1.5 hover:bg-[#0F2D52]/5 transition-colors"
@@ -278,7 +315,30 @@ export function SchoolCalendar() {
           )}
         </div>
 
-        {isAdmin && (
+        <div className="flex items-center gap-2">
+          {/* View toggle */}
+          <div className="flex rounded-xl border border-slate-200 overflow-hidden text-xs font-semibold">
+            <button
+              onClick={() => setViewMode('month')}
+              className={cn(
+                'px-3 py-1.5 transition-colors',
+                viewMode === 'month' ? 'bg-[#0F2D52] text-white' : 'bg-white text-slate-500 hover:bg-slate-50',
+              )}
+            >
+              Month
+            </button>
+            <button
+              onClick={() => setViewMode('day')}
+              className={cn(
+                'px-3 py-1.5 border-l border-slate-200 transition-colors',
+                viewMode === 'day' ? 'bg-[#0F2D52] text-white' : 'bg-white text-slate-500 hover:bg-slate-50',
+              )}
+            >
+              Day
+            </button>
+          </div>
+
+          {isAdmin && (
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setCreateMenuOpen(v => !v)}
@@ -307,12 +367,132 @@ export function SchoolCalendar() {
               </div>
             )}
           </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* ── Calendar ── */}
-      {/* bg-slate-200/70 on the wrapper acts as the gap color between cells */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden mx-4 my-4 bg-slate-300 rounded-2xl shadow-sm">
+      {/* ── Day view ── */}
+      {viewMode === 'day' && (() => {
+        const dayActivities = activities.filter(a => activityOccursOn(a, selectedDay));
+        const dayTasks      = calendarTasks.filter(t => calendarTaskOccursOn(t, selectedDay));
+        const isSelectedToday = isSameDay(selectedDay, today);
+        return (
+          <div className="flex-1 overflow-y-auto min-h-0 mx-4 my-4 bg-white rounded-2xl shadow-sm">
+            {/* Day header */}
+            <div className="px-8 pt-6 pb-5 border-b border-slate-100">
+              <div className="flex items-end justify-between">
+                <div className="flex items-end gap-4">
+                  <span className={cn(
+                    'text-6xl font-black leading-none',
+                    isSelectedToday ? 'text-[#0F2D52]' : 'text-slate-800',
+                  )}>
+                    {selectedDay.getDate()}
+                  </span>
+                  <div className="mb-1">
+                    <div className="text-base font-bold text-slate-700">{DAY_NAMES[selectedDay.getDay()]}</div>
+                    <div className="text-sm text-slate-400">{MONTH_NAMES[selectedDay.getMonth()]} {selectedDay.getFullYear()}</div>
+                  </div>
+                </div>
+                {isAdmin && (
+                  <button
+                    onClick={() => openCreate('activity', selectedDay)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[#0F2D52] text-sm font-semibold rounded-xl transition-colors border border-[#0F2D52]/20 hover:bg-[#0F2D52]/5"
+                  >
+                    <Plus className="w-4 h-4" /> Add event
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Events list */}
+            <div className="px-8 py-5">
+              {loading ? (
+                <div className="flex justify-center py-16">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-100 border-t-[#0F2D52]" />
+                </div>
+              ) : dayActivities.length === 0 && dayTasks.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+                  <CalendarIcon className="w-10 h-10 mb-3 opacity-20" />
+                  <p className="text-sm font-semibold text-slate-500">No events on this day</p>
+                  {isAdmin && (
+                    <button
+                      onClick={() => openCreate('activity', selectedDay)}
+                      className="mt-3 text-xs font-semibold text-[#0F2D52] hover:underline"
+                    >
+                      + Add an event
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {dayActivities.map(a => {
+                    const color = a.tag_color ?? '#616161';
+                    return (
+                      <button
+                        key={`a-${a.id}`}
+                        onClick={() => openEditActivity(a)}
+                        style={{ borderLeftColor: color, backgroundColor: hexAlpha(color, 0.06) }}
+                        className="border-l-4 rounded-xl px-5 py-4 text-left w-full hover:brightness-95 transition-all"
+                      >
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                          <span
+                            className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+                            style={{ color, backgroundColor: hexAlpha(color, 0.12) }}
+                          >
+                            {a.tag_name ?? 'Activity'}
+                          </span>
+                          {a.recurrence_group_id && a.tag_name !== 'Birthday' && (
+                            <span className="text-[11px] text-slate-400 font-medium">↻ Recurring</span>
+                          )}
+                        </div>
+                        <div className="text-sm font-bold text-slate-800">{a.title}</div>
+                        {a.description && (
+                          <div className="text-xs text-slate-500 mt-1 line-clamp-2">{a.description}</div>
+                        )}
+                        {a.meeting_url && (
+                          <div className="flex items-center gap-1 mt-1.5 text-xs text-blue-500 font-medium">
+                            <Video className="w-3.5 h-3.5" /> Meeting link
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {dayTasks.map(t => {
+                    const color = PRIORITY_COLOR[t.priority] ?? '#94a3b8';
+                    return (
+                      <button
+                        key={`t-${t.id}`}
+                        onClick={() => openEditTask(t)}
+                        style={{ borderLeftColor: color, backgroundColor: hexAlpha(color, 0.06) }}
+                        className="border-l-4 rounded-xl px-5 py-4 text-left w-full hover:brightness-95 transition-all"
+                      >
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span
+                            className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+                            style={{ color, backgroundColor: hexAlpha(color, 0.12) }}
+                          >
+                            Task · {t.priority}
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                          <span className="text-xs opacity-60">✓</span> {t.title}
+                        </div>
+                        {t.description && (
+                          <div className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── Month view ── */}
+      {/* bg-slate-300 on the wrapper acts as the gap color between cells */}
+      {viewMode === 'month' && <div className="flex-1 flex flex-col min-h-0 overflow-hidden mx-4 my-4 bg-slate-300 rounded-2xl shadow-sm">
 
         {/* Day-of-week header — weekend cols share the same bg as weekend cells */}
         <div className="grid grid-cols-7 gap-px">
@@ -377,20 +557,21 @@ export function SchoolCalendar() {
                     isAdmin && 'cursor-pointer hover:bg-sky-50',
                   )}
                 >
-                  {/* Date number */}
+                  {/* Date number — click to drill into day view */}
                   <div className="flex items-start justify-between mb-1.5">
-                    <span
+                    <button
+                      onClick={e => { e.stopPropagation(); switchToDay(date); }}
                       className={cn(
                         'text-sm flex items-center justify-center rounded-full transition-all leading-none flex-shrink-0',
                         isToday
-                          ? 'w-7 h-7 bg-[#0F2D52] text-white font-bold shadow-sm'
+                          ? 'w-7 h-7 bg-[#0F2D52] text-white font-bold shadow-sm hover:bg-[#163e6b]'
                           : inMonth
-                            ? 'w-6 h-6 text-slate-700 font-semibold group-hover:bg-white/80'
-                            : 'w-6 h-6 text-slate-400 font-normal'
+                            ? 'w-6 h-6 text-slate-700 font-semibold hover:bg-[#0F2D52]/10 hover:text-[#0F2D52]'
+                            : 'w-6 h-6 text-slate-400 font-normal hover:bg-slate-200/60'
                       )}
                     >
                       {date.getDate()}
-                    </span>
+                    </button>
                     {isAdmin && inMonth && (
                       <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-slate-300 font-bold leading-none mt-0.5">
                         +
@@ -443,9 +624,12 @@ export function SchoolCalendar() {
                       );
                     })}
                     {overflow > 0 && (
-                      <span className="text-[10px] text-slate-400 font-semibold pl-1.5 leading-tight">
+                      <button
+                        onClick={e => { e.stopPropagation(); switchToDay(date); }}
+                        className="text-[10px] text-[#0F2D52] font-semibold pl-1.5 leading-tight hover:underline text-left"
+                      >
                         +{overflow} more
-                      </span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -453,7 +637,7 @@ export function SchoolCalendar() {
             })}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── Categories / Tag Management ── */}
       {tags.length > 0 && (
@@ -550,7 +734,7 @@ export function SchoolCalendar() {
                     <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: tag.color }} />
                     <span className="flex-1 text-xs font-semibold text-slate-700 truncate">{tag.name}</span>
                     {tag.is_system ? (
-                      <Lock className="w-3 h-3 text-slate-300 flex-shrink-0" title="System category" />
+                      <Lock className="w-3 h-3 text-slate-300 flex-shrink-0" aria-label="System category" />
                     ) : (
                       <div className="flex items-center gap-0.5 flex-shrink-0">
                         <button
