@@ -66,6 +66,9 @@ import { ProjectBoard } from './pages/admin/tasks/ProjectBoard';
 // Calendar
 import { SchoolCalendar } from './pages/admin/SchoolCalendar';
 
+// External Links
+import { ExternalLinks } from './pages/admin/ExternalLinks';
+
 // Conference pages
 import { AdminConferences } from './pages/admin/Conferences';
 import { AdminConferenceDetail } from './pages/admin/ConferenceDetail';
@@ -211,6 +214,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/teacher/documents" element={<FeatureRoute feature="employeeManagementEnabled"><MyDocuments audience="employee" noLayout /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/my-tasks" element={<FeatureRoute feature="taskManagementEnabled"><EmployeeMyTasks /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/my-tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/teacher/external-links" element={<ExternalLinks />} />
                     <Route path="/:schoolSlug/teacher/profile" element={<ProfilePage noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
@@ -322,6 +326,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/admin/tasks" element={<FeatureRoute feature="taskManagementEnabled"><ProjectsHome /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
                     <Route path="/:schoolSlug/admin/calendar" element={<FeatureRoute feature="calendarEnabled"><SchoolCalendar /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/admin/external-links" element={<ExternalLinks />} />
                     <Route path="/:schoolSlug/admin/settings" element={<Settings />} />
                     <Route path="/:schoolSlug/admin/expenses" element={<FeatureRoute feature="expenseManagementEnabled">
                       <PermissionRoute permission="employee_expenses"><SuperAdminExpenses /></PermissionRoute>

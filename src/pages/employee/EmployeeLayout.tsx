@@ -1,6 +1,6 @@
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  BarChart2, CheckSquare, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList, CalendarDays
+  BarChart2, CheckSquare, FileText, Home, LogOut, Menu, X, ShoppingBag, UserCog, Clock, ClipboardList, CalendarDays, Link2
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/useAuth';
@@ -113,6 +113,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       ]
       : []),
     ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` }] : []),
+    { icon: <Link2 className="w-[18px] h-[18px]" />, label: 'External Links', path: `${schoolPrefix}/teacher/external-links` },
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/teacher/profile` },
   ];
 

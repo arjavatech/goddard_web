@@ -388,6 +388,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       ],
     }] : []),
 
+    // ── External Links ────────────────────────────────────────────────────────
+    {
+      label: '',
+      items: [
+        { icon: <Link2 className="w-[18px] h-[18px]" />, label: 'External Links', path: `${schoolPrefix}/admin/external-links` },
+      ],
+    },
+
     // ── Settings (shown as plain items, no group header) ─────────────────────
     {
       label: '',
@@ -495,7 +503,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                                 <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />
                               )}
                               <span className={cn('flex-shrink-0', hasActiveChild ? 'text-[#1a6fc4]' : 'text-slate-400 group-hover/sub:text-slate-600')}>{item.icon}</span>
-                              <span className={cn('flex-1 text-xs font-semibold text-left', hasActiveChild ? 'text-slate-900' : 'text-slate-500 group-hover/sub:text-slate-700')}>{item.label}</span>
+                              <span className={cn('flex-1 text-sm font-medium text-left', hasActiveChild ? 'text-slate-900 font-semibold' : 'text-slate-600 group-hover/sub:text-slate-900')}>{item.label}</span>
                               {totalBadge > 0 && (
                                 <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none mr-1">
                                   {totalBadge > 99 ? '99+' : totalBadge}
@@ -520,7 +528,7 @@ className={cn(
                                   >
                                     {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />}
                                     <span className={cn('flex-shrink-0', isActive ? 'text-[#1a6fc4]' : 'text-slate-400 group-hover:text-slate-600')}>{child.icon}</span>
-                                    <span className={cn('text-xs leading-5', isActive ? 'font-semibold text-slate-900' : 'font-medium group-hover:text-slate-900')}>{child.label}</span>
+                                    <span className={cn('text-sm leading-5', isActive ? 'font-semibold text-slate-900' : 'font-medium group-hover:text-slate-900')}>{child.label}</span>
                                     {!!child.badge && child.badge > 0 && (
                                       <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
                                         {child.badge > 99 ? '99+' : child.badge}
@@ -647,7 +655,7 @@ className={cn(
                                 <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />
                               )}
                               <span className={cn('flex-shrink-0', hasActiveChild ? 'text-blue-400' : 'text-slate-500 group-hover/sub:text-slate-300')}>{item.icon}</span>
-                              <span className={cn('flex-1 text-xs font-semibold text-left', hasActiveChild ? 'text-slate-200' : 'text-slate-400 group-hover/sub:text-slate-300')}>{item.label}</span>
+                              <span className={cn('flex-1 text-sm font-medium text-left', hasActiveChild ? 'text-white font-semibold' : 'text-slate-400 group-hover/sub:text-white')}>{item.label}</span>
                               {totalBadge > 0 && (
                                 <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none mr-1">
                                   {totalBadge > 99 ? '99+' : totalBadge}
@@ -672,7 +680,7 @@ className={cn(
                                   >
                                     {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#1a6fc4] rounded-r-full" />}
                                     <span className={cn('flex-shrink-0', isActive ? 'text-blue-400' : 'text-slate-500 group-hover:text-slate-200')}>{child.icon}</span>
-                                    <span className={cn('text-xs leading-5', isActive ? 'font-semibold text-white' : 'font-medium group-hover:text-white')}>{child.label}</span>
+                                    <span className={cn('text-sm leading-5', isActive ? 'font-semibold text-white' : 'font-medium group-hover:text-white')}>{child.label}</span>
                                     {!!child.badge && child.badge > 0 && (
                                       <span className="ml-auto flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
                                         {child.badge > 99 ? '99+' : child.badge}
