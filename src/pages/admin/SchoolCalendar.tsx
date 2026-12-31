@@ -58,7 +58,8 @@ function isSameDay(a: Date, b: Date) {
 function activityOccursOn(activity: SchoolActivity, day: Date): boolean {
   const start = toLocalDate(activity.start_date);
   const end = activity.end_date ? toLocalDate(activity.end_date) : start;
-  return day.getTime() >= start.getTime() && day.getTime() <= end.getTime();
+  const d = new Date(day.getFullYear(), day.getMonth(), day.getDate()); // normalize to midnight
+  return d >= start && d <= end;
 }
 
 function calendarTaskOccursOn(task: SchoolCalendarTask, day: Date): boolean {
@@ -377,54 +378,50 @@ export function SchoolCalendar() {
         const dayTasks      = calendarTasks.filter(t => calendarTaskOccursOn(t, selectedDay));
         const isSelectedToday = isSameDay(selectedDay, today);
         return (
-          <div className="flex-1 overflow-y-auto min-h-0 mx-4 my-4 bg-white rounded-2xl shadow-sm">
-            {/* Day header */}
-            <div className="px-8 pt-6 pb-5 border-b border-slate-100">
-              <div className="flex items-end justify-between">
-                <div className="flex items-end gap-4">
-                  <span className={cn(
-                    'text-6xl font-black leading-none',
-                    isSelectedToday ? 'text-[#0F2D52]' : 'text-slate-800',
-                  )}>
-                    {selectedDay.getDate()}
-                  </span>
-                  <div className="mb-1">
-                    <div className="text-base font-bold text-slate-700">{DAY_NAMES[selectedDay.getDay()]}</div>
-                    <div className="text-sm text-slate-400">{MONTH_NAMES[selectedDay.getMonth()]} {selectedDay.getFullYear()}</div>
-                  </div>
-                </div>
-                {isAdmin && (
-                  <button
-                    onClick={() => openCreate('activity', selectedDay)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[#0F2D52] text-sm font-semibold rounded-xl transition-colors border border-[#0F2D52]/20 hover:bg-[#0F2D52]/5"
-                  >
-                    <Plus className="w-4 h-4" /> Add event
-                  </button>
-                )}
+          <div className="flex-1 overflow-y-auto min-h-0 mx-4 my-4 bg-white rounded-2xl shadow-sm flex flex-col">
+            {/* Compact day header */}
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-3">
+              <div className={cn(
+                'w-10 h-10 rounded-xl flex items-center justify-center text-base font-black flex-shrink-0',
+                isSelectedToday ? 'bg-[#0F2D52] text-white' : 'bg-slate-100 text-slate-700',
+              )}>
+                {selectedDay.getDate()}
               </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold text-slate-800 leading-tight">{DAY_NAMES[selectedDay.getDay()]}</div>
+                <div className="text-xs text-slate-400 leading-tight">{MONTH_NAMES[selectedDay.getMonth()]} {selectedDay.getFullYear()}</div>
+              </div>
+              {isAdmin && (
+                <button
+                  onClick={() => openCreate('activity', selectedDay)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-[#0F2D52] text-xs font-semibold rounded-lg transition-colors border border-[#0F2D52]/20 hover:bg-[#0F2D52]/5 flex-shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add event
+                </button>
+              )}
             </div>
 
-            {/* Events list */}
-            <div className="px-8 py-5">
+            {/* Event list */}
+            <div className="px-4 py-3 flex flex-col gap-1 flex-1">
               {loading ? (
-                <div className="flex justify-center py-16">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-100 border-t-[#0F2D52]" />
+                <div className="flex justify-center py-10">
+                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-100 border-t-[#0F2D52]" />
                 </div>
               ) : dayActivities.length === 0 && dayTasks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                  <CalendarIcon className="w-10 h-10 mb-3 opacity-20" />
+                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                  <CalendarIcon className="w-9 h-9 mb-2.5 opacity-20" />
                   <p className="text-sm font-semibold text-slate-500">No events on this day</p>
                   {isAdmin && (
                     <button
                       onClick={() => openCreate('activity', selectedDay)}
-                      className="mt-3 text-xs font-semibold text-[#0F2D52] hover:underline"
+                      className="mt-2 text-xs font-semibold text-[#0F2D52] hover:underline"
                     >
                       + Add an event
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
+                <>
                   {dayActivities.map(a => {
                     const color = a.tag_color ?? '#616161';
                     return (
@@ -432,27 +429,23 @@ export function SchoolCalendar() {
                         key={`a-${a.id}`}
                         onClick={() => openEditActivity(a)}
                         style={{ borderLeftColor: color, backgroundColor: hexAlpha(color, 0.06) }}
-                        className="border-l-4 rounded-xl px-5 py-4 text-left w-full hover:brightness-95 transition-all"
+                        className="border-l-[3px] rounded-lg px-3 py-[15px] text-left w-full hover:brightness-95 transition-all flex items-center gap-3 min-w-0"
                       >
-                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                          <span
-                            className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
-                            style={{ color, backgroundColor: hexAlpha(color, 0.12) }}
-                          >
-                            {a.tag_name ?? 'Activity'}
-                          </span>
-                          {a.recurrence_group_id && a.tag_name !== 'Birthday' && (
-                            <span className="text-[11px] text-slate-400 font-medium">↻ Recurring</span>
-                          )}
-                        </div>
-                        <div className="text-sm font-bold text-slate-800">{a.title}</div>
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0"
+                          style={{ color, backgroundColor: hexAlpha(color, 0.14) }}
+                        >
+                          {a.tag_name ?? 'Activity'}
+                        </span>
+                        <span className="text-sm font-semibold text-slate-800 flex-1 truncate">{a.title}</span>
                         {a.description && (
-                          <div className="text-xs text-slate-500 mt-1 line-clamp-2">{a.description}</div>
+                          <span className="text-xs text-slate-400 truncate max-w-[200px] hidden sm:block">{a.description}</span>
+                        )}
+                        {a.recurrence_group_id && a.tag_name !== 'Birthday' && (
+                          <span className="text-[11px] text-slate-400 flex-shrink-0">↻</span>
                         )}
                         {a.meeting_url && (
-                          <div className="flex items-center gap-1 mt-1.5 text-xs text-blue-500 font-medium">
-                            <Video className="w-3.5 h-3.5" /> Meeting link
-                          </div>
+                          <Video className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
                         )}
                       </button>
                     );
@@ -464,26 +457,30 @@ export function SchoolCalendar() {
                         key={`t-${t.id}`}
                         onClick={() => openEditTask(t)}
                         style={{ borderLeftColor: color, backgroundColor: hexAlpha(color, 0.06) }}
-                        className="border-l-4 rounded-xl px-5 py-4 text-left w-full hover:brightness-95 transition-all"
+                        className="border-l-[3px] rounded-lg px-3 py-[15px] text-left w-full hover:brightness-95 transition-all flex items-center gap-3 min-w-0"
                       >
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span
-                            className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
-                            style={{ color, backgroundColor: hexAlpha(color, 0.12) }}
-                          >
-                            Task · {t.priority}
-                          </span>
-                        </div>
-                        <div className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                          <span className="text-xs opacity-60">✓</span> {t.title}
-                        </div>
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0"
+                          style={{ color, backgroundColor: hexAlpha(color, 0.14) }}
+                        >
+                          Task
+                        </span>
+                        <span className="text-sm font-semibold text-slate-800 flex-1 truncate">
+                          <span className="text-xs opacity-50 mr-1">✓</span>{t.title}
+                        </span>
                         {t.description && (
-                          <div className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</div>
+                          <span className="text-xs text-slate-400 truncate max-w-[200px] hidden sm:block">{t.description}</span>
                         )}
+                        <span
+                          className="text-[10px] font-bold uppercase flex-shrink-0"
+                          style={{ color }}
+                        >
+                          {t.priority}
+                        </span>
                       </button>
                     );
                   })}
-                </div>
+                </>
               )}
             </div>
           </div>
