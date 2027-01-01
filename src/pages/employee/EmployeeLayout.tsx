@@ -113,6 +113,7 @@ export function EmployeeLayout({ children }: EmployeeLayoutProps) {
       ]
       : []),
     ...(hasOfferStatus ? [{ icon: <FileText className="w-[18px] h-[18px]" />, label: 'Offer Letter', path: `${schoolPrefix}/teacher/offer-letter` }] : []),
+    ...(schoolFeatures.calendarEnabled ? [{ icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Calendar', path: `${schoolPrefix}/teacher/calendar` }] : []),
     { icon: <Link2 className="w-[18px] h-[18px]" />, label: 'External Links', path: `${schoolPrefix}/teacher/external-links` },
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/teacher/profile` },
   ];

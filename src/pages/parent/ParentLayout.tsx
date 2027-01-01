@@ -37,6 +37,7 @@ export function ParentLayout({ children }: ParentLayoutProps) {
     { icon: <Home className="h-[18px] w-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/dashboard`, exact: true, badge: formsPending },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="h-[18px] w-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/dashboard/surveys`, badge: surveysPending }] : []),
     ...(schoolFeatures.conferenceEnabled ? [{ icon: <CalendarDays className="h-[18px] w-[18px]" />, label: 'Conferences', path: `${schoolPrefix}/dashboard/conferences`, badge: conferencesAvailable }] : []),
+    ...(schoolFeatures.calendarEnabled ? [{ icon: <CalendarDays className="h-[18px] w-[18px]" />, label: 'Calendar', path: `${schoolPrefix}/dashboard/calendar` }] : []),
     { icon: <UserCog className="h-[18px] w-[18px]" />, label: 'Profile', path: `${schoolPrefix}/profile` },
   ];
   const isActive = (path: string, exact?: boolean) => {

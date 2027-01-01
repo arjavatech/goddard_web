@@ -133,6 +133,7 @@ export function ActivityDialog({
   const [newTagName, setNewTagName] = useState('');
   const [newTagColor, setNewTagColor] = useState(COLOR_SWATCHES[0]);
   const [savingTag, setSavingTag] = useState(false);
+  const [newTagVisibleTo, setNewTagVisibleTo] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -180,6 +181,7 @@ export function ActivityDialog({
     setShowCreateTag(false);
     setNewTagName('');
     setNewTagColor(COLOR_SWATCHES[0]);
+    setNewTagVisibleTo([]);
     setShowDeleteConfirm(false);
   }, [open, editActivity, editCalendarTask, defaultDate, defaultTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -372,7 +374,7 @@ export function ActivityDialog({
     if (!newTagName.trim()) return;
     setSavingTag(true);
     try {
-      const created = await createActivityTag({ school_id: schoolId, name: newTagName.trim(), color: newTagColor });
+      const created = await createActivityTag({ school_id: schoolId, name: newTagName.trim(), color: newTagColor, visible_to: newTagVisibleTo });
       onTagsChange([...tags, created]);
       setSelectedTagId(created.id);
       setShowCreateTag(false);
@@ -693,6 +695,19 @@ export function ActivityDialog({
                             style={{ backgroundColor: c }}
                             className={`w-6 h-6 rounded-full transition-all ${newTagColor === c ? 'ring-2 ring-offset-1 ring-slate-700 scale-110' : 'hover:scale-110'}`}
                           />
+                        ))}
+                      </div>
+                      <div className="flex gap-3">
+                        {(['parent', 'teacher', 'vendor'] as const).map(role => (
+                          <label key={role} className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={newTagVisibleTo.includes(role)}
+                              onChange={e => setNewTagVisibleTo(prev => e.target.checked ? [...prev, role] : prev.filter(v => v !== role))}
+                              className="w-3 h-3 rounded accent-[#0F2D52]"
+                            />
+                            {role === 'parent' ? 'Parents' : role === 'teacher' ? 'Teachers' : 'Vendors'}
+                          </label>
                         ))}
                       </div>
                       <div className="flex items-center gap-2">

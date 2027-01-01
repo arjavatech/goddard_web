@@ -116,6 +116,7 @@ import { EmployeeMyTasks } from './pages/employee/EmployeeMyTasks';
 import { TapTimeIntegration } from './pages/admin/TapTimeIntegration';
 
 import { EmployeeLayout } from './pages/employee/EmployeeLayout';
+import { ParentLayout } from './pages/parent/ParentLayout';
 import { AdminLayout } from './pages/admin/AdminLayout';
 // Vendor pages
 import { VendorLayout } from './pages/vendor/VendorLayout';
@@ -127,6 +128,10 @@ import { VendorDetail } from './pages/admin/VendorDetail';
 
 function EmployeeLayoutRoute() {
   return <EmployeeLayout><Outlet /></EmployeeLayout>;
+}
+
+function ParentLayoutRoute() {
+  return <ParentLayout><Outlet /></ParentLayout>;
 }
 
 function VendorLayoutRoute() {
@@ -203,6 +208,9 @@ export function AppRouter() {
                   <Route path="/:schoolSlug/dashboard/surveys" element={<FeatureRoute feature="surveyEnabled"><ParentSurveys /></FeatureRoute>} />
                   <Route path="/:schoolSlug/dashboard/conferences" element={<FeatureRoute feature="conferenceEnabled"><ParentConferences /></FeatureRoute>} />
                   <Route path="/:schoolSlug/dashboard/conferences/:id" element={<FeatureRoute feature="conferenceEnabled"><ParentConferenceDetail /></FeatureRoute>} />
+                  <Route element={<ParentLayoutRoute />}>
+                    <Route path="/:schoolSlug/dashboard/calendar" element={<FeatureRoute feature="calendarEnabled"><SchoolCalendar readOnly /></FeatureRoute>} />
+                  </Route>
                   {/* Employee pages — shared sidebar layout */}
                   <Route element={<EmployeeLayoutRoute />}>
                     <Route path="/:schoolSlug/teacher/dashboard" element={<FeatureRoute feature="employeeManagementEnabled"><EmployeeDashboard /></FeatureRoute>} />
@@ -215,6 +223,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/teacher/my-tasks" element={<FeatureRoute feature="taskManagementEnabled"><EmployeeMyTasks /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/my-tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/external-links" element={<ExternalLinks />} />
+                    <Route path="/:schoolSlug/teacher/calendar" element={<FeatureRoute feature="calendarEnabled"><SchoolCalendar readOnly /></FeatureRoute>} />
                     <Route path="/:schoolSlug/teacher/profile" element={<ProfilePage noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/respond" element={<SurveyRespond noLayout />} />
                     <Route path="/:schoolSlug/teacher/surveys/:surveyId/my-response" element={<SurveyResponseView noLayout />} />
@@ -231,6 +240,7 @@ export function AppRouter() {
                     <Route path="/:schoolSlug/vendor/profile" element={<ProfilePage noLayout />} />
                     <Route path="/:schoolSlug/vendor/my-tasks" element={<FeatureRoute feature="taskManagementEnabled"><EmployeeMyTasks /></FeatureRoute>} />
                     <Route path="/:schoolSlug/vendor/my-tasks/:projectId" element={<FeatureRoute feature="taskManagementEnabled"><ProjectBoard /></FeatureRoute>} />
+                    <Route path="/:schoolSlug/vendor/calendar" element={<FeatureRoute feature="calendarEnabled"><SchoolCalendar readOnly /></FeatureRoute>} />
                   </Route>
                   {/* Vendor full-screen views — own layout */}
                   <Route path="/:schoolSlug/vendor/form/:formId" element={<FeatureRoute feature="vendorManagementEnabled"><VendorFormView /></FeatureRoute>} />

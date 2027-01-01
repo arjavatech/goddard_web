@@ -81,6 +81,7 @@ export function VendorLayout({ children }: VendorLayoutProps) {
     { icon: <Home className="w-[18px] h-[18px]" />, label: 'Dashboard', path: `${schoolPrefix}/vendor/dashboard` },
     ...(schoolFeatures.surveyEnabled ? [{ icon: <ClipboardList className="w-[18px] h-[18px]" />, label: 'Surveys', path: `${schoolPrefix}/vendor/surveys`, badge: surveysPending }] : []),
     ...(schoolFeatures.taskManagementEnabled ? [{ icon: <CheckSquare className="w-[18px] h-[18px]" />, label: 'My Tasks', path: `${schoolPrefix}/vendor/my-tasks` }] : []),
+    ...(schoolFeatures.calendarEnabled ? [{ icon: <CalendarDays className="w-[18px] h-[18px]" />, label: 'Calendar', path: `${schoolPrefix}/vendor/calendar` }] : []),
     { icon: <UserCog className="w-[18px] h-[18px]" />, label: 'Profile', path: `${schoolPrefix}/vendor/profile` },
   ];
 

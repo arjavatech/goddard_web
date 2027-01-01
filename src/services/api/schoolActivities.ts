@@ -14,6 +14,7 @@ export type ActivityTag = {
   color: string;
   is_system: boolean;
   created_at: string;
+  visible_to: string[] | null;
 };
 
 export type RecurrenceRule = {
@@ -67,10 +68,10 @@ export type UpdateActivityInput = Partial<Omit<CreateActivityInput, 'school_id' 
 export const fetchActivityTags = (schoolId: string): Promise<ActivityTag[]> =>
   authedFetch({ method: 'GET', url: `/school-activity-tags?school_id=${schoolId}` }, z.array(z.any())) as Promise<ActivityTag[]>;
 
-export const createActivityTag = (body: { school_id: string; name: string; color: string }): Promise<ActivityTag> =>
+export const createActivityTag = (body: { school_id: string; name: string; color: string; visible_to?: string[] }): Promise<ActivityTag> =>
   authedFetch({ method: 'POST', url: '/school-activity-tags', body }, z.any()) as Promise<ActivityTag>;
 
-export const updateActivityTag = (id: string, body: { name?: string; color?: string }): Promise<ActivityTag> =>
+export const updateActivityTag = (id: string, body: { name?: string; color?: string; visible_to?: string[] }): Promise<ActivityTag> =>
   authedFetch({ method: 'PATCH', url: `/school-activity-tags/${id}`, body }, z.any()) as Promise<ActivityTag>;
 
 export const deleteActivityTag = (id: string): Promise<void> =>
