@@ -665,11 +665,11 @@ export function SchoolCalendar({ readOnly = false }: { readOnly?: boolean }) {
                 className={cn(
                   'inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors',
                   manageTagsOpen
-                    ? 'bg-[#0F2D52] text-white border-[#0F2D52]'
+                    ? 'bg-[#0F2D52]/10 text-[#0F2D52] border-[#0F2D52]/30 hover:bg-[#0F2D52]/20'
                     : 'bg-white text-slate-500 border-slate-200 hover:border-[#0F2D52]/40 hover:text-[#0F2D52]',
                 )}
               >
-                {manageTagsOpen ? <><X className="w-3 h-3" /> Done</> : <><Pencil className="w-3 h-3" /> Manage</>}
+                {manageTagsOpen ? <><X className="w-3 h-3" /> Cancel</> : <><Pencil className="w-3 h-3" /> Manage</>}
               </button>
             )}
           </div>
