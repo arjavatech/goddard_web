@@ -118,6 +118,8 @@ export function SchoolCalendar({ readOnly = false }: { readOnly?: boolean }) {
   const [newTagVisibleTo,  setNewTagVisibleTo]  = useState<string[]>([]);
   const [savingNewTag,     setSavingNewTag]     = useState(false);
   const [savingTag,        setSavingTag]        = useState(false);
+  const [deleteTagId,      setDeleteTagId]      = useState<string | null>(null);
+  const [deletingTag,      setDeletingTag]      = useState(false);
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [showYearPicker,  setShowYearPicker]  = useState(false);
@@ -722,11 +724,7 @@ export function SchoolCalendar({ readOnly = false }: { readOnly?: boolean }) {
                         </button>
                         <button
                           disabled={inUse}
-                          onClick={async () => {
-                            if (inUse) return;
-                            await deleteActivityTag(tag.id);
-                            setTags(prev => prev.filter(t => t.id !== tag.id));
-                          }}
+                          onClick={() => { if (!inUse) setDeleteTagId(tag.id); }}
                           className={cn(
                             'p-1 rounded-md transition-colors',
                             inUse
@@ -754,6 +752,51 @@ export function SchoolCalendar({ readOnly = false }: { readOnly?: boolean }) {
           )}
         </div>
       )}
+
+      {/* ── Delete tag confirmation ── */}
+      {deleteTagId && (() => {
+        const tag = tags.find(t => t.id === deleteTagId);
+        return (
+          <Dialog open onOpenChange={v => { if (!v && !deletingTag) setDeleteTagId(null); }}>
+            <DialogContent className="max-w-sm rounded-2xl p-0 overflow-hidden border-0 shadow-2xl">
+              <div className="h-1 bg-red-500" />
+              <div className="px-5 pt-4 pb-5 space-y-3">
+                <DialogHeader>
+                  <DialogTitle className="text-base font-bold text-slate-900">Delete category?</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-slate-500">
+                  <span className="font-semibold text-slate-700">"{tag?.name}"</span> will be permanently deleted. This cannot be undone.
+                </p>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    disabled={deletingTag}
+                    onClick={() => setDeleteTagId(null)}
+                    className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={deletingTag}
+                    onClick={async () => {
+                      setDeletingTag(true);
+                      try {
+                        await deleteActivityTag(deleteTagId);
+                        setTags(prev => prev.filter(t => t.id !== deleteTagId));
+                        setDeleteTagId(null);
+                      } finally {
+                        setDeletingTag(false);
+                      }
+                    }}
+                    className="flex items-center gap-1 px-4 py-1.5 bg-red-500 text-white text-xs font-semibold rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3 h-3" /> {deletingTag ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       {/* ── Activity detail modal (read-only: parent / teacher / vendor) ── */}
       {viewActivity && (() => {
